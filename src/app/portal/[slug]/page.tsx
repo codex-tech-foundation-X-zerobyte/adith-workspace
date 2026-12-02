@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { Progress, StatusTag } from '@/components/ProjectBits';
+import { when } from '@/lib/names';
+
+export default async function PortalHome({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const supabase = await createClient();
+  const { data: company } = await supabase.from('companies').select('id, name').eq('slug', slug).maybeSingle();
+  if (!company) notFound();
+  const [{ data: projects }, { data: docs }, { data: reqs }] = await Promise.all([
+    supabase.rpc('client_portal_projects', { cid: company.id }),
+    supabase.from('documents').select('id, title, created_at').eq('company_id', company.id).eq('client_visible', true).order('created_at', { ascending: false }).limit(20),
+    supabase.from('client_requests').select('id, title, status').eq('company_id', company.id).order('created_at', { ascending: false }).limit(5),
+  ]);
+  const ps = (projects ?? []) as { id: string; name: string; description: string | null; status: string; tasks_done: number; tasks_total: number }[];
+  return (
+    <>
+      <h1 style={{ fontSize: 36 }}>Welcome</h1>
+      <p className="mut">Everything {company.name} has shared with you, in one place.</p>
+      <h2 style={{ fontSize: 22, marginTop: 36 }}>Your projects</h2>
+      {ps.length === 0 ? <p className="mut">Nothing shared yet.</p> : (
+        <div className="grid">{ps.map((p) => (
+          <div key={p.id} className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><strong style={{ fontWeight: 500 }}>{p.name}</strong><StatusTag status={p.status} /></div>
+            {p.description && <p className="mut" style={{ fontSize: 14 }}>{p.description}</p>}
+            <Progress done={p.tasks_done} total={p.tasks_total} />
+          </div>))}</div>)}
+      <h2 style={{ fontSize: 22, marginTop: 40 }}>Documents</h2>
+      {(docs ?? []).length === 0 ? <p className="mut">No documents shared yet.</p> : (
+        <table><tbody>{(docs ?? []).map((d) => (
+          <tr key={d.id}><td><a href={`/c/${slug}/documents/${d.id}`} style={{ color: 'var(--ink)' }}>{d.title}</a></td><td className="mut">{when(d.created_at)}</td></tr>))}</tbody></table>)}
+      <h2 style={{ fontSize: 22, marginTop: 40 }}>Your latest requests</h2>
+      {(reqs ?? []).length === 0 ? <p className="mut">You have not sent a request yet.</p> : (
+        <table><tbody>{(reqs ?? []).map((r) => (<tr key={r.id}><td><Link href={`/portal/${slug}/requests/${r.id}`} style={{ color: 'var(--ink)' }}>{r.title}</Link></td><td><span className="tag">{r.status.replace('_', ' ')}</span></td></tr>))}</tbody></table>)}
+      <p style={{ marginTop: 20 }}><Link className="btn pri" href={`/portal/${slug}/requests`}>Send a request</Link></p>
+    </>
+  );
+}

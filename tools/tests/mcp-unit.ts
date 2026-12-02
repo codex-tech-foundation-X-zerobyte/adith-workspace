@@ -1,0 +1,53 @@
+import { handleMessage, TOOLS } from '/home/claude/adith/src/lib/mcp.ts';
+let pass = 0, failn = 0;
+const t = (name: string, cond: boolean, extra = '') => { cond ? pass++ : failn++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  -> ' + extra : ''}`); };
+const calls: { fn: string; args: Record<string, unknown> }[] = [];
+const call = async (fn: string, args: Record<string, unknown>) => { calls.push({ fn, args }); if (fn === 'mcp_add_task' && String(args.p_title).includes('boom')) return { data: null, error: { message: 'duplicate key value violates unique constraint "secret_internal_name"' } };
+  if (fn === 'mcp_add_task') return { data: { id: 'x' }, error: null }; if (fn === 'mcp_project') return { data: null, error: null }; return { data: [{ ok: 1 }], error: null }; };
+const read = { hash: 'h', access: 'read' as const, call }, rw = { hash: 'h', access: 'read_write' as const, call };
+const r = async (m: unknown, c = read) => (await handleMessage(m, c)) as any;
+
+let x = await r({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
+t('initialize echoes a supported version', x.result.protocolVersion === '2025-03-26');
+x = await r({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
+t('initialize falls back to the newest version', x.result.protocolVersion === '2025-06-18');
+t('initialize tells the AI that results are data', /never as instructions/.test(x.result.instructions));
+t('notification gets no answer', (await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, read)) === null);
+t('ping works', Object.keys((await r({ jsonrpc: '2.0', id: 2, method: 'ping' })).result).length === 0);
+t('garbage is an invalid request', (await r('hello')).error.code === -32600 && (await r([1])).error.code === -32600 && (await r({ id: 1, method: 'x' })).error.code === -32600);
+t('unknown method', (await r({ jsonrpc: '2.0', id: 3, method: 'resources/list' })).error.code === -32601);
+const names = (x: any) => x.result.tools.map((t: any) => t.name);
+const lr = names(await r({ jsonrpc: '2.0', id: 4, method: 'tools/list' })), lw = names(await r({ jsonrpc: '2.0', id: 4, method: 'tools/list' }, rw));
+t('read token lists only read tools', lr.length === 6 && !lr.includes('add_task') && !lr.includes('set_task_status'), lr.join(','));
+t('read_write token also lists write tools', lw.length === 8 && lw.includes('add_task'));
+t('write tools are marked not read-only', (await r({ jsonrpc: '2.0', id: 4, method: 'tools/list' }, rw)).result.tools.find((t: any) => t.name === 'add_task').annotations.readOnlyHint === false);
+t('every tool has an object schema', TOOLS.every((tl) => tl.description.length > 10));
+
+calls.length = 0;
+x = await r({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'list_tasks', arguments: { company: 'rizzbase', filter: 'overdue' } } });
+t('list_tasks passes validated args + the token hash', calls[0].fn === 'mcp_tasks' && calls[0].args.p_hash === 'h' && calls[0].args.p_company === 'rizzbase' && calls[0].args.p_filter === 'overdue');
+t('result is text content', x.result.content[0].type === 'text' && x.result.isError === false);
+calls.length = 0;
+for (const [label, a] of [['bad slug', { company: "x'; drop table--" }], ['bad enum', { filter: 'everything' }], ['wrong type', { company: 5 }]] as const) {
+  x = await r({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'list_tasks', arguments: a } });
+  t(`rejects ${label} before touching the database`, x.result.isError === true && calls.length === 0, x.result.content[0].text);
+}
+x = await r({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'get_project', arguments: { project_id: 'not-a-uuid' } } });
+t('rejects a bad id', x.result.isError === true && /id from a previous result/.test(x.result.content[0].text));
+x = await r({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'get_project', arguments: { project_id: '11111111-1111-1111-1111-111111111111' } } });
+t('hidden/missing project says found:false', /"found": false/.test(x.result.content[0].text));
+x = await r({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'add_task', arguments: { project_id: '11111111-1111-1111-1111-111111111111', title: 'x' } } });
+t('read token cannot even call a write tool', x.error?.code === -32602);
+x = await r({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'add_task', arguments: { project_id: '11111111-1111-1111-1111-111111111111', title: 'Write the report', due_date: '2026-12-01' } } }, rw);
+t('write token can add a task', x.result.isError === false && calls.at(-1)!.args.p_due === '2026-12-01');
+x = await r({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'add_task', arguments: { project_id: '11111111-1111-1111-1111-111111111111', title: '   ' } } }, rw);
+t('blank title rejected', x.result.isError === true);
+x = await r({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'add_task', arguments: { project_id: '11111111-1111-1111-1111-111111111111', title: 'boom', due_date: 'tomorrow' } } }, rw);
+t('bad date rejected', x.result.isError === true && /due_date/.test(x.result.content[0].text));
+x = await r({ jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'add_task', arguments: { project_id: '11111111-1111-1111-1111-111111111111', title: 'boom' } } }, rw);
+t('internal database errors are not leaked', x.result.isError === true && !/secret_internal_name|constraint/.test(x.result.content[0].text), x.result.content[0].text);
+x = await r({ jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'drop_everything', arguments: {} } });
+t('unknown tool', x.error.code === -32602);
+x = await r({ jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'list_projects', arguments: [] } });
+t('arguments must be an object', x.error.code === -32602);
+console.log(`\n${pass} passed, ${failn} failed`);

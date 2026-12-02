@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react';
+import { PageHead, Ring, initials } from './Bits';
+import type { DeptGroup } from '@/lib/departmentsData';
+
+// Department cards grouped by company, then the group's shared services (design view 10).
+export default function DepartmentsView({ scopeLabel, groups, shared, children }: { scopeLabel: string; groups: DeptGroup[]; shared: string[]; children?: ReactNode }) {
+  return (
+    <>
+      <PageHead title="Departments" sub={`Teams and heads for ${scopeLabel}, plus the services the group shares.`} right={children} />
+      {groups.length === 0 && <div className="gl cd mut stg">No departments yet. An admin can add the first one.</div>}
+      {groups.map((g) => (
+        <div key={g.slug} className="stg">
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '8px 8px 14px' }}><i className="dot" style={{ background: g.accent }} /><span className="mono mut">{g.company}</span></div>
+          <div className="g3">
+            {g.items.map((d) => (
+              <div key={d.id} className="gl cd">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <h3 style={{ fontSize: 22 }}>{d.name}</h3>
+                  <Ring pct={d.workload} size={46} stroke={6} margin="0" label="" />
+                </div>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 22 }}>
+                  <span className="av">{d.head ? initials(d.head) : '–'}</span>
+                  <div><div style={{ fontSize: 14 }}>{d.head || 'No head assigned'}</div><div className="mut" style={{ fontSize: 12 }}>Head of department</div></div>
+                </div>
+                <div className="mut" style={{ fontSize: 13, marginTop: 18 }}>{d.people} {d.people === 1 ? 'person' : 'people'} · {d.workload}% workload</div>
+              </div>))}
+          </div>
+        </div>))}
+      <div className="gl cd stg">
+        <div className="mono mut">Shared by the group</div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+          {shared.map((x) => <span key={x} className="chip" style={{ color: 'var(--ac)', padding: '8px 14px', fontSize: 12 }}>{x}</span>)}
+          {shared.length === 0 && <span className="mut" style={{ fontSize: 14 }}>No shared services entered yet. HQ adds them under Website, Services.</span>}
+        </div>
+      </div>
+    </>
+  );
+}

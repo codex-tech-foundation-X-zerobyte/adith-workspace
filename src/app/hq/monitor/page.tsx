@@ -1,0 +1,108 @@
+import Link from 'next/link';
+import { getAccess } from '@/lib/access';
+import { PageHead } from '@/components/ws/Bits';
+import { monitorData, type Health } from '@/lib/monitorData';
+import { when } from '@/lib/names';
+import NewKeyForm from './NewKeyForm';
+import { registerProject, setPaused, revokeKey, updateIncident } from './actions';
+
+const HC: Record<Health, { t: string; c: string }> = { healthy: { t: 'Healthy', c: 'var(--cb)' }, degraded: { t: 'Degraded', c: '#F5B544' }, critical: { t: 'Critical', c: 'var(--no)' }, down: { t: 'No signal', c: 'var(--no)' }, nodata: { t: 'No data yet', c: 'var(--mut)' }, paused: { t: 'Paused', c: 'var(--mut)' } };
+const SEV = { critical: 'var(--no)', high: 'var(--no)', medium: '#F5B544', low: 'var(--mut)' } as const;
+const STATUS: Record<string, string> = { open: 'Open', acknowledged: 'Acknowledged', investigating: 'Investigating', fixing: 'Fix in progress', monitoring: 'Monitoring', resolved: 'Resolved' };
+const ESC = ['', 'Escalated to company admin', 'Escalated to group admin'];
+
+function Spark({ v }: { v: number[] }) {
+  const max = Math.max(1, ...v), pts = v.map((n, i) => `${(i / 23) * 100},${28 - (n / max) * 26}`).join(' ');
+  return <svg viewBox="0 0 100 30" width="100%" height="30" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} fill="none" stroke="var(--ac)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+// Super monitor (design view 15): the group's own apps and websites report in; this page shows their health, incidents and uptime.
+export default async function Monitor({ searchParams }: { searchParams: Promise<{ tab?: string; i?: string; error?: string; saved?: string; added?: string }> }) {
+  const [sp, a, { projects, incidents, uptime }] = await Promise.all([searchParams, getAccess(), monitorData()]);
+  const setup = sp.tab === 'setup', live = incidents.filter((i) => i.status !== 'resolved');
+  const sel = incidents.find((i) => i.id === sp.i) ?? live[0];
+  const bad = projects.filter((p) => ['critical', 'down'].includes(p.health)).length, warn = projects.filter((p) => p.health === 'degraded').length;
+  const banner = projects.length === 0 ? ['No projects are reporting yet', 'Register a project on the Setup tab and send it a key.', 'var(--mut)']
+    : bad ? [`${bad} project${bad === 1 ? ' needs' : 's need'} attention`, `${live.length} open incident${live.length === 1 ? '' : 's'} across the group.`, 'var(--no)']
+    : warn ? [`${warn} project${warn === 1 ? ' is' : 's are'} degraded`, `${live.length} open incident${live.length === 1 ? '' : 's'}.`, 'var(--ac)']
+    : ['All projects healthy', 'No open incidents.', 'var(--cb)'];
+  const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
+  return (
+    <>
+      <PageHead title="Super monitor" sub="Health, incidents and escalation across every company's projects."
+        right={<div className="seg"><Link href="/hq/monitor" className={!setup ? 'on' : ''}>Overview</Link><Link href="/hq/monitor?tab=setup" className={setup ? 'on' : ''}>Setup</Link></div>} />
+      {flash}
+      {!setup && (
+        <>
+          <div className="gl cd stg" style={{ display: 'flex', alignItems: 'center', gap: 14, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><i className="dot" style={{ background: banner[2], width: 12, height: 12 }} /><div><div style={{ fontSize: 20 }}>{banner[0]}</div><div className="mut" style={{ fontSize: 13 }}>{banner[1]}</div></div></div>
+            <span className="chip">Last 90 days</span>
+          </div>
+          <div className="g4 stg">
+            {projects.map((p) => (
+              <div key={p.id} className="gl cd">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><div style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div><i className="dot" title={HC[p.health].t} style={{ background: HC[p.health].c }} /></div>
+                <div className="mut" style={{ fontSize: 12, margin: '4px 0 12px' }}>{p.company} · {HC[p.health].t}</div>
+                <Spark v={p.spark} />
+                <div style={{ fontSize: 22, marginTop: 8 }}>{p.latency != null ? `${p.latency} ms` : '–'}</div>
+              </div>))}
+          </div>
+          <div className="g2 stg" style={{ alignItems: 'start' }}>
+            <div className="gl cd"><h3 style={{ fontSize: 19 }}>Incidents</h3>
+              <div style={{ display: 'grid', marginTop: 12 }}>
+                {incidents.slice(0, 12).map((i) => (
+                  <div key={i.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: '1px solid var(--gb)', fontSize: 14, background: sel?.id === i.id ? 'var(--gh)' : undefined }}>
+                    <span className="chip" style={{ color: SEV[i.severity] }}>{i.severity[0].toUpperCase() + i.severity.slice(1)}</span>
+                    <Link href={`/hq/monitor?i=${i.id}`} style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}><div>{i.title}</div><div className="mut" style={{ fontSize: 12 }}>{i.company} · {i.project} · {when(i.openedAt)}{i.level && i.status === 'open' ? ` · ${ESC[i.level]}` : ''}</div></Link>
+                    {i.status === 'open' ? <form action={updateIncident.bind(null, i.id)}><input type="hidden" name="status" value="acknowledged" /><button className="pb" style={{ height: 32 }}>Acknowledge</button></form>
+                      : <span className="chip" style={{ color: i.status === 'resolved' ? 'var(--cb)' : 'var(--ac)' }}>{i.status === 'acknowledged' ? '✓ Acknowledged' : STATUS[i.status]}</span>}
+                  </div>))}
+                {incidents.length === 0 && <div className="mut" style={{ fontSize: 14 }}>No incidents recorded.</div>}
+              </div></div>
+            <div className="gl cd"><h3 style={{ fontSize: 19 }}>Uptime</h3>
+              <div role="img" aria-label="Uptime for the last 90 days" style={{ display: 'grid', gridTemplateColumns: 'repeat(45, 1fr)', gap: 3, margin: '16px 0' }}>
+                {uptime.map((d) => <i key={d.day} title={`${d.day}: ${d.pct == null ? 'nothing monitored' : Math.round(d.pct * 100) + '% of signals received'}`} style={{ aspectRatio: '1/1.6', borderRadius: 3, background: d.pct == null ? 'var(--tx)' : d.pct >= 0.9 ? 'var(--cb)' : d.pct >= 0.5 ? 'var(--ac)' : 'var(--no)' }} />)}
+              </div>
+              <div className="mut" style={{ fontSize: 13, lineHeight: 1.6 }}>Each square is a day: signals received against signals expected. Incidents nobody acknowledges escalate to the company admin first, then the group admin.</div></div>
+          </div>
+          {sel && (
+            <div className="gl cd stg">
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><span className="chip" style={{ color: SEV[sel.severity] }}>{sel.severity}</span><span className="chip">{STATUS[sel.status]}</span><span className="mut" style={{ fontSize: 13 }}>{sel.company} · {sel.project} · opened {when(sel.openedAt)}</span></div>
+              <h3 style={{ fontSize: 22, margin: '14px 0 18px' }}>{sel.title}</h3>
+              {sel.rootCause && <p className="mut" style={{ margin: '0 0 14px' }}>Root cause: {sel.rootCause}</p>}
+              {sel.status !== 'resolved' && (
+                <form action={updateIncident.bind(null, sel.id)} style={{ display: 'grid', gap: 10, maxWidth: 560 }}>
+                  <label className="mono mut" htmlFor="st">Move to</label>
+                  <select id="st" name="status" defaultValue="investigating">{['acknowledged', 'investigating', 'fixing', 'monitoring', 'resolved'].map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}</select>
+                  <label className="mono mut" htmlFor="nt">Note (optional)</label><textarea id="nt" name="note" rows={2} maxLength={2000} />
+                  <label className="mono mut" htmlFor="rc">Root cause (needed to resolve)</label><textarea id="rc" name="root_cause" rows={2} maxLength={1000} />
+                  <button className="pb pri" type="submit">Update incident</button>
+                </form>)}
+            </div>)}
+        </>)}
+      {setup && (
+        <div className="g2 stg" style={{ alignItems: 'start' }}>
+          <div className="gl cd"><h3 style={{ fontSize: 19 }}>Projects</h3>
+            <div style={{ marginTop: 12 }}>
+              {projects.map((p) => (
+                <div key={p.id} style={{ padding: '12px 0', borderTop: '1px solid var(--gb)', display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}><span>{p.name} <span className="mut" style={{ fontSize: 12 }}>· {p.company} · {p.kind} · every {p.interval} min</span></span>
+                    <form action={setPaused.bind(null, p.id, !p.paused)}><button className="pb" style={{ height: 32 }}>{p.paused ? 'Resume' : 'Pause'}</button></form></div>
+                  {p.keys.filter((k) => !k.revoked_at).map((k) => <div key={k.id} className="mut" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>Key {k.prefix}… · created {when(k.created_at)}</span><form action={revokeKey.bind(null, k.id)}><button className="pb" style={{ height: 28, color: 'var(--no)' }}>Revoke</button></form></div>)}
+                </div>))}
+              {projects.length === 0 && <div className="mut" style={{ fontSize: 14 }}>No projects yet.</div>}
+            </div></div>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <form action={registerProject} className="gl cd" style={{ display: 'grid', gap: 10 }}><h3 style={{ fontSize: 19 }}>Register a project</h3>
+              <label className="mono mut" htmlFor="pn">Name</label><input id="pn" name="name" required minLength={2} maxLength={80} />
+              <label className="mono mut" htmlFor="pc">Company</label><select id="pc" name="company_id" required>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <label className="mono mut" htmlFor="pk">Type</label><select id="pk" name="kind"><option value="website">Website</option><option value="app">App</option><option value="api">API</option></select>
+              <label className="mono mut" htmlFor="pi">Expected signal every (minutes)</label><input id="pi" name="interval" type="number" min={1} max={60} defaultValue={5} />
+              <button className="pb pri" type="submit">Register</button></form>
+            <div className="gl cd"><h3 style={{ fontSize: 19, marginBottom: 12 }}>Send events</h3><NewKeyForm projects={projects.map((p) => ({ id: p.id, name: p.name, company: p.company }))} />
+              <p className="mut" style={{ fontSize: 12, lineHeight: 1.6, margin: '12px 0 0' }}>Events: heartbeat, error (add fatal: true for a critical incident), latency. Error text is cleaned of emails, tokens and long numbers before it is stored. Deploy the receiver once with <code>npx supabase functions deploy monitor-ingest --no-verify-jwt</code>.</p></div>
+          </div>
+        </div>)}
+    </>
+  );
+}

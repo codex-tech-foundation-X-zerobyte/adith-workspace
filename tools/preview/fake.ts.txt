@@ -1,0 +1,178 @@
+// PREVIEW ONLY (not part of the project): a stand-in database with realistic sample data so every page can be screenshotted.
+type Row = Record<string, any>;
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
+const ahead = (h: number) => new Date(Date.now() + h * 3600000).toISOString();
+const day = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+export const ME = id(1);
+const C = [id(101), id(102), id(103)];
+const U = { amara: ME, kunle: id(2), maya: id(3), tade: id(4), client: id(5), seller: id(6) };
+
+const T: Record<string, Row[]> = {
+  companies: [
+    { id: C[0], group_id: id(900), slug: 'sephry-tech', name: 'Sephry Tech Corp', accent: '#6D9BFF', created_at: ago(5000) },
+    { id: C[1], group_id: id(900), slug: 'sterling-technologies', name: 'Sterling Technologies', accent: '#4ADE80', created_at: ago(5000) },
+    { id: C[2], group_id: id(900), slug: 'rizzbase', name: 'Rizzbase', accent: '#F87171', created_at: ago(5000) },
+  ],
+  profiles: [
+    { id: U.amara, full_name: 'Amara Bello', email: 'amara@adith.example' }, { id: U.kunle, full_name: 'Kunle Tade', email: 'kunle@adith.example' },
+    { id: U.maya, full_name: 'Maya Okoye', email: 'maya@adith.example' }, { id: U.tade, full_name: 'Tade Ajayi', email: 'tade@adith.example' },
+    { id: U.client, full_name: 'Ngozi Eze', email: 'ngozi@client.example' }, { id: U.seller, full_name: 'Studio Nine', email: 'hello@studionine.example' },
+  ],
+  memberships: [
+    { id: id(201), user_id: U.amara, company_id: null, role: 'group_admin', department_id: null, created_at: ago(900) },
+    { id: id(202), user_id: U.kunle, company_id: C[0], role: 'company_admin', department_id: id(301), created_at: ago(800) },
+    { id: id(203), user_id: U.maya, company_id: C[0], role: 'manager', department_id: id(302), created_at: ago(700) },
+    { id: id(204), user_id: U.tade, company_id: C[0], role: 'member', department_id: id(301), created_at: ago(600) },
+    { id: id(205), user_id: U.client, company_id: C[0], role: 'client', department_id: null, created_at: ago(500) },
+    { id: id(206), user_id: U.kunle, company_id: C[1], role: 'member', department_id: null, created_at: ago(400) },
+    { id: id(207), user_id: U.maya, company_id: C[2], role: 'manager', department_id: null, created_at: ago(300) },
+  ],
+  departments: [{ id: id(301), company_id: C[0], name: 'Engineering' }, { id: id(302), company_id: C[0], name: 'Design' }, { id: id(303), company_id: C[0], name: 'Finance' }, { id: id(304), company_id: C[1], name: 'Operations' }, { id: id(305), company_id: C[2], name: 'Marketing' }],
+  projects: [
+    { id: id(401), company_id: C[0], name: 'Client portal', description: 'A secure portal where clients follow their projects and send requests.', status: 'active', client_visible: true, github_repo: 'vercel/next.js', created_at: ago(300) },
+    { id: id(402), company_id: C[0], name: 'Mobile app', description: 'Companion app for field teams.', status: 'planning', client_visible: false, github_repo: null, created_at: ago(250) },
+    { id: id(403), company_id: C[0], name: 'Security review', description: 'Yearly review of access and audit rules.', status: 'active', client_visible: true, github_repo: null, created_at: ago(200) },
+    { id: id(404), company_id: C[0], name: 'Data migration', description: 'Move legacy records into the workspace.', status: 'done', client_visible: false, github_repo: null, created_at: ago(150) },
+    { id: id(405), company_id: C[1], name: 'Platform upgrade', description: 'Upgrade the core platform.', status: 'active', client_visible: false, github_repo: null, created_at: ago(120) },
+    { id: id(406), company_id: C[1], name: 'Partner API', description: 'Public API for partners.', status: 'active', client_visible: false, github_repo: null, created_at: ago(110) },
+    { id: id(407), company_id: C[2], name: 'Brand refresh', description: 'New identity and website.', status: 'active', client_visible: false, github_repo: null, created_at: ago(100) },
+    { id: id(408), company_id: C[2], name: 'Storefront', description: 'Online store.', status: 'on_hold', client_visible: false, github_repo: null, created_at: ago(90) },
+  ],
+  tasks: [] as Row[],
+  approvals: [
+    { id: id(501), company_id: C[0], title: 'Buy laptops for the design team', details: 'Four laptops, budget approved in Q4 plan.', status: 'pending', requested_by: U.tade, decided_by: null, decided_at: null, decision_note: null, created_at: ago(6) },
+    { id: id(502), company_id: C[0], title: 'Conference travel budget', details: null, status: 'pending', requested_by: U.maya, decided_by: null, decided_at: null, decision_note: null, created_at: ago(30) },
+    { id: id(503), company_id: C[1], title: 'Extra software licences', details: 'Ten additional seats.', status: 'approved', requested_by: U.kunle, decided_by: U.amara, decided_at: ago(20), decision_note: 'Fine for this quarter.', created_at: ago(48) },
+    { id: id(504), company_id: C[2], title: 'Office chairs', details: null, status: 'rejected', requested_by: U.maya, decided_by: U.amara, decided_at: ago(70), decision_note: 'Wait for next budget.', created_at: ago(90) },
+  ],
+  channels: [{ id: id(601), company_id: C[0], name: 'general' }, { id: id(602), company_id: C[0], name: 'project-atlas' }, { id: id(603), company_id: C[1], name: 'general' }, { id: id(604), company_id: C[2], name: 'general' }],
+  messages: [
+    { id: id(611), channel_id: id(601), company_id: C[0], author_id: U.maya, body: 'Good morning team. The portal demo is on Thursday.', created_at: ago(5) },
+    { id: id(612), channel_id: id(601), company_id: C[0], author_id: U.kunle, body: 'Thanks Maya. I will prepare the security notes.', created_at: ago(4) },
+    { id: id(613), channel_id: id(601), company_id: C[0], author_id: U.amara, body: 'Please share the draft with Rizzbase before we send it.', created_at: ago(1) },
+  ],
+  documents: [
+    { id: id(701), company_id: C[0], title: 'Policy handbook', storage_path: 'x', mime_type: 'application/pdf', size_bytes: 1843200, uploaded_by: U.maya, client_visible: true, created_at: ago(40) },
+    { id: id(702), company_id: C[0], title: 'Q4 budget', storage_path: 'y', mime_type: 'application/vnd.ms-excel', size_bytes: 412000, uploaded_by: U.kunle, client_visible: false, created_at: ago(30) },
+    { id: id(703), company_id: C[0], title: 'Board pack', storage_path: 'z', mime_type: 'application/vnd.ms-powerpoint', size_bytes: 5242880, uploaded_by: U.amara, client_visible: false, created_at: ago(10) },
+  ],
+  meetings: [
+    { id: id(801), company_id: C[0], title: 'Board meeting', agenda: '1. Q4 results\n2. Hiring plan\n3. Portal launch', notes: 'Approved the hiring plan.', starts_at: ahead(0.4), duration_min: 45, location: 'Boardroom', created_by: U.amara, created_at: ago(70) },
+    { id: id(802), company_id: C[0], title: 'Leadership weekly', agenda: 'Round table', notes: null, starts_at: ahead(26), duration_min: 30, location: 'Online', created_by: U.kunle, created_at: ago(60) },
+    { id: id(803), company_id: C[0], title: 'Design review', agenda: null, notes: 'Colours confirmed.', starts_at: ago(30), duration_min: 60, location: 'Studio', created_by: U.maya, created_at: ago(100) },
+  ],
+  meeting_actions: [{ id: id(811), meeting_id: id(801), company_id: C[0], title: 'Send hiring plan to finance', assignee_id: U.kunle, due_date: day(3), done: false, created_at: ago(2) }, { id: id(812), meeting_id: id(801), company_id: C[0], title: 'Book the boardroom', assignee_id: U.maya, due_date: null, done: true, created_at: ago(2) }],
+  client_requests: [
+    { id: id(821), company_id: C[0], requested_by: U.client, title: 'Add export to the report page', body: 'We would like to export reports as PDF.', status: 'open', created_at: ago(8) },
+    { id: id(822), company_id: C[0], requested_by: U.client, title: 'Update billing contact', body: null, status: 'closed', created_at: ago(120) },
+  ],
+  client_request_replies: [{ id: id(831), request_id: id(821), company_id: C[0], author_id: U.maya, from_staff: true, body: 'Thanks Ngozi. We will look at this and reply by Friday.', created_at: ago(5) }],
+  live_streams: [
+    { id: id(901), title: 'Product launch keynote', description: 'The portal, live from the boardroom.', status: 'scheduled', scheduled_at: ahead(48), started_at: null, ended_at: null, playback_url: 'https://player.mux.com/sample', is_public: true, created_at: ago(20) },
+    { id: id(902), title: 'Quarterly town hall', description: null, status: 'ended', scheduled_at: ago(200), started_at: ago(200), ended_at: ago(198), playback_url: 'https://player.mux.com/sample2', is_public: true, created_at: ago(300) },
+  ],
+  live_stream_ingest: [{ stream_id: id(901), ingest_url: 'rtmps://live.example.com/app', stream_key: 'sk_demo_key_123' }],
+  posts: [
+    { id: id(911), slug: 'welcome-to-adith', title: 'Welcome to ADITH', excerpt: 'Why we built one workspace for every company in the group.', body: '## Why this exists\nWe wanted one place where each company has its own floor and the group stays connected.\n\n- Projects and tasks\n- Approvals\n- Documents with real access rules\n\n**Nothing is shared by accident.**', status: 'published', published_at: ago(100), updated_at: ago(90), created_at: ago(120) },
+    { id: id(912), slug: 'draft-roadmap', title: 'Roadmap for next year', excerpt: null, body: 'Draft notes.', status: 'draft', published_at: null, updated_at: ago(5), created_at: ago(10) },
+  ],
+  vendors: [
+    { id: id(921), user_id: ME, display_name: 'Studio Nine', slug: 'studio-nine-1a2b', bio: 'Independent studio building clean website and app templates.', website: 'https://studionine.example', status: 'approved', review_note: null, reviewed_at: ago(200), created_at: ago(300) },
+    { id: id(922), user_id: id(7), display_name: 'Pixel Forge', slug: 'pixel-forge-3c4d', bio: 'Design systems and UI kits.', website: null, status: 'pending', review_note: null, reviewed_at: null, created_at: ago(20) },
+  ],
+  templates: [
+    { id: id(931), vendor_id: id(921), slug: 'corporate-website-pro-a1b2', title: 'Corporate Website Pro', category: 'website', summary: 'A clean multi-page corporate website with blog and careers.', description: '## What you get\nSix page layouts, dark and light themes, and a CMS-ready blog.\n\n- Fast and accessible\n- Easy to restyle', price_cents: 14900, demo_url: 'https://demo.example.com', code_path: 'x', status: 'approved', review_note: null, created_at: ago(200) },
+    { id: id(932), vendor_id: id(921), slug: 'startup-landing-c3d4', title: 'Startup Landing Page', category: 'website', summary: 'One-page landing template for early-stage products.', description: null, price_cents: 6900, demo_url: null, code_path: 'x', status: 'approved', review_note: null, created_at: ago(180) },
+    { id: id(933), vendor_id: id(921), slug: 'analytics-dashboard-e5f6', title: 'Analytics Dashboard', category: 'app', summary: 'Charts, tables and filters for internal tools.', description: null, price_cents: 12900, demo_url: null, code_path: 'x', status: 'submitted', review_note: null, created_at: ago(40) },
+    { id: id(934), vendor_id: id(921), slug: 'delivery-app-ui-a7b8', title: 'Delivery App UI', category: 'app', summary: 'Screens for a food and parcel delivery app.', description: null, price_cents: 8900, demo_url: null, code_path: 'x', status: 'rejected', review_note: 'Please remove the analytics script.', created_at: ago(60) },
+    { id: id(935), vendor_id: id(921), slug: 'design-system-kit-c9d0', title: 'Design System Kit', category: 'component', summary: 'Buttons, forms and cards as reusable components.', description: null, price_cents: 0, demo_url: null, code_path: null, status: 'draft', review_note: null, created_at: ago(10) },
+  ],
+  template_inquiries: [{ id: id(941), template_id: id(931), vendor_id: id(921), name: 'Amara Bello', email: 'amara@buyer.example', message: 'Does it support Arabic layouts?', created_at: ago(3) }, { id: id(942), template_id: id(932), vendor_id: id(921), name: 'Kunle Tade', email: 'kunle@buyer.example', message: null, created_at: ago(30) }],
+  job_openings: [
+    { id: id(951), company_id: C[0], title: 'Senior Frontend Engineer', department: 'Engineering', location: 'Lagos', description: null, published: true, created_at: ago(30) },
+    { id: id(952), company_id: C[1], title: 'Product Designer', department: 'Design', location: 'Remote', description: null, published: true, created_at: ago(40) },
+    { id: id(953), company_id: C[2], title: 'Operations Manager', department: 'Operations', location: 'Lagos', description: null, published: true, created_at: ago(50) },
+  ],
+  job_applications: [{ id: id(971), job_id: id(951), name: 'Chidi Eze', email: 'chidi@example.com', phone: '+234 800 000 0000', link: null, cover_note: 'I have six years of React experience and would like to join the team.', cv_path: null, consent: true, created_at: ago(5) }],
+  presentations: [{ id: id(981), title: 'Q4 board review', created_at: ago(30), slides: [{ title: 'Q4 results', subtitle: 'Revenue up 18% on last quarter', notes: 'Thank the team first.\nPause for questions.' }, { title: 'Hiring plan', subtitle: 'Three roles open across the group', notes: 'Engineering first.' }, { title: 'Portal launch', subtitle: 'Demo on Thursday', notes: '' }] }],
+  monitor_projects: [
+    { id: id(1101), company_id: C[0], name: 'Client portal', kind: 'app', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.02), latency_ms: 142, created_at: ago(2200) },
+    { id: id(1102), company_id: C[0], name: 'Marketing site', kind: 'website', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.05), latency_ms: 88, created_at: ago(2200) },
+    { id: id(1103), company_id: C[1], name: 'Payments API', kind: 'api', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(1.5), latency_ms: 391, created_at: ago(2000) },
+    { id: id(1104), company_id: C[2], name: 'Mobile app', kind: 'app', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.1), latency_ms: 205, created_at: ago(1500) },
+  ],
+  monitor_hourly: ['1101', '1102', '1103', '1104'].flatMap((p, pi) => Array.from({ length: 24 * 40 }, (_, h) => { const t = new Date(Math.floor((Date.now() - h * 3600000) / 3600000) * 3600000).toISOString(); return { project_id: id(Number(p)), hour: t, events: 12, errors: (h * 7 + pi) % 9 === 0 ? 2 : 0, heartbeats: pi === 2 && h < 3 ? 0 : 12, latency_sum: (90 + pi * 80 + ((h * 13) % 60)) * 10, latency_n: 10 }; })),
+  monitor_incidents: [
+    { id: id(1201), project_id: id(1103), title: 'No signal from Payments API', severity: 'high', status: 'open', source: 'silence', fingerprint: null, root_cause: null, opened_at: ago(1.2), acknowledged_at: null, acknowledged_by: null, resolved_at: null, escalation_level: 1 },
+    { id: id(1202), project_id: id(1101), title: 'Repeated error: Cannot read properties of undefined', severity: 'high', status: 'acknowledged', source: 'error_burst', fingerprint: 'ab12', root_cause: null, opened_at: ago(5), acknowledged_at: ago(4.5), acknowledged_by: ME, resolved_at: null, escalation_level: 0 },
+    { id: id(1203), project_id: id(1104), title: 'Fatal error: Out of memory', severity: 'critical', status: 'resolved', source: 'fatal', fingerprint: 'cd34', root_cause: 'A large image upload exhausted memory; added a size limit.', opened_at: ago(60), acknowledged_at: ago(59), acknowledged_by: ME, resolved_at: ago(50), escalation_level: 0 },
+  ],
+  monitor_notes: [{ id: id(1301), incident_id: id(1202), author_id: id(2), body: 'Looking at the checkout form first.', created_at: ago(4.4) }],
+  monitor_keys: [{ id: id(1401), project_id: id(1101), prefix: 'mk_a1B2c', created_at: ago(2000), revoked_at: null }],
+  presentation_sessions: [
+    { id: id(991), title: 'Q4 board review', presenter_id: ME, company_id: null, deck_id: id(981), status: 'live', started_at: ago(0.5), ended_at: null, state_version: 2, updated_at: ago(0.1), state: { tab: 'slides', n: 1, slides: [{ title: 'Q4 results', subtitle: 'Revenue up 18% on last quarter' }, { title: 'Hiring plan', subtitle: 'Three roles open across the group' }, { title: 'Portal launch', subtitle: 'Demo on Thursday' }], url: '', lines: [] } },
+    { id: id(992), title: 'Design system walkthrough', presenter_id: id(3), company_id: C[0], deck_id: null, status: 'ended', started_at: ago(30), ended_at: ago(29), state_version: 1, updated_at: ago(29), state: { tab: 'console', n: 0, slides: [], url: '', lines: ['npm run build'] } },
+  ],
+  contact_messages: [{ id: id(961), name: 'Ada Obi', email: 'ada@example.com', message: 'We would like to partner with the group.', created_at: ago(12) }],
+  audit_log: [
+    { id: 1, actor_id: U.tade, company_id: C[0], action: 'approval.requested', target_type: 'approval', target_id: id(501), metadata: { title: 'Buy laptops for the design team' }, created_at: ago(0.3) },
+    { id: 2, actor_id: U.maya, company_id: C[0], action: 'document.uploaded', target_type: 'document', target_id: id(701), metadata: { title: 'Policy handbook' }, created_at: ago(1) },
+    { id: 3, actor_id: U.kunle, company_id: C[0], action: 'meeting.scheduled', target_type: 'meeting', target_id: id(802), metadata: { title: 'Leadership weekly' }, created_at: ago(3) },
+    { id: 4, actor_id: U.amara, company_id: C[1], action: 'approval.approved', target_type: 'approval', target_id: id(503), metadata: { title: 'Extra software licences' }, created_at: ago(20) },
+    { id: 5, actor_id: U.amara, company_id: C[2], action: 'approval.rejected', target_type: 'approval', target_id: id(504), metadata: { title: 'Office chairs' }, created_at: ago(70) },
+    { id: 6, actor_id: U.amara, company_id: null, action: 'post.published', target_type: 'post', target_id: id(911), metadata: { title: 'Welcome to ADITH' }, created_at: ago(100) },
+  ],
+  api_tokens: [
+    { id: id(971), user_id: ME, name: 'My laptop assistant', prefix: 'adith_Xk3fQ9', scope: 'read', company_id: null, expires_at: ahead(24 * 60), last_used_at: ago(2), revoked_at: null, created_at: ago(100) },
+    { id: id(972), user_id: ME, name: 'Task helper', prefix: 'adith_Lm8vR2', scope: 'read_write', company_id: C[0], expires_at: ahead(24 * 20), last_used_at: null, revoked_at: null, created_at: ago(30) },
+  ],
+};
+// tasks: spread across projects
+const st = ['done', 'done', 'doing', 'todo', 'todo', 'doing'];
+let n = 0;
+for (const p of T.projects) for (let i = 0; i < 6; i++) { n++; T.tasks.push({ id: id(1000 + n), project_id: p.id, company_id: p.company_id, title: ['Draft the brief', 'Review with legal', 'Build the first screen', 'Write the API', 'Test on mobile', 'Prepare launch notes'][i], status: p.status === 'done' ? 'done' : st[i], due_date: i === 3 ? day(-2) : i === 4 ? day(5) : null, assignee_id: [U.maya, U.kunle, U.tade][i % 3], created_at: ago(24 * (13 - i * 2) - n) }); }
+
+const REL: Record<string, string> = { companies: 'company_id', vendors: 'vendor_id', templates: 'template_id', projects: 'project_id', profiles: 'user_id', departments: 'department_id' };
+function split(s: string) { const out: string[] = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; }
+function project(row: Row, cols: string): Row {
+  if (cols.trim() === '*') return { ...row };
+  const o: Row = {};
+  for (const c of split(cols)) {
+    const m = /^([a-z_]+)\((.*)\)$/.exec(c);
+    if (m) { const fk = REL[m[1]]; const fkey = m[1] === 'profiles' && row.user_id === undefined ? 'id' : fk; const target = (T[m[1]] ?? []).find((r) => r.id === row[fkey]); o[m[1]] = target ? project(target, m[2]) : null; }
+    else if (c === '*') Object.assign(o, row); else o[c] = row[c];
+  }
+  return o;
+}
+class Q {
+  private f: ((r: Row) => boolean)[] = []; private ord: [string, boolean][] = []; private lim = Infinity; private cols = '*'; private head = false; private count = false;
+  constructor(private t: string) {}
+  select(cols = '*', opt?: { count?: string; head?: boolean }) { this.cols = cols; if (opt?.count) this.count = true; if (opt?.head) this.head = true; return this; }
+  eq(c: string, v: any) { this.f.push((r) => r[c] === v); return this; } neq(c: string, v: any) { this.f.push((r) => r[c] !== v); return this; }
+  gte(c: string, v: any) { this.f.push((r) => r[c] >= v); return this; } lte(c: string, v: any) { this.f.push((r) => r[c] <= v); return this; }
+  in(c: string, v: any[]) { this.f.push((r) => v.includes(r[c])); return this; }
+  is(c: string, v: any) { this.f.push((r) => (v === null ? r[c] == null : r[c] === v)); return this; }
+  not(c: string, op: string, v: any) { if (op === 'is') this.f.push((r) => (v === null ? r[c] != null : r[c] !== v)); return this; }
+  order(c: string, o?: { ascending?: boolean }) { this.ord.push([c, o?.ascending !== false]); return this; } limit(n: number) { this.lim = n; return this; }
+  private run() { let rows = (T[this.t] ?? []).filter((r) => this.f.every((f) => f(r))); for (const [c, asc] of [...this.ord].reverse()) rows = [...rows].sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1)); return rows; }
+  private out() { const rows = this.run(); return this.head ? { data: null, count: rows.length, error: null } : { data: rows.slice(0, this.lim).map((r) => project(r, this.cols)), count: this.count ? rows.length : null, error: null }; }
+  maybeSingle() { const o = this.out(); return Promise.resolve({ data: (o.data as Row[] | null)?.[0] ?? null, error: null }); } single() { return this.maybeSingle(); }
+  insert() { return this; } update() { return this; } delete() { return this; }
+  then(res: (v: any) => any, rej?: (e: any) => any) { return Promise.resolve(this.out()).then(res, rej); }
+}
+const metrics = () => T.companies.map((c) => { const ts = T.tasks.filter((t) => t.company_id === c.id); return { company_id: c.id, slug: c.slug, name: c.name, accent: c.accent, people: T.memberships.filter((m) => m.company_id === c.id).length + 8, active_projects: T.projects.filter((p) => p.company_id === c.id && p.status === 'active').length, tasks_open: ts.filter((t) => t.status !== 'done').length, tasks_done: ts.filter((t) => t.status === 'done').length, tasks_overdue: ts.filter((t) => t.status !== 'done' && t.due_date && t.due_date < day(0)).length, approvals_pending: T.approvals.filter((a) => a.company_id === c.id && a.status === 'pending').length, oldest_pending_days: 1, documents: T.documents.filter((d) => d.company_id === c.id).length, messages_7d: 12 }; });
+const RPC: Record<string, (a: any) => any> = {
+  monitor_sweep: () => 0, monitor_update_incident: () => null,
+  is_staff: () => true, can_approve: () => true, is_company_admin: () => true, hq_company_metrics: metrics,
+  hq_daily_activity: () => Array.from({ length: 14 }, (_, i) => ({ day: day(i - 13), events: [2, 4, 3, 7, 5, 9, 6, 11, 8, 12, 9, 14, 10, 13][i] })),
+  company_staff_names: () => T.profiles.filter((p) => p.id !== U.client && p.id !== U.seller).map((p) => ({ id: p.id, name: p.full_name })),
+  client_portal_projects: (a) => T.projects.filter((p) => p.company_id === a.cid && p.client_visible).map((p) => ({ id: p.id, name: p.name, description: p.description, status: p.status, tasks_done: T.tasks.filter((t) => t.project_id === p.id && t.status === 'done').length, tasks_total: T.tasks.filter((t) => t.project_id === p.id).length })),
+};
+export async function createClient() {
+  return {
+    auth: { getUser: async () => ({ data: { user: { id: ME, email: 'amara@adith.example' } }, error: null }), signOut: async () => ({ error: null }) },
+    from: (t: string) => new Q(t), rpc: async (fn: string, a: any) => ({ data: RPC[fn] ? RPC[fn](a ?? {}) : null, error: null }),
+    storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'https://example.com/x' } }) }) },
+  } as any;
+}

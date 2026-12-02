@@ -1,0 +1,50 @@
+'use server';
+import { createHash, randomBytes } from 'node:crypto';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+
+const uuid = /^[0-9a-f-]{36}$/i;
+const STATUS = ['acknowledged', 'investigating', 'fixing', 'monitoring', 'resolved'];
+
+export async function registerProject(formData: FormData) {
+  const name = String(formData.get('name') ?? '').trim(), company = String(formData.get('company_id') ?? ''), kind = String(formData.get('kind') ?? 'website');
+  const interval = Math.min(60, Math.max(1, Number(formData.get('interval')) || 5));
+  if (name.length < 2 || name.length > 80 || !uuid.test(company) || !['website', 'app', 'api'].includes(kind)) redirect('/hq/monitor?tab=setup&error=1');
+  const supabase = await createClient(), { data: { user } } = await supabase.auth.getUser();
+  const { error } = await supabase.from('monitor_projects').insert({ company_id: company, name, kind, interval_minutes: interval, created_by: user?.id });
+  revalidatePath('/hq/monitor');
+  redirect(`/hq/monitor?tab=setup&${error ? (error.code === '23505' ? 'error=dup' : 'error=1') : 'added=1'}`);
+}
+
+export async function setPaused(id: string, paused: boolean) {
+  if (!uuid.test(id)) redirect('/hq/monitor?tab=setup&error=1');
+  await (await createClient()).from('monitor_projects').update({ paused }).eq('id', id);
+  revalidatePath('/hq/monitor'); redirect('/hq/monitor?tab=setup');
+}
+
+// The key is shown once, here, and only its hash is stored.
+export async function createKey(_prev: { key?: string; error?: string }, formData: FormData): Promise<{ key?: string; error?: string }> {
+  const project = String(formData.get('project') ?? '');
+  if (!uuid.test(project)) return { error: 'Pick a project.' };
+  const key = `mk_${randomBytes(24).toString('base64url')}`;
+  const supabase = await createClient(), { data: { user } } = await supabase.auth.getUser();
+  const { error } = await supabase.from('monitor_keys').insert({ project_id: project, prefix: key.slice(0, 8), token_hash: createHash('sha256').update(key).digest('hex'), created_by: user?.id });
+  if (error) return { error: 'The key could not be created. Check your access.' };
+  revalidatePath('/hq/monitor');
+  return { key };
+}
+
+export async function revokeKey(id: string) {
+  if (!uuid.test(id)) redirect('/hq/monitor?tab=setup&error=1');
+  await (await createClient()).from('monitor_keys').update({ revoked_at: new Date().toISOString() }).eq('id', id);
+  revalidatePath('/hq/monitor'); redirect('/hq/monitor?tab=setup');
+}
+
+export async function updateIncident(id: string, formData: FormData) {
+  const status = String(formData.get('status') ?? ''), note = String(formData.get('note') ?? ''), root = String(formData.get('root_cause') ?? '');
+  if (!uuid.test(id) || !STATUS.includes(status)) redirect('/hq/monitor?error=1');
+  const { error } = await (await createClient()).rpc('monitor_update_incident', { p_id: id, p_status: status, p_note: note || null, p_root_cause: root || null });
+  revalidatePath('/hq/monitor');
+  redirect(`/hq/monitor?i=${id}${error ? `&error=${encodeURIComponent(error.message.slice(0, 160))}` : '&saved=1'}`);
+}

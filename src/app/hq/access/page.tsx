@@ -1,0 +1,65 @@
+import Link from 'next/link';
+import { getAccess } from '@/lib/access';
+import { createClient } from '@/lib/supabase/server';
+import InviteForm from '@/components/InviteForm';
+import { PageHead, initials } from '@/components/ws/Bits';
+import { when } from '@/lib/names';
+import { changeRole, removeMembership } from './actions';
+
+const LABEL: Record<string, string> = { group_owner: 'Group owner', group_admin: 'Group admin', company_admin: 'Company admin', manager: 'Manager', member: 'Member', client: 'Client', vendor: 'Vendor' };
+const EDITABLE = ['company_admin', 'manager', 'member', 'client', 'vendor'];
+type M = { id: string; user_id: string; role: string; company_id: string | null; created_at: string };
+
+// Users and access (design view 21): every person with every membership, and who can change what.
+// MFA status and suspension are not shown: they live in Supabase Auth and are not readable from here.
+export default async function Access({ searchParams }: { searchParams: Promise<{ u?: string; invited?: string; error?: string; msg?: string; saved?: string; removed?: string }> }) {
+  const [sp, a, supabase] = await Promise.all([searchParams, getAccess(), createClient()]);
+  const [{ data: ms }, { data: cos }, { data: ps }] = await Promise.all([
+    supabase.from('memberships').select('id, user_id, role, company_id, created_at').limit(2000),
+    supabase.from('companies').select('id, name, accent'), supabase.from('profiles').select('id, full_name, email'),
+  ]);
+  const co = new Map((cos ?? []).map((c) => [c.id as string, c])), pr = new Map((ps ?? []).map((p) => [p.id as string, p]));
+  const byUser = new Map<string, M[]>(); for (const m of (ms ?? []) as M[]) byUser.set(m.user_id, [...(byUser.get(m.user_id) ?? []), m]);
+  const people = Array.from(byUser, ([id, list]) => ({ id, name: pr.get(id)?.full_name || pr.get(id)?.email || 'Colleague', email: pr.get(id)?.email ?? '', list })).sort((x, y) => x.name.localeCompare(y.name));
+  const sel = people.find((p) => p.id === sp.u) ?? people[0];
+  return (
+    <>
+      <PageHead title="Users and access" sub="Invitations, roles and memberships across companies."
+        right={<details className="npd" open={!!sp.invited || (!!sp.error && !sp.u)}><summary className="pb pri">Invite user</summary>
+          <div className="npf"><InviteForm companies={a?.companies ?? []} back="/hq/access" /></div>
+          {sp.invited && <p role="status" style={{ color: 'var(--ac)' }}>{sp.invited === 'existing' ? 'This person already has an account, so they now have access.' : 'Invite sent. They get an email with a link to set a password.'}</p>}
+          {sp.error && !sp.u && <p role="alert" style={{ color: 'var(--no)' }}>{sp.msg || 'The invite could not be sent.'}</p>}</details>} />
+      <div className="stg" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 340px', gap: 16, alignItems: 'start' }} >
+        <div className="gl" style={{ padding: '6px 0', overflow: 'hidden' }}>
+          <div className="tr mono mut" style={{ borderTop: 0, fontSize: 11, gridTemplateColumns: '2fr 3fr' }}><span>Person</span><span>Memberships</span></div>
+          {people.map((p) => (
+            <Link key={p.id} href={`/hq/access?u=${p.id}`} className="tr" style={{ gridTemplateColumns: '2fr 3fr', textDecoration: 'none', color: 'inherit', background: sel?.id === p.id ? 'var(--gh)' : undefined }}>
+              <span style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}><span className="av">{initials(p.name)}</span><span style={{ minWidth: 0 }}><div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div><div className="mut" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.email}</div></span></span>
+              <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{p.list.map((m) => <span key={m.id} className="chip" style={{ color: co.get(m.company_id ?? '')?.accent }}>{m.company_id ? co.get(m.company_id)?.name : 'Group'} · {LABEL[m.role] ?? m.role}</span>)}</span>
+            </Link>))}
+        </div>
+        {sel && (
+          <div className="gl cd">
+            <div className="mono mut">Selected</div>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '14px 0 6px' }}><span className="av">{initials(sel.name)}</span><div><div style={{ fontSize: 18 }}>{sel.name}</div><div className="mut" style={{ fontSize: 13 }}>{sel.email}</div></div></div>
+            {sp.saved && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Role saved.</p>}{sp.removed && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Access removed.</p>}{sp.error && sp.u && <p role="alert" style={{ color: 'var(--no)', fontSize: 13 }}>That did not work. Check your access.</p>}
+            <div style={{ display: 'grid', gap: 14, marginTop: 16 }}>
+              {sel.list.map((m) => (
+                <div key={m.id} style={{ padding: 14, borderRadius: 14, background: 'var(--gh)', border: '1px solid var(--gb)' }}>
+                  <div style={{ fontSize: 14 }}>{m.company_id ? co.get(m.company_id)?.name : 'Whole group'}</div>
+                  <div className="mut" style={{ fontSize: 12, marginTop: 2 }}>Since {when(m.created_at)}</div>
+                  {EDITABLE.includes(m.role) && m.company_id ? (
+                    <form action={changeRole.bind(null, sel.id, m.id)} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                      <select name="role" defaultValue={m.role} aria-label="Role" style={{ flex: 1 }}>{EDITABLE.map((r) => <option key={r} value={r}>{LABEL[r]}</option>)}</select>
+                      <button className="pb" type="submit">Save</button>
+                    </form>) : <div className="chip" style={{ marginTop: 10 }}>{LABEL[m.role] ?? m.role}</div>}
+                  {EDITABLE.includes(m.role) && m.company_id && (
+                    <details style={{ marginTop: 10 }}><summary className="mut" style={{ fontSize: 13, cursor: 'pointer' }}>Remove access</summary>
+                      <form action={removeMembership.bind(null, sel.id, m.id)} style={{ marginTop: 8 }}><button className="pb" style={{ color: 'var(--no)' }}>Yes, remove from {co.get(m.company_id)?.name}</button></form></details>)}
+                </div>))}
+            </div>
+          </div>)}
+      </div>
+    </>
+  );
+}
