@@ -1,0 +1,23 @@
+// Preview only: stands in for the browser Supabase client. Realtime broadcasts travel between tabs of the same browser
+// through BroadcastChannel, so two tabs can really connect to each other over WebRTC without a Supabase project.
+type Handler = (m: { payload: unknown }) => void;
+class Chan {
+  bc: BroadcastChannel; handlers: Handler[] = [];
+  constructor(public name: string) { this.bc = new BroadcastChannel('rt:' + name); }
+  on(type: string, _f: unknown, cb: Handler) { if (type === 'broadcast') this.handlers.push(cb); return this; }
+  subscribe(cb?: (s: string) => void) { this.bc.onmessage = (e) => this.handlers.forEach((h) => h({ payload: (e.data as { payload: unknown }).payload })); setTimeout(() => cb?.('SUBSCRIBED'), 20); return this; }
+  send(m: unknown) { this.bc.postMessage(m); return Promise.resolve('ok'); }
+}
+const names: Record<string, string> = { u1: 'Alice Owner', u2: 'Bob Builder', u3: 'Cara Chen' };
+const client = {
+  channel: (n: string) => new Chan(n),
+  removeChannel: (c: Chan) => { c.bc.close(); return Promise.resolve('ok'); },
+  rpc: async (fn: string, a: { p_ids?: string[] }) => {
+    if (fn === 'join_meeting') return { data: { signal_key: 'preview-key', is_host: true }, error: null };
+    if (fn === 'meeting_info') return { data: { id: 'm1' }, error: null };
+    if (fn === 'meeting_names') return { data: (a.p_ids ?? []).map((id) => ({ id, name: names[id] ?? 'Guest' })), error: null };
+    return { data: null, error: null };
+  },
+  from: () => { const q: any = { select: () => q, eq: () => q, gt: () => q, order: () => q, limit: async () => ({ data: [], error: null }), insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { message: 'preview' } }) }) }) }; return q; },
+};
+export function browserClient() { return client as any; }

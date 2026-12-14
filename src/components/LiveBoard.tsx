@@ -3,7 +3,7 @@ import { useState } from 'react';
 import LocalTime from '@/components/LocalTime';
 import { askQuestion } from '@/app/(site)/live/actions';
 
-export type Stream = { id: string; title: string; description: string | null; status: string; scheduled_at: string | null; playback_url: string | null };
+export type Stream = { id: string; title: string; description: string | null; status: string; scheduled_at: string | null; playback_url: string | null; scene?: string | null };
 export type Question = { id: string; stream_id: string; name: string; body: string };
 
 const ics = (s: Stream) => {
@@ -37,7 +37,7 @@ export default function LiveBoard({ streams, questions }: { streams: Stream[]; q
           </div>
           {cur && <>
             <div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}><span className="chip" style={{ color: 'var(--ac)' }}>Group</span><span className="chip mut">{live ? 'Live now' : cur.scheduled_at ? <LocalTime iso={cur.scheduled_at} /> : ended ? 'Replay' : 'Time to be announced'}</span></div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}><span className="chip" style={{ color: 'var(--ac)' }}>Group</span>{live && cur.scene && <span className="chip mut">Now showing: {cur.scene}</span>}<span className="chip mut">{live ? 'Live now' : cur.scheduled_at ? <LocalTime iso={cur.scheduled_at} /> : ended ? 'Replay' : 'Time to be announced'}</span></div>
               <h2 style={{ fontSize: 32, lineHeight: 1.15 }}>{cur.title}</h2>
               {cur.description && <p className="mut" style={{ fontSize: 16, lineHeight: 1.6, margin: '12px 0 0', maxWidth: 640 }}>{cur.description}</p>}
             </div>

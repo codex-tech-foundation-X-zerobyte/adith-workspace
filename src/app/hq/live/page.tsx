@@ -1,82 +1,112 @@
 import { createClient } from '@/lib/supabase/server';
 import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
-import { approveQuestion, createStream, deleteStream, removeQuestion, setStatus } from './actions';
+import LiveClock from '@/components/ws/LiveClock';
+import { PageHead } from '@/components/ws/Bits';
+import { addSource, approveQuestion, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus } from './actions';
 
-export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ error?: string; created?: string }> }) {
-  const sp = await searchParams;
-  const supabase = await createClient();
+const SCENES = ['Intro', 'Presenter', 'Product demo', 'Q&A'];
+const KINDS = ['Camera', 'Screen', 'Encoder', 'Remote guest', 'Media file'];
+type Src = { name: string; kind: string };
+
+// The Live studio console: what is on air, the scene label viewers see, the sources the team is using, and where it appears.
+export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string }> }) {
+  const sp = await searchParams, supabase = await createClient();
   const [{ data: streams }, { data: ingest }, { data: pending }] = await Promise.all([
-    supabase.from('live_streams').select('id, title, status, scheduled_at, started_at, playback_url').order('created_at', { ascending: false }).limit(50),
+    supabase.from('live_streams').select('id, title, status, scheduled_at, started_at, playback_url, is_public, scene, sources, active_source').order('created_at', { ascending: false }).limit(50),
     supabase.from('live_stream_ingest').select('stream_id, ingest_url, stream_key'),
     supabase.from('live_questions').select('id, stream_id, name, body').eq('approved', false).order('created_at').limit(50),
   ]);
-  const ing = new Map((ingest ?? []).map((i) => [i.stream_id, i]));
-  const list = streams ?? [];
-  const live = list.filter((s) => s.status === 'live');
+  const list = streams ?? [], ing = new Map((ingest ?? []).map((i) => [i.stream_id, i]));
+  const cur = list.find((s) => s.id === sp.s) ?? list.find((s) => s.status === 'live') ?? list.find((s) => s.status === 'scheduled') ?? list[0] ?? null;
+  const sources = ((cur?.sources ?? []) as Src[]), onAir = cur?.status === 'live', over = cur?.status === 'ended', i = cur ? ing.get(cur.id) : null;
+  const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'ingest' ? 'The ingest address must start with rtmp://, rtmps:// or srt://.' : 'That did not work. Check the details and that you are on the HQ team.'}</p> : sp.created ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Stream created.</p> : null;
   return (
-    <>
-      <h1 style={{ fontSize: 36 }}>Live studio</h1>
-      <p className="mut">Run product launches and presentations. Visitors watch on the public <a href="/live" style={{ color: 'var(--ac)' }}>Live page</a>.</p>
-      {live.length > 0 && <p role="status" className="tag livepulse" style={{ display: 'inline-block', color: 'var(--no)', borderColor: 'var(--no)' }}>● On air: {live.map((s) => s.title).join(', ')}</p>}
-      {sp.created && <p role="status" style={{ color: 'var(--ac)' }}>Stream created.</p>}
-      {sp.error && <p role="alert" style={{ color: 'var(--no)' }}>{sp.error === 'ingest' ? 'The ingest address must start with rtmp://, rtmps:// or srt://.' : 'That did not work. Check the details. The player address must come from Cloudflare Stream, Mux, YouTube or Vimeo.'}</p>}
+    <div style={{ display: 'grid', gap: 16 }}>
+      <PageHead title="Live studio" sub="Access: HQ broadcast team only. Visitors watch on the public Live page."
+        right={onAir ? <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><span className="on-air"><i />ON AIR</span><LiveClock since={cur!.started_at ?? new Date().toISOString()} /></div> : undefined} />
+      {flash}
+      {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
+        {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.status === 'live' ? '● ' : ''}{s.title}</a>)}</div>}
 
-      <h2 style={{ fontSize: 20, marginTop: 28 }}>How cameras connect</h2>
-      <ol className="mut" style={{ lineHeight: 1.7, maxWidth: 680, paddingLeft: 20 }}>
-        <li>Create a live input with your streaming provider (Cloudflare Stream, Mux, YouTube or Vimeo). It gives you an ingest address, a stream key and a player address.</li>
-        <li>Point your cameras at an encoder such as OBS or a hardware switcher (HDMI or SDI cameras, ATEM, or an IP camera over RTSP). Choose scenes there.</li>
-        <li>In the encoder, paste the ingest address and stream key. Start a test, and check the picture before you go live.</li>
-        <li>Create the stream below with the player address, then press Go live when you are ready.</li>
-      </ol>
+      {cur ? (
+        <div className="g2 stg" style={{ alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Programme output</div>
+              <div className="pv" style={{ aspectRatio: '16 / 9', borderRadius: 14, border: '1px solid var(--gb)', background: 'var(--gh)', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden' }}>
+                {cur.playback_url && onAir ? <iframe src={cur.playback_url} title={`${cur.title} programme output`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                  : <span className="mut" style={{ fontSize: 14, textAlign: 'center', padding: 16 }}>{over ? 'This stream has ended.' : cur.playback_url ? 'No signal yet. The picture appears here once you go live.' : 'Add a player address to see the picture here.'}</span>}
+                {onAir && <span className="mono" style={{ position: 'absolute', left: 12, bottom: 10, padding: '3px 10px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff' }}>{cur.scene}</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+                {SCENES.map((sc) => <form key={sc} action={setScene.bind(null, cur.id, sc)}><button className="pb" type="submit" disabled={over} aria-pressed={cur.scene === sc} style={cur.scene === sc ? { borderColor: 'var(--ac)', color: 'var(--ac)' } : undefined}>{sc}</button></form>)}
+              </div>
+              <p className="mut" style={{ fontSize: 12, margin: '10px 0 0' }}>The scene name is shown to viewers. Switch the actual picture in your broadcast software (for example OBS), then pick the same scene here.</p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                {cur.status === 'scheduled' && <form action={setStatus.bind(null, cur.id, 'live')}><button className="pb pri" type="submit">Go live</button></form>}
+                {onAir && <form action={setStatus.bind(null, cur.id, 'ended')}><button className="pb stop" type="submit" style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff' }}>End stream</button></form>}
+                {cur.status !== 'live' && <form action={deleteStream.bind(null, cur.id)}><button className="pb" type="submit" aria-label={`Delete ${cur.title}`}>Delete</button></form>}
+              </div>
+            </div>
+            <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Camera and sources</div>
+              <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                {sources.map((src) => <div key={src.name} style={{ border: `1px solid ${cur.active_source === src.name ? 'var(--ac)' : 'var(--gb)'}`, borderRadius: 14, background: 'var(--gh)', padding: 12, display: 'grid', gap: 8 }}>
+                  <div><div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{src.name}</div><div className="mut" style={{ fontSize: 12 }}>{src.kind}</div></div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <form action={setActiveSource.bind(null, cur.id, src.name)}><button className="pb" type="submit" disabled={over} style={{ height: 32, fontSize: 12, padding: '0 12px' }} aria-pressed={cur.active_source === src.name}>{cur.active_source === src.name ? '● In use' : 'Use'}</button></form>
+                    {!over && <form action={removeSource.bind(null, cur.id, src.name)}><button className="pb" type="submit" style={{ height: 32, fontSize: 12, padding: '0 12px' }} aria-label={`Remove ${src.name}`}>Remove</button></form>}</div></div>)}
+              </div>
+              {sources.length === 0 && <p className="mut" style={{ fontSize: 14, margin: 0 }}>No sources listed yet. Add the cameras and inputs your team is using.</p>}
+              {!over && <form action={addSource.bind(null, cur.id)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+                <label htmlFor="sname" className="sr">Source name</label><input id="sname" name="name" required maxLength={40} placeholder="Main stage camera" style={{ flex: '1 1 180px' }} />
+                <label htmlFor="skind" className="sr">Type</label><select id="skind" name="kind">{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+                <button className="pb" type="submit">Add source</button></form>}
+            </div>
+          </div>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Where it appears</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 15 }}>Public Live page</div><div className="mut" style={{ fontSize: 12 }}>{cur.is_public ? 'Anyone can watch.' : 'Hidden from visitors. Only HQ can see it.'}</div></div>
+                <form action={setPublic.bind(null, cur.id, !cur.is_public)}><button type="submit" className="pb" disabled={over} role="switch" aria-checked={cur.is_public} aria-label="Show on the public Live page" style={{ minWidth: 76 }}>{cur.is_public ? 'On' : 'Off'}</button></form></div>
+            </div>
+            <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Stream health</div>
+              <p style={{ fontSize: 14, margin: 0, lineHeight: 1.5 }}>Bitrate, dropped frames and delay are measured by your streaming provider. Open its dashboard while you are on air.</p>
+              {i && <details style={{ marginTop: 12 }}><summary className="mut" style={{ cursor: 'pointer', fontSize: 14 }}>Show ingest details</summary><p style={{ fontSize: 13, overflowWrap: 'anywhere' }}>Address: <code>{i.ingest_url}</code><br />Key: <code>{i.stream_key ?? 'none'}</code></p></details>}
+              {cur.scheduled_at && <p className="mut" style={{ fontSize: 13, margin: '10px 0 0' }}>Planned: <LocalTime iso={cur.scheduled_at} /></p>}
+            </div>
+            <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Rules for every broadcast</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.7 }}>
+                <li>Only the HQ broadcast team can go live, end a stream or change it.</li>
+                <li>Every start, end and change is written to the audit log.</li>
+                <li>Viewer questions appear only after someone approves them.</li>
+                <li>A finished stream cannot be restarted.</li></ul></div>
+          </div>
+        </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No streams yet. Create one below.</p></div>}
 
-      <form action={createStream} style={{ margin: '24px 0 32px', maxWidth: 720 }}>
-        <label htmlFor="title" className="mut" style={{ fontSize: 13 }}>New stream</label>
-        <input id="title" name="title" required minLength={3} maxLength={160} placeholder="Title, for example Product launch" />
-        <label htmlFor="description" className="mut" style={{ fontSize: 13 }}>Description (optional)</label>
-        <textarea id="description" name="description" rows={2} maxLength={2000} />
-        <div className="row2" style={{ marginBottom: 16 }}>
+      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>New stream</h3>
+        <form action={createStream} style={{ display: 'grid', gap: 10, marginTop: 12, maxWidth: 720 }}>
+          <label htmlFor="title" className="mono mut">Title</label><input id="title" name="title" required minLength={3} maxLength={160} placeholder="Product launch" />
+          <label htmlFor="description" className="mono mut">Description (optional)</label><textarea id="description" name="description" rows={2} maxLength={2000} />
           <DateTimeField name="when" label="Planned start (optional)" />
-        </div>
-        <label htmlFor="playback" className="mut" style={{ fontSize: 13 }}>Player address (what visitors watch)</label>
-        <input id="playback" name="playback" type="url" placeholder="https://player.mux.com/..." />
-        <label htmlFor="ingest" className="mut" style={{ fontSize: 13 }}>Ingest address (where cameras send, optional)</label>
-        <input id="ingest" name="ingest" placeholder="rtmps://..." autoComplete="off" />
-        <label htmlFor="key" className="mut" style={{ fontSize: 13 }}>Stream key (kept private, HQ only)</label>
-        <input id="key" name="key" type="password" maxLength={300} autoComplete="off" />
-        <button className="btn pri" type="submit">Create stream</button>
-      </form>
+          <label htmlFor="playback" className="mono mut">Player address (what visitors watch)</label><input id="playback" name="playback" type="url" placeholder="https://player.mux.com/..." />
+          <label htmlFor="ingest" className="mono mut">Ingest address (where cameras send, optional)</label><input id="ingest" name="ingest" placeholder="rtmps://..." autoComplete="off" />
+          <label htmlFor="key" className="mono mut">Stream key (private, HQ only)</label><input id="key" name="key" type="password" maxLength={300} autoComplete="off" />
+          <button className="pb pri" type="submit" style={{ justifySelf: 'start' }}>Create stream</button></form>
+        <details style={{ marginTop: 18 }}><summary className="mut" style={{ cursor: 'pointer', fontSize: 14 }}>How cameras connect</summary>
+          <ol className="mut" style={{ lineHeight: 1.7, maxWidth: 680, paddingLeft: 20 }}>
+            <li>Create a live input with your streaming provider (Cloudflare Stream, Mux, YouTube or Vimeo). It gives you an ingest address, a stream key and a player address.</li>
+            <li>Point your cameras at an encoder such as OBS or a hardware switcher. Choose scenes there.</li>
+            <li>In the encoder, paste the ingest address and stream key. Test, and check the picture before you go live.</li>
+            <li>Create the stream here with the player address, then press Go live.</li></ol></details>
+      </div>
 
-      <h2 style={{ fontSize: 20 }}>Streams</h2>
-      {list.length === 0 ? <p className="mut">No streams yet.</p> : list.map((s) => {
-        const i = ing.get(s.id);
-        return (
-          <article key={s.id} className="card" style={{ marginTop: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <b style={{ fontWeight: 500 }}>{s.title}</b>
-              <span className="tag" style={{ color: s.status === 'live' ? 'var(--no)' : 'var(--mut)', borderColor: s.status === 'live' ? 'var(--no)' : undefined }}>{s.status === 'live' ? '● Live' : s.status === 'ended' ? 'Ended' : 'Scheduled'}</span>
-            </div>
-            {s.scheduled_at && <p className="mut" style={{ fontSize: 13 }}>Planned: <LocalTime iso={s.scheduled_at} /></p>}
-            {!s.playback_url && <p className="mut" style={{ fontSize: 13 }}>No player address yet, so visitors will see a placeholder.</p>}
-            {i && (
-              <details style={{ margin: '8px 0' }}>
-                <summary className="mut" style={{ cursor: 'pointer', fontSize: 14 }}>Show ingest details</summary>
-                <p style={{ fontSize: 13, overflowWrap: 'anywhere' }}>Address: <code>{i.ingest_url}</code><br />Key: <code>{i.stream_key ?? 'none'}</code></p>
-              </details>)}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-              {s.status === 'scheduled' && <form action={setStatus.bind(null, s.id, 'live')}><button className="btn pri" type="submit">Go live</button></form>}
-              {s.status === 'live' && <form action={setStatus.bind(null, s.id, 'ended')}><button className="btn" type="submit">End stream</button></form>}
-              {s.status !== 'live' && <form action={deleteStream.bind(null, s.id)}><button className="btn" type="submit" aria-label={`Delete ${s.title}`}>Delete</button></form>}
-            </div>
-          </article>);
-      })}
-      <h2 style={{ fontSize: 20, marginTop: 40 }}>Viewer questions waiting for approval</h2>
-      {(pending ?? []).length === 0 ? <p className="mut">No questions waiting.</p> : (pending ?? []).map((q) => (
-        <article key={q.id} className="card" style={{ marginTop: 12 }}>
-          <div className="mut" style={{ fontSize: 13 }}>{q.name} &middot; {list.find((s) => s.id === q.stream_id)?.title ?? 'Stream'}</div>
-          <p style={{ margin: '6px 0 12px' }}>{q.body}</p>
-          <div style={{ display: 'flex', gap: 8 }}><form action={approveQuestion.bind(null, q.id)}><button className="btn pri" type="submit">Show on page</button></form><form action={removeQuestion.bind(null, q.id)}><button className="btn" type="submit">Remove</button></form></div>
-        </article>))}
-    </>
+      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Viewer questions waiting for approval</h3>
+        {(pending ?? []).length === 0 ? <p className="mut" style={{ fontSize: 14, margin: '10px 0 0' }}>No questions waiting.</p> : (pending ?? []).map((q) => (
+          <div key={q.id} style={{ borderTop: '1px solid var(--gb)', padding: '12px 0', marginTop: 10 }}>
+            <div className="mut" style={{ fontSize: 13 }}>{q.name} · {list.find((s) => s.id === q.stream_id)?.title ?? 'Stream'}</div>
+            <p style={{ margin: '6px 0 12px', overflowWrap: 'anywhere' }}>{q.body}</p>
+            <div style={{ display: 'flex', gap: 8 }}><form action={approveQuestion.bind(null, q.id)}><button className="pb pri" style={{ height: 34 }} type="submit">Show on page</button></form><form action={removeQuestion.bind(null, q.id)}><button className="pb" style={{ height: 34 }} type="submit">Remove</button></form></div></div>))}
+      </div>
+    </div>
   );
 }

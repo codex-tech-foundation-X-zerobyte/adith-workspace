@@ -15,17 +15,18 @@ export default async function CompanyLayout({ children, params }: { children: Re
   if (!company) notFound();
   const { data: staffOk } = await supabase.rpc('is_staff', { cid: company.id });
   if (!staffOk) redirect(`/portal/${slug}`); // clients and vendors never see the staff workspace
+  const unread = (((await (await createClient()).rpc('my_conversations')).data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
   const d = await companyShellData(a.user.id, a.user.email, company);
   const base = `/c/${slug}`;
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [
-    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, { href: `${base}/chat`, label: 'Chat', icon: 'chat' }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
+    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, { href: `${base}/chat`, label: 'Chat', icon: 'chat', badge: unread }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
     { label: 'Work', items: [
       { href: `${base}/projects`, label: 'Projects', icon: 'projects' }, { href: `${base}/departments`, label: 'Departments', icon: 'departments' }, { href: `${base}/people`, label: 'People', icon: 'people' },
       { href: `${base}/documents`, label: 'Documents', icon: 'documents' }, { href: `${base}/meetings`, label: 'Meetings', icon: 'meetings' },
       { href: `${base}/approvals`, label: 'Approvals', icon: 'approvals', badge: d.pending }] },
     { label: 'Services', open: false, items: [
-      { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
+      { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/finance`, label: 'Finance', icon: 'market' }, { href: `${base}/hr`, label: 'Human resources', icon: 'people' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
     ...(a.isHq ? [{ label: 'Admin', open: false, items: [{ href: '/hq', label: 'Back to HQ', icon: 'back' }] }] : []),
   ];
   return (

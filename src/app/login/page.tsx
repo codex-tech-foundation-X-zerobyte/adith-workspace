@@ -3,6 +3,7 @@ import Link from 'next/link';
 import AuthShell from '@/components/AuthShell';
 import { login } from './actions';
 
+const MEET = /^\/meet\/[0-9a-f]{4}(-[0-9a-f]{4}){3}$/i;
 export const metadata: Metadata = { title: 'Sign in' };
 
 // Sign in board, first step: welcome, work email, password, Continue. Two step verification and company sign in are not set up yet, so those parts of the design are not shown.
@@ -11,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthShell>
       <form action={login} style={{ display: 'grid', gap: 18 }}>
-        {next?.startsWith('/oauth/authorize?') && <input type="hidden" name="next" value={next} />}
+        {(next?.startsWith('/oauth/authorize?') || (next && MEET.test(next))) && <input type="hidden" name="next" value={next} />}
         <div><div className="mono kick">Sign in</div><h1 style={{ fontSize: 32, marginTop: 10 }}>Welcome back</h1><p className="mut" style={{ fontSize: 15, margin: '8px 0 0' }}>Sign in to your ADITH workspace.</p></div>
         <label className="lb">Work email<input className="in" id="email" name="email" type="email" required autoComplete="email" /></label>
         <label className="lb">Password<input className="in" id="password" name="password" type="password" required autoComplete="current-password" /></label>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import SideNav, { type NavGroup, type NavItem } from './SideNav';
 import TopBar from './TopBar';
+import BottomNav from './BottomNav';
 
 export type ShellUser = { name: string; role: string };
 const ACCENTS: Record<string, { ink: string; light: string }> = {
@@ -41,6 +42,7 @@ export default function WorkspaceShell({ scope, base, groups, user, progress, ne
           <div className="vw">{children}</div>
         </div>
       </div>
+      <BottomNav groups={groups} user={user} />
     </div>
   );
 }

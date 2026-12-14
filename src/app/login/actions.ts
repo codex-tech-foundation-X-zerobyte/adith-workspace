@@ -10,5 +10,5 @@ export async function login(formData: FormData) {
   });
   if (error) redirect('/login?error=1');
   const next = String(formData.get('next') ?? '');
-  redirect(next.startsWith('/oauth/authorize?') ? next : '/workspace'); // only back to the AI connection page, never to another site
+  redirect(next.startsWith('/oauth/authorize?') || /^\/meet\/[0-9a-f]{4}(-[0-9a-f]{4}){3}$/i.test(next) ? next : '/workspace'); // only back to the AI connection page or a meeting link, never to another site
 }

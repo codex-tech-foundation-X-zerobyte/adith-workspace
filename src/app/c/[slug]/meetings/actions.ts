@@ -23,8 +23,9 @@ export async function scheduleMeeting(slug: string, formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: company } = await supabase.from('companies').select('id').eq('slug', slug).maybeSingle();
   if (!user || !company) redirect('/login');
+  const access = text(formData, 'access') === 'signed_in' ? 'signed_in' : 'staff';
   const { data, error } = await supabase.from('meetings').insert({
-    company_id: company.id, title, agenda: agenda || null, location: location || null, starts_at: startsAt, duration_min: Math.round(duration), created_by: user.id,
+    company_id: company.id, title, agenda: agenda || null, location: location || null, starts_at: startsAt, duration_min: Math.round(duration), created_by: user.id, join_access: access,
   }).select('id').single();
   revalidatePath(back);
   redirect(error || !data ? `${back}?error=1` : `${back}?m=${data.id}`);
@@ -64,4 +65,30 @@ export async function deleteMeeting(slug: string, id: string) {
   const { error } = await (await createClient()).from('meetings').delete().eq('id', id);
   revalidatePath(back);
   redirect(`${back}${error ? '?error=1' : ''}`);
+}
+
+// Start a meeting right now and go straight into its room. Anyone at the company can join from the link.
+export async function startMeeting(slug: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: company } = await supabase.from('companies').select('id').eq('slug', slug).maybeSingle();
+  if (!user || !company) redirect('/login');
+  const stamp = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date());
+  const { data, error } = await supabase.from('meetings').insert({ company_id: company.id, title: `Quick meeting ${stamp} UTC`, starts_at: new Date().toISOString(), duration_min: 60, created_by: user.id }).select('room_code').single();
+  redirect(error || !data ? `/c/${slug}/meetings?error=1` : `/meet/${data.room_code}`);
+}
+
+export async function setMeetingAccess(slug: string, id: string, formData: FormData) {
+  if (!uuid.test(id)) redirect(`/c/${slug}/meetings`);
+  const access = text(formData, 'access') === 'signed_in' ? 'signed_in' : 'staff';
+  const { error } = await (await createClient()).from('meetings').update({ join_access: access }).eq('id', id);
+  revalidatePath(`/c/${slug}/meetings`);
+  redirect(`/c/${slug}/meetings?m=${id}${error ? '&error=1' : ''}`);
+}
+
+export async function resetMeetingLink(slug: string, id: string) {
+  if (!uuid.test(id)) redirect(`/c/${slug}/meetings`);
+  const { error } = await (await createClient()).rpc('reset_meeting_link', { p_id: id });
+  revalidatePath(`/c/${slug}/meetings`);
+  redirect(`/c/${slug}/meetings?m=${id}${error ? '&error=1' : '&saved=1'}`);
 }

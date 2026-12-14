@@ -254,3 +254,9 @@ The address to give an AI app is `https://YOUR-SITE/api/mcp`. People sign in to 
 - **Claude Code, Cursor, VS Code**: use a token from the AI connection page (the page shows the exact command).
 
 Connected apps get a one hour access token that refreshes for 30 days; disconnect any of them under AI connection.
+
+## Finance
+
+Run `npx supabase db push` (adds migration 0024). Open Finance, then the Team tab (HQ only) and add your finance people: officers review requests and reconcile payments; managers also set budgets and record payments. Set the group currency there too (it starts as NGN). Until someone is on the team, only HQ can do finance work.
+
+The rules are enforced in the database: nobody reviews their own request; an approval only counts for the version that was reviewed; approving is not paying (a finance manager records the payment with a unique reference, and a different finance person reconciles it); an approved request cannot be edited. Budgets warn when a request would go over, they do not block it.

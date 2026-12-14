@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function Live() {
   const supabase = await createClient();
   const [{ data }, { data: qs }] = await Promise.all([
-    supabase.from('live_streams').select('id, title, description, status, scheduled_at, playback_url').order('scheduled_at', { ascending: false, nullsFirst: false }).limit(30),
+    supabase.from('live_streams').select('id, title, description, status, scheduled_at, playback_url, scene').order('scheduled_at', { ascending: false, nullsFirst: false }).limit(30),
     supabase.from('live_questions').select('id, stream_id, name, body').eq('approved', true).order('created_at').limit(300),
   ]);
   const all = (data ?? []) as Stream[];

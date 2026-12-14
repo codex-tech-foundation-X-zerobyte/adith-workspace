@@ -9,7 +9,7 @@ const CATS: Cat[] = [
     { q: 'How are the three companies related?', a: 'Each company runs independently with its own people, projects and clients. ADITH connects them where it helps and nowhere else.' },
     { q: 'How do I contact the right team?', a: 'Use the contact form, choose what your message is about and pick a company. If you are not sure, choose Not sure and we will route it.' }] },
   { name: 'Careers', items: [
-    { q: 'How do I apply for a role?', a: 'Open the Careers page, select a role, add your details and your CV, then submit. It takes about two minutes.' },
+    { q: 'How do I apply for a role?', a: 'Open the Careers page, select a role, add your details and your CV, then take a short interview with our AI interviewer. If you reach the pass mark your application is submitted and you receive a reference. It takes about 15 minutes.' },
     { q: 'Who sees my application?', a: 'Only the people who manage hiring at that company can read it.' },
     { q: 'Can I apply without a listed role?', a: 'Not yet. Send us a message through the contact form and the right team will reply.' }] },
   { name: 'Clients', items: [

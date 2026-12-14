@@ -30,7 +30,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
         <div className="card" style={{ flex: '0 1 340px', position: 'sticky', top: 24 }}>
           <div className="mono kick">Apply</div>
           <h3 style={{ fontSize: 22, margin: '14px 0 8px' }}>Interested in this role?</h3>
-          <p className="mut" style={{ fontSize: 14, lineHeight: 1.55, margin: '0 0 22px' }}>It takes about two minutes. Only the hiring team of this company sees your application.</p>
+          <p className="mut" style={{ fontSize: 14, lineHeight: 1.55, margin: '0 0 22px' }}>It takes about 15 minutes: your details, your CV, then a short AI interview. Only the hiring team of this company sees your application.</p>
           <Link className="pb pri" style={{ height: 48, width: '100%' }} href={`/careers?role=${j.id}`}>Apply now</Link>
           {j.department && <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--bd)', fontSize: 14 }}><span className="mut">Department</span><span>{j.department}</span></div>}
         </div>

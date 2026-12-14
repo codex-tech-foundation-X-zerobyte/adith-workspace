@@ -6,8 +6,8 @@ import { companies } from '@/lib/site';
 export const metadata: Metadata = { title: 'Careers' };
 export const dynamic = 'force-dynamic';
 const STEPS = [
-  { n: '01', t: 'Apply', p: 'Send your details and CV. It takes about two minutes.' },
-  { n: '02', t: 'Review', p: 'The hiring team of that company reads every application.' },
+  { n: '01', t: 'Apply', p: 'Send your details and CV, then take a short interview with our AI interviewer. It takes about 15 minutes.' },
+  { n: '02', t: 'Review', p: 'Reach the pass mark and your application goes to the hiring team of that company, who read it.' },
   { n: '03', t: 'Interview', p: 'Meet the team in one or two conversations.' },
   { n: '04', t: 'Offer', p: 'A decision and a clear next step, with onboarding ready.' },
 ];

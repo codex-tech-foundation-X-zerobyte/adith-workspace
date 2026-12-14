@@ -8,7 +8,7 @@ import type { NavItem } from './SideNav';
 const TITLES: Record<string, string> = {
   site: 'Website',
   people: 'People', messages: 'Inbox', audit: 'Audit log', projects: 'Projects', approvals: 'Approvals', documents: 'Documents', live: 'Live studio', blog: 'Blog',
-  marketplace: 'Marketplace', engineering: 'Developer centre', chat: 'Chat', meetings: 'Meetings', calendar: 'Calendar', departments: 'Departments', requests: 'Client requests', clients: 'Client portal', presentations: 'Presentation room', monitor: 'Super monitor', reports: 'Reports', access: 'Users and access', security: 'Security', integrations: 'Integrations', settings: 'Settings', ai: 'AI connection',
+  marketplace: 'Marketplace', engineering: 'Developer centre', chat: 'Chat', meetings: 'Meetings', calendar: 'Calendar', departments: 'Departments', requests: 'Client requests', clients: 'Client portal', presentations: 'Presentation room', monitor: 'Super monitor', finance: 'Finance', hr: 'Human resources', 'ai-operations': 'AI operations', reports: 'Reports', access: 'Users and access', security: 'Security', integrations: 'Integrations', settings: 'Settings', ai: 'AI connection',
 };
 
 // Floating pill bar from the design: page title and breadcrumb, "Search or jump to" with the command palette, bell, theme, primary action.
