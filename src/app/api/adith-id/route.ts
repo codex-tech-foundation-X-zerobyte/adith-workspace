@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Same-origin proxy for ADITH ID browser calls (discovery, token, JWKS).
-// ADITH ID runs on Render's free tier and cold-starts after idle; a direct
+// Same-origin proxy for Dex by ADITH browser calls (discovery, token, JWKS).
+// Dex by ADITH runs on Render's free tier and cold-starts after idle; a direct
 // cross-origin browser fetch can fail while it wakes. Proxying server-side
 // (with a long timeout + retries) makes sign-in survive cold starts.
 // Public PKCE client: no secret passes through here.

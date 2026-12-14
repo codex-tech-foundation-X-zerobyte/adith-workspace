@@ -125,11 +125,11 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
       setMsg('Signed out of ADITH on this device. Your waitlist seat and points stay saved here.');
       return;
     }
-    setMsg('Taking you to ADITH ID to sign in…');
+    setMsg('Taking you to Dex by ADITH to sign in…');
     try { await startAdithSignIn(); }
-    catch { setMsg('Could not reach ADITH ID just now. Join the waitlist below and try sign-in again in a minute — your points carry over.'); }
+    catch { setMsg('Could not reach Dex by ADITH just now. Join the waitlist below and try sign-in again in a minute — your points carry over.'); }
   }
-  const adithBtnLabel = adith ? `Signed in as ${(adith.name || adith.email || 'ADITH member').split(' ')[0]} · Sign out` : 'Sign in with ADITH';
+  const adithBtnLabel = adith ? `Signed in as ${(adith.name || adith.email || 'ADITH member').split(' ')[0]} · Sign out` : 'Sign in with Dex';
 
   async function onJoin(e: React.FormEvent) {
     e.preventDefault();

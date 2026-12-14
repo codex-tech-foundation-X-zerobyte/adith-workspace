@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { finishAdithSignIn } from '@/lib/adith-id';
 import { joinWaitlist } from '@/app/(site)/giveaway/actions';
 
-// ADITH ID callback: verifies the sign-in (PKCE + ID token via adith-connect),
+// Dex by ADITH callback: verifies the sign-in (PKCE + ID token via adith-connect),
 // saves the ADITH session, links it to the waitlist (join with their ADITH
 // name/email — duplicate-safe) and carries local points over by keeping the
 // same browser user record. Then sends them to Tasks.
@@ -49,7 +49,7 @@ export default function AdithCallbackPage() {
             }
           }
         } catch { /* waitlist linking is best-effort; sign-in itself succeeded */ }
-        setMsg(`Welcome, ${first}! You are signed in with ADITH and on the launch waitlist. Taking you to your tasks…`);
+        setMsg(`Welcome, ${first}! You are signed in with Dex and on the launch waitlist. Taking you to your tasks…`);
         setTimeout(() => { window.location.href = '/giveaway/tasks'; }, 1200);
       } catch (e) {
         setFailed(true);
@@ -61,7 +61,7 @@ export default function AdithCallbackPage() {
   return (
     <main className="gv">
       <section className="gv-card" style={{ maxWidth: 520, margin: '60px auto', textAlign: 'center' }}>
-        <p className="gv-kicker">Sign in with ADITH</p>
+        <p className="gv-kicker">Sign in with Dex</p>
         <h2>{failed ? 'Sign-in needs another try' : 'Almost there'}</h2>
         <p className="mut" role="status">{msg}</p>
         {failed && (

@@ -1,5 +1,5 @@
 /**
- * adith-connect.ts — "Continue with ADITH" in ONE file.
+ * adith-connect.ts — "Continue with Dex" in ONE file.
  *
  * Copy this file into your project. No dependencies: only `fetch` and
  * WebCrypto, so the same file works in a browser, on a Node server, and in
@@ -15,7 +15,7 @@
  *     clientSecret: process.env.ADITH_CLIENT_SECRET,          // server/serverless only — never in browser code
  *   });
  *
- *   // 1. Send the person to ADITH ID (store `transaction` in a short-lived
+ *   // 1. Send the person to Dex by ADITH (store `transaction` in a short-lived
  *   //    HttpOnly cookie on a server, or sessionStorage in a browser):
  *   const { url, transaction } = await adith.getLoginUrl();
  *
@@ -26,7 +26,7 @@
  * Security notes
  * --------------
  * - Authorization code flow with PKCE (S256) for every client.
- * - The ID token signature is verified against ADITH ID's published JWKS
+ * - The ID token signature is verified against Dex's published JWKS
  *   (ES256), and issuer / audience / expiry / nonce are all checked.
  * - Browser apps are PUBLIC clients: no client secret, ever.
  * - Server and serverless apps are CONFIDENTIAL clients: keep the secret in
@@ -34,7 +34,7 @@
  */
 
 export interface AdithConfig {
-  /** ADITH ID issuer. Defaults to the live service. */
+  /** Dex by ADITH issuer. Defaults to the live service. */
   issuer?: string;
   /** Your registered client ID, e.g. "zerobyte-sandbox". */
   clientId: string;
@@ -65,7 +65,7 @@ export interface AdithUser {
   name?: string;
   picture?: string;
   phoneNumber?: string;
-  /** Session ID at ADITH ID. */
+  /** Session ID at Dex by ADITH. */
   sid?: string;
   /** How strongly they signed in: urn:adith:aal1 (one step) or urn:adith:aal2 (two steps). */
   acr?: string;
@@ -167,7 +167,7 @@ interface Jwk {
 export function createAdith(cfg: AdithConfig) {
   const issuer = (cfg.issuer ?? "https://adith-id.onrender.com").replace(/\/$/, "");
   if (new URL(issuer).protocol !== "https:" && !["localhost", "127.0.0.1"].includes(new URL(issuer).hostname)) {
-    throw new AdithError("insecure_issuer", "The ADITH ID issuer must use https.");
+    throw new AdithError("insecure_issuer", "The Dex by ADITH issuer must use https.");
   }
   const doFetch: typeof fetch = cfg.fetch ?? ((...args) => fetch(...args));
   const tolerance = cfg.clockToleranceSeconds ?? 5;
@@ -183,15 +183,15 @@ export function createAdith(cfg: AdithConfig) {
         doc = (await res.json()) as Discovery;
       } catch {
         discoveryCache = undefined;
-        throw new AdithError("discovery_failed", "Could not reach ADITH ID. Try again.");
+        throw new AdithError("discovery_failed", "Could not reach Dex by ADITH. Try again.");
       }
       if (doc.issuer !== issuer) {
         discoveryCache = undefined;
-        throw new AdithError("issuer_mismatch", "ADITH ID answered with an unexpected issuer.");
+        throw new AdithError("issuer_mismatch", "Dex by ADITH answered with an unexpected issuer.");
       }
       if (!doc.code_challenge_methods_supported?.includes("S256")) {
         discoveryCache = undefined;
-        throw new AdithError("unsupported_provider", "ADITH ID does not offer PKCE S256.");
+        throw new AdithError("unsupported_provider", "Dex by ADITH does not offer PKCE S256.");
       }
       return doc;
     })();
@@ -202,7 +202,7 @@ export function createAdith(cfg: AdithConfig) {
     if (!forceRefresh && jwksCache && Date.now() - jwksCache.fetchedAt < 10 * 60_000) return jwksCache.keys;
     const doc = await discovery();
     const res = await doFetch(doc.jwks_uri);
-    if (!res.ok) throw new AdithError("jwks_failed", "Could not load ADITH ID signing keys.");
+    if (!res.ok) throw new AdithError("jwks_failed", "Could not load Dex by ADITH signing keys.");
     const body = (await res.json()) as { keys?: Jwk[] };
     jwksCache = { keys: body.keys ?? [], fetchedAt: Date.now() };
     return jwksCache.keys;
@@ -222,7 +222,7 @@ export function createAdith(cfg: AdithConfig) {
       jwk = keys.find((k) => k.kid === header.kid);
     }
     if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y) {
-      throw new AdithError("invalid_id_token", "No matching ADITH ID signing key.");
+      throw new AdithError("invalid_id_token", "No matching Dex by ADITH signing key.");
     }
     const key = await crypto.subtle.importKey(
       "jwk",
@@ -270,7 +270,7 @@ export function createAdith(cfg: AdithConfig) {
   }
 
   /**
-   * Step 1: build the ADITH ID sign-in URL.
+   * Step 1: build the Dex by ADITH sign-in URL.
    * Store `transaction` somewhere only your app can read (HttpOnly cookie on
    * a server, sessionStorage in a browser) until the callback. It expires
    * in 10 minutes and must be single-use.
@@ -315,13 +315,13 @@ export function createAdith(cfg: AdithConfig) {
     try {
       res = await doFetch(doc.token_endpoint, { method: "POST", headers, body: form });
     } catch {
-      throw new AdithError("token_exchange_failed", "Could not reach ADITH ID. Try again.");
+      throw new AdithError("token_exchange_failed", "Could not reach Dex by ADITH. Try again.");
     }
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok || typeof json.id_token !== "string") {
       throw new AdithError(
         "token_exchange_failed",
-        String(json.error_description ?? json.error ?? "ADITH ID could not finish the sign-in."),
+        String(json.error_description ?? json.error ?? "Dex by ADITH could not finish the sign-in."),
       );
     }
     return json;
@@ -353,7 +353,7 @@ export function createAdith(cfg: AdithConfig) {
       throw new AdithError(providerError, params.get("error_description") ?? providerError);
     }
     const code = params.get("code");
-    if (!code) throw new AdithError("provider_error", "ADITH ID did not return a sign-in code.");
+    if (!code) throw new AdithError("provider_error", "Dex by ADITH did not return a sign-in code.");
     const json = await tokenRequest({
       grant_type: "authorization_code",
       code,
@@ -380,7 +380,7 @@ export function createAdith(cfg: AdithConfig) {
     return (await res.json()) as Record<string, unknown>;
   }
 
-  /** URL that signs the person out of ADITH ID (then back to your app, if registered). */
+  /** URL that signs the person out of Dex by ADITH (then back to your app, if registered). */
   async function getLogoutUrl(idToken: string, postLogoutRedirectUri?: string): Promise<string> {
     const doc = await discovery();
     if (!doc.end_session_endpoint) throw new AdithError("unsupported_provider", "No end-session endpoint.");

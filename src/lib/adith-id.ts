@@ -1,10 +1,10 @@
 'use client';
 import { createAdith, finishBrowserLogin, randomToken, pkceChallenge, type AdithUser } from './adith-connect';
 
-// Sign in with ADITH for the launch waitlist/giveaway.
-// Public PKCE client "adith-workspace" registered at ADITH ID (no secret in browser).
+// Sign in with Dex for the launch waitlist/giveaway.
+// Public PKCE client "adith-workspace" registered at Dex by ADITH (no secret in browser).
 //
-// Cold-start proofing: ADITH ID is on Render's free tier and sleeps when idle.
+// Cold-start proofing: Dex by ADITH is on Render's free tier and sleeps when idle.
 // Starting sign-in must NOT fetch discovery from the browser first (that fetch
 // fails while the service wakes). Instead we build the PKCE authorize URL
 // locally against the verified /auth endpoint and navigate straight there —
@@ -23,7 +23,7 @@ const SESSION_KEY = 'adith-giveaway:adith-user';
 const ISSUER = (process.env.NEXT_PUBLIC_ADITH_ID_ISSUER || 'https://adith-id.onrender.com').replace(/\/$/, '');
 const CLIENT_ID = process.env.NEXT_PUBLIC_ADITH_ID_CLIENT_ID || 'adith-workspace';
 
-// Browser fetch that routes ADITH ID calls through our same-origin proxy,
+// Browser fetch that routes Dex by ADITH calls through our same-origin proxy,
 // with a couple of retries for cold starts.
 const proxiedFetch: typeof fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
