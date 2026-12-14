@@ -17,6 +17,10 @@ export type AdithSession = {
   email?: string;
   picture?: string;
   signedInAt: string;
+  // Dex ID token, sent to the developer console API which verifies it
+  // server-side against Dex JWKS. Expires with the token; sign in again after.
+  idToken?: string;
+  idTokenExpiresAt?: number;
 };
 
 const SESSION_KEY = 'adith-giveaway:adith-user';
@@ -53,7 +57,11 @@ export function adithClient() {
   });
 }
 
-export async function signInWithAdith(): Promise<void> {
+export async function signInWithAdith(intent?: 'console'): Promise<void> {
+  try {
+    if (intent) window.sessionStorage.setItem('adith_signin_intent', intent);
+    else window.sessionStorage.removeItem('adith_signin_intent');
+  } catch { /* private mode */ }
   const transaction = {
     state: randomToken(),
     nonce: randomToken(),
@@ -75,13 +83,15 @@ export async function signInWithAdith(): Promise<void> {
 }
 
 export async function finishAdithSignIn(): Promise<AdithSession> {
-  const { user } = await finishBrowserLogin(adithClient());
+  const { user, tokens } = await finishBrowserLogin(adithClient());
   const session: AdithSession = {
     sub: user.sub,
     name: user.name,
     email: user.email,
     picture: user.picture,
     signedInAt: new Date().toISOString(),
+    idToken: tokens.idToken,
+    idTokenExpiresAt: tokens.expiresAt,
   };
   try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* private mode */ }
   return session;

@@ -619,3 +619,76 @@ button.ga-stat{cursor:pointer}button.ga-stat:hover{border-color:var(--ac)}
   .ga-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ga-stat b{font-size:26px}
 }
+
+/* ---------- ADITH developer console (beta) ---------- */
+.dc{display:grid;grid-template-columns:250px 1fr;min-height:100vh;background:var(--bg);color:var(--ink)}
+.dc-side{border-right:1px solid var(--bd);padding:22px 18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh}
+.dc-side nav{display:grid;gap:4px;margin-top:10px}
+.dc-nav{text-align:left;background:transparent;border:1px solid transparent;color:var(--mut);font:inherit;font-size:15px;padding:11px 14px;border-radius:10px;cursor:pointer;min-height:46px}
+.dc-nav:hover{color:var(--ink)}.dc-nav.on{background:var(--bg2);border-color:var(--bd);color:var(--ink)}
+.dc-beta{display:inline-block;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.04em;color:var(--ac);border:1px solid var(--bd);border-radius:9999px;padding:4px 10px;width:fit-content}
+.dc-side-foot{margin-top:auto;display:grid;gap:10px;font-size:14px;color:var(--mut)}
+.dc-side-foot a:hover{color:var(--ink)}
+.dc-signout{background:none;border:0;color:var(--mut);font:inherit;text-align:left;padding:0;cursor:pointer}
+.dc-signout:hover{color:var(--ink)}
+.dc-main{padding:28px;max-width:1080px;width:100%;margin:0 auto}
+.dc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.dc-head h1{font-size:34px;margin:0 0 6px;letter-spacing:-.02em}
+.dc-head p{margin:0}
+.dc-apppick{display:grid;gap:6px;font-size:13px;color:var(--mut)}
+.dc-banner{border:1px solid var(--bd);background:var(--tint);border-radius:14px;padding:14px 18px;margin:20px 0;font-size:14px;line-height:1.55}
+.dc-alert{border:1px solid var(--bd);border-radius:14px;padding:14px 18px;margin:0 0 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px}
+.dc-alert.err{border-color:var(--no);color:var(--no)}
+.dc-alert.ok{border-color:var(--ac)}
+.dc-alert.secret{background:var(--bg2)}
+.dc-alert code{word-break:break-all}
+.dc-alert button{background:none;border:1px solid var(--bd2);color:var(--ink);border-radius:9999px;padding:6px 14px;font:inherit;cursor:pointer}
+.dc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px}
+.dc-stats .stat span{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
+.dc-stats .stat strong{display:block;font-size:28px;letter-spacing:-.02em}
+.dc-stats .stat small{color:var(--mut)}
+.dc-card{border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:24px;margin-bottom:16px}
+.dc-card h2{margin:0 0 16px;font-size:20px}
+.dc-card label{display:block;font-size:14px;color:var(--mut)}
+.dc-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dc-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.dc-danger{color:var(--no)}
+.dc-meter{height:12px;border:1px solid var(--bd);border-radius:9999px;overflow:hidden;background:var(--bg)}
+.dc-meter i{display:block;height:100%;background:var(--ac);transition:width .4s}
+.dc-tablewrap{overflow-x:auto}
+.dc-checks{border:1px solid var(--bd);border-radius:12px;padding:14px;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:14px}
+.dc-checks label{display:inline-flex;gap:8px;align-items:center}
+.dc-checks input{width:auto;margin:0}
+.dc-hook{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--bd);padding:16px 0}
+.dc-chart{display:flex;align-items:flex-end;gap:6px;height:160px;overflow-x:auto;padding-top:10px}
+.dc-bar{flex:1 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.dc-bar i{display:block;width:100%;max-width:34px;background:var(--ac);border-radius:6px 6px 0 0}
+.dc-bar span{font-size:10px;color:var(--mut);font-family:'Geist Mono',monospace}
+.dc-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.dc-current{border-color:var(--ac)}
+.dc-price{font-size:30px;font-weight:600;margin:0 0 12px}
+.dc-list{margin:0 0 14px;padding-left:18px;line-height:1.9;color:var(--mut)}
+.dc-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.dc-gate-card{max-width:480px;width:100%;border:1px solid var(--bd);background:var(--card);border-radius:20px;padding:36px;text-align:center;display:grid;gap:16px;justify-items:center}
+.dc-gate-card h1{margin:0;font-size:34px;letter-spacing:-.02em}
+.dc-gate-card p{margin:0;line-height:1.65}
+.dc-wide{width:100%;height:50px;font-size:16px}
+.docs{max-width:820px;margin:0 auto;padding:64px 24px 96px;line-height:1.7}
+.docs h1{font-size:clamp(36px,5vw,54px);line-height:1.05;letter-spacing:-.02em;margin:16px 0}
+.docs h2{font-size:26px;margin:44px 0 12px}
+.docs h3{font-size:19px;margin:30px 0 8px}
+.docs p,.docs li{color:var(--mut);font-size:16px}
+.docs pre{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:18px;overflow-x:auto;font-size:13px;line-height:1.6}
+.docs code{font-family:'Geist Mono',monospace;font-size:.92em}
+.docs table{font-size:14px}
+@media (max-width:820px){
+ .dc{grid-template-columns:1fr}
+ .dc-side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--bd)}
+ .dc-side nav{display:flex;overflow-x:auto;padding-bottom:6px}
+ .dc-nav{white-space:nowrap}
+ .dc-side-foot{display:flex;flex-wrap:wrap;gap:16px;margin-top:6px}
+ .dc-main{padding:20px 16px}
+ .dc-row{grid-template-columns:1fr}
+ .dc-card{padding:18px}
+ .dc-actions .btn{flex:1}
+}

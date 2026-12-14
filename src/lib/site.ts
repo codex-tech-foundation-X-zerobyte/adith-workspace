@@ -11,7 +11,7 @@ export const nameMeaning = [
   { k: 'TH', w: 'Through Humanity', p: 'Technology earns its place by serving people.' },
 ];
 export const navLinks = [
-  ['Services', '/services'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['About', '/about'], ['News', '/blog'], ['Careers', '/careers'], ['Waitlist & Giveaway', '/giveaway'],
+  ['Services', '/services'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['About', '/about'], ['News', '/blog'], ['Careers', '/careers'], ['Waitlist & Giveaway', '/giveaway'], ['Developers', '/console'], ['Docs', '/docs'],
 ] as const;
 export const footerGroup = [['About', '/about'], ['Team', '/team'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['News', '/blog'], ['Live', '/live'], ['Careers', '/careers']] as const;
-export const footerConnect = [['FAQ', '/faq'], ['Partners', '/partners'], ['Press', '/press'], ['Contact', '/contact'], ['Sign in', '/login'], ['Search', '/search'], ['Privacy and terms', '/legal']] as const;
+export const footerConnect = [['FAQ', '/faq'], ['Partners', '/partners'], ['Press', '/press'], ['Contact', '/contact'], ['Sign in', '/login'], ['Search', '/search'], ['Privacy and terms', '/legal'], ['Developer console', '/console'], ['Developer docs', '/docs'], ['Developer terms', '/legal/developer-terms']] as const;
