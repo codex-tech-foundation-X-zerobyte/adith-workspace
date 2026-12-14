@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Logo from '@/components/Logo';
-import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, getAdminData, adminReviewProof, adminMarkWinSent, adminAddPrizes, type LeaderRow, type AdminData } from '@/app/(site)/giveaway/actions';
+import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, type LeaderRow } from '@/app/(site)/giveaway/actions';
 import { signInWithAdith as startAdithSignIn, loadAdithSession, clearAdithSession, type AdithSession } from '@/lib/adith-id';
 
 // ADITH launch waitlist + giveaway, merged into the workspace site.
@@ -38,7 +38,6 @@ const SOCIALS: [string, string][] = [
 
 type User = { name: string; email: string; phone: string; joinedAt: string };
 type Win = { label: string; code: string | null; at: string };
-type Pin = { amount: number; pin: string; used: boolean; winner?: string; addedAt: string };
 export type GiveawayView = 'home' | 'join' | 'tasks' | 'play' | 'winners' | 'leaderboard';
 
 const load = <T,>(k: string, d: T): T => {
@@ -387,155 +386,6 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
       {body}
       <div className="gv-socials">{SOCIALS.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noreferrer">{l}</a>)}</div>
       <p className="gv-footnote">INNOVATE · BUILD · GROW — Sephry Tech · Sterling Technologies · Rizzbase · <Link href="/giveaway/admin">Team admin</Link></p>
-    </main>
-  );
-}
-
-export function GiveawayAdmin() {
-  const [ready, setReady] = useState(false);
-  const [authed, setAuthed] = useState(false);
-  const [pw, setPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [pins, setPins] = useState<Pin[]>([]);
-  const [pinText, setPinText] = useState('');
-  const [msg, setMsg] = useState('');
-  const [wins, setWins] = useState<Win[]>([]);
-  const [user, setUser] = useState<User | null>(null);
-  const [server, setServer] = useState<AdminData | null>(null);
-  const [prizeText, setPrizeText] = useState('');
-  const adminPw = () => sessionStorage.getItem('adith-admin-pw') || '';
-
-  useEffect(() => {
-    setAuthed(sessionStorage.getItem('adith-admin') === '1');
-    if (sessionStorage.getItem('adith-admin') === '1') {
-      getAdminData(sessionStorage.getItem('adith-admin-pw') || '').then(setServer).catch(() => setServer(null));
-    }
-    setPins(load('pins', [])); setWins(load('wins', [])); setUser(load<User | null>('user', null));
-    setReady(true);
-  }, []);
-  useEffect(() => { if (ready) save('pins', pins); }, [pins, ready]);
-
-  function login(e: React.FormEvent) {
-    e.preventDefault();
-    // NOTE: client-side gate only, kept from the standalone site. Real admin auth
-    // must replace this before real PINs are loaded into the pool.
-    if (pw === load('admin-pw', 'adith-admin')) {
-      sessionStorage.setItem('adith-admin', '1'); sessionStorage.setItem('adith-admin-pw', pw); setAuthed(true);
-      getAdminData(pw).then(setServer).catch(() => setServer(null));
-    } else setMsg('Wrong password.');
-  }
-  function parsePins(text: string): Pin[] {
-    const out: Pin[] = [];
-    for (const line of text.split('\n').map((s) => s.trim()).filter(Boolean)) {
-      const m = line.match(/(\d{2,5})\D+([0-9*]{10,})/) || line.match(/([0-9*]{10,})/);
-      if (!m) continue;
-      out.push({ amount: m.length > 2 ? Number(m[1]) : 100, pin: m.length > 2 ? m[2] : m[1], used: false, addedAt: new Date().toISOString() });
-    }
-    return out;
-  }
-  function addFromText() {
-    const parsed = parsePins(pinText);
-    if (!parsed.length) { setMsg('No valid PINs found. One per line: amount PIN'); return; }
-    setPins((p) => [...p, ...parsed]); setPinText(''); setMsg(parsed.length + ' card(s) uploaded to the pool.');
-  }
-  function addFromFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]; if (!f) return;
-    f.text().then((t) => {
-      const parsed = parsePins(t);
-      if (!parsed.length) { setMsg('No valid PINs found in that file.'); return; }
-      setPins((p) => [...p, ...parsed]); setMsg(parsed.length + ' card(s) uploaded from ' + f.name + '.');
-    });
-  }
-  const left = pins.filter((p) => !p.used);
-  const byAmount: Record<number, number> = {};
-  left.forEach((p) => { byAmount[p.amount] = (byAmount[p.amount] || 0) + 1; });
-
-  if (!authed) return (
-    <main className="gv">
-      <section className="gv-card" style={{ maxWidth: 460, margin: '60px auto' }}>
-        <h2>Team admin</h2>
-        <p className="mut">Enter the admin password to manage airtime cards and prizes.</p>
-        <form onSubmit={login} className="gv-form" style={{ marginTop: 16 }}>
-          <input type="password" placeholder="Admin password" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <button className="btn pri" type="submit">Open admin page</button>
-        </form>
-        {msg && <p className="gv-msg">{msg}</p>}
-      </section>
-    </main>
-  );
-
-  return (
-    <main className="gv">
-      <div className="gv-subnav">
-        <span className="gv-kicker">Giveaway Admin</span>
-        <Link className="btn gv-btn-small" href="/giveaway">← Waitlist &amp; Giveaway</Link>
-      </div>
-      {msg && <p className="gv-msg" role="status">{msg}</p>}
-      <section className="gv-card">
-        <h2>Airtime card pool</h2>
-        <p className="mut">Cards available: <b>{left.length}</b>{Object.keys(byAmount).length > 0 && ' (' + Object.entries(byAmount).map(([a, n]) => '₦' + a + ' × ' + n).join(', ') + ')'}. Used: {pins.length - left.length}.</p>
-        <div className="gv-form gv-form-wide" style={{ marginTop: 16 }}>
-          <textarea rows={6} value={pinText} onChange={(e) => setPinText(e.target.value)} placeholder={'Paste cards, one per line:\n500 1234-5678-9012-3456\n1000 9876-5432-1098-7654'} />
-          <button className="btn pri" onClick={addFromText}>Upload pasted cards</button>
-          <label className="btn" style={{ textAlign: 'center', cursor: 'pointer' }}>
-            Upload from file (.txt / .csv)
-            <input type="file" accept=".txt,.csv" onChange={addFromFile} style={{ display: 'none' }} />
-          </label>
-        </div>
-      </section>
-      <section className="gv-card">
-        <h2>Cards in pool</h2>
-        {pins.length === 0 ? <p className="mut">No cards yet. Upload airtime cards above.</p> : (
-          <div className="gv-tasks">{pins.map((p, i) => (
-            <div className="gv-task" key={i}>
-              <div><b>₦{p.amount}</b> · <code>{p.used ? '•••• used' : p.pin}</code>
-                <span className="mut gv-small">{p.used ? 'Won by ' + (p.winner || 'unknown') : 'Available'}</span></div>
-              {!p.used && <button className="btn gv-btn-small" onClick={() => setPins((ps) => ps.filter((_, j) => j !== i))}>Remove</button>}
-            </div>))}</div>)}
-      </section>
-      <section className="gv-card">
-        <h2>Winners to reward</h2>
-        {!server ? <p className="mut">Loading server records… (needs the games migration applied)</p>
-          : server.wins.length === 0 ? <p className="mut">No winners yet. Waitlist members: {server.waitlistCount}.</p>
-          : <div className="gv-tasks">{server.wins.map((w) => (
-            <div className="gv-task" key={w.id}>
-              <div><b>{w.prize}</b><span className="mut gv-small">{w.email} · {w.game || 'game'} · {new Date(w.created_at).toLocaleString()} · status: {w.status}</span></div>
-              {w.status !== 'sent' && <button className="btn gv-btn-small" onClick={async () => { const r = await adminMarkWinSent(adminPw(), w.id); if (r.ok) { setMsg('Marked as sent.'); setServer(await getAdminData(adminPw())); } }}>Mark sent</button>}
-            </div>))}</div>}
-      </section>
-      <section className="gv-card">
-        <h2>Task proof verification</h2>
-        {!server ? <p className="mut">Loading…</p>
-          : server.proofs.filter((p) => p.status === 'pending').length === 0 ? <p className="mut">No proofs waiting. Verification target: within 12 hours.</p>
-          : <div className="gv-tasks">{server.proofs.filter((p) => p.status === 'pending').map((p) => (
-            <div className="gv-task" key={p.id}>
-              <div><b>{p.task_id}</b> · +{p.points} pts<span className="mut gv-small">{p.name || ''} {p.email} · {new Date(p.created_at).toLocaleString()}</span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.image} alt="Task proof screenshot" style={{ maxWidth: 260, borderRadius: 10, marginTop: 8, display: 'block' }} /></div>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <button className="btn gv-btn-small" onClick={async () => { const r = await adminReviewProof(adminPw(), p.id, true); if (r.ok) { setMsg('Proof approved, points credited.'); setServer(await getAdminData(adminPw())); } }}>Approve</button>
-                <button className="btn gv-btn-small" onClick={async () => { const r = await adminReviewProof(adminPw(), p.id, false); if (r.ok) { setMsg('Proof rejected.'); setServer(await getAdminData(adminPw())); } }}>Reject</button>
-              </div>
-            </div>))}</div>}
-      </section>
-      <section className="gv-card">
-        <h2>Prize pool (server)</h2>
-        <p className="mut">Airtime, data and cash minimum ₦1,000. Add <b>launch</b> at the end of a line for launch-day-only prizes. One per line: kind amount code [launch].</p>
-        {server && <p className="mut" style={{ marginTop: 8 }}>In pool: {server.prizes.filter((p) => !p.used && p.pool === 'regular').length} regular · {server.prizes.filter((p) => !p.used && p.pool === 'launch').length} launch-day · {server.prizes.filter((p) => p.used).length} won.</p>}
-        <div className="gv-form gv-form-wide" style={{ marginTop: 14 }}>
-          <textarea rows={5} value={prizeText} onChange={(e) => setPrizeText(e.target.value)} placeholder={'airtime 1000 1234-5678-9012-3456\ndata 1000\ncash 5000 launch\ndiscount 20 ZEROBYTE20'} />
-          <button className="btn pri" onClick={async () => { const r = await adminAddPrizes(adminPw(), prizeText); setMsg(r.ok ? r.added + ' prize(s) added to the pool.' : 'No valid prizes found. Check the format — minimum ₦1,000.'); if (r.ok) { setPrizeText(''); setServer(await getAdminData(adminPw())); } }}>Add prizes to pool</button>
-        </div>
-      </section>
-      <section className="gv-card">
-        <h2>Waitlist &amp; wins</h2>
-        <p className="mut">{user ? 'Latest waitlist join in this browser: ' + user.name + ' (' + user.email + ').' : 'No waitlist joins in this browser yet.'} The full waitlist is stored in the workspace Supabase project (giveaway_waitlist) — view it in the Supabase dashboard; it is not publicly readable.</p>
-        {wins.length > 0 && <div className="gv-wins">{wins.map((w, i) => <p key={i}><b>{w.label}</b> <span className="mut gv-small-inline">{new Date(w.at).toLocaleString()}</span></p>)}</div>}
-        <div className="gv-form gv-form-wide" style={{ marginTop: 18 }}>
-          <input type="password" placeholder="New admin password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-          <button className="btn" onClick={() => { if (newPw.length >= 6) { save('admin-pw', newPw); setNewPw(''); setMsg('Admin password changed.'); } else setMsg('Password must be at least 6 characters.'); }}>Change admin password</button>
-        </div>
-      </section>
     </main>
   );
 }

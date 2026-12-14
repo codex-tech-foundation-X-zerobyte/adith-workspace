@@ -119,21 +119,22 @@ export type AdminData = {
   ok: boolean;
   wins: { id: string; email: string; prize: string; game: string | null; status: string; created_at: string }[];
   proofs: { id: string; email: string; name: string | null; task_id: string; points: number; image: string; status: string; created_at: string }[];
-  prizes: { id: string; kind: string; amount: number; label: string; pool: string; used: boolean; winner_email: string | null }[];
+  prizes: { id: string; kind: string; amount: number; label: string; pool: string; used: boolean; winner_email: string | null; created_at: string }[];
+  waitlist: { id: string; name: string; email: string; phone: string | null; points: number; created_at: string }[];
   waitlistCount: number;
 };
 export async function getAdminData(pw: string): Promise<AdminData> {
-  const empty: AdminData = { ok: false, wins: [], proofs: [], prizes: [], waitlistCount: 0 };
+  const empty: AdminData = { ok: false, wins: [], proofs: [], prizes: [], waitlist: [], waitlistCount: 0 };
   if (!isAdmin(pw)) return empty;
   try {
     const supabase = joinClient();
-    const [wins, proofs, prizes, count] = await Promise.all([
+    const [wins, proofs, prizes, waitlist] = await Promise.all([
       supabase.from('giveaway_wins').select('id,email,prize,game,status,created_at').order('created_at', { ascending: false }).limit(200),
       supabase.from('giveaway_task_proofs').select('id,email,name,task_id,points,image,status,created_at').order('created_at', { ascending: false }).limit(100),
-      supabase.from('giveaway_prizes').select('id,kind,amount,label,pool,used,winner_email').order('created_at', { ascending: false }).limit(500),
-      supabase.from('giveaway_waitlist').select('id', { count: 'exact', head: true }),
+      supabase.from('giveaway_prizes').select('id,kind,amount,label,pool,used,winner_email,created_at').order('created_at', { ascending: false }).limit(500),
+      supabase.from('giveaway_waitlist').select('id,name,email,phone,points,created_at').order('created_at', { ascending: false }).limit(1000),
     ]);
-    return { ok: true, wins: wins.data ?? [], proofs: proofs.data ?? [], prizes: prizes.data ?? [], waitlistCount: count.count ?? 0 };
+    return { ok: true, wins: wins.data ?? [], proofs: proofs.data ?? [], prizes: prizes.data ?? [], waitlist: waitlist.data ?? [], waitlistCount: (waitlist.data ?? []).length };
   } catch { return empty; }
 }
 

@@ -1,4 +1,4 @@
-import { GiveawayAdmin } from '@/components/giveaway/GiveawayApp';
+import GiveawayAdmin from '@/components/giveaway/GiveawayAdmin';
 
 export const metadata = { title: 'Giveaway Admin — ADITH', robots: { index: false, follow: false } };
 
