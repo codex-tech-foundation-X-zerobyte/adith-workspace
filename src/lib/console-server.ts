@@ -33,7 +33,9 @@ export async function requireDeveloper(req: Request): Promise<DevUser> {
   const issuer = (process.env.NEXT_PUBLIC_ADITH_ID_ISSUER || 'https://adith-id.onrender.com').replace(/\/$/, '');
   const clientId = process.env.NEXT_PUBLIC_ADITH_ID_CLIENT_ID || 'adith-workspace';
   const adith = createAdith({ issuer, clientId, redirectUri: 'https://adith-workspace.vercel.app/giveaway/auth/callback' });
-  const user = await adith.verifyIdToken(token);
+  let user;
+  try { user = await adith.verifyIdToken(token); }
+  catch { throw new Error('Your Dex session is invalid or expired. Sign in again.'); }
   const db = adminClient();
   await db.from('dev_profiles').upsert(
     { dex_sub: user.sub, email: user.email?.toLowerCase() ?? null, name: user.name ?? null, last_seen_at: new Date().toISOString() },
