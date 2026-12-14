@@ -14,7 +14,7 @@ export default function DocsHome() {
       <p>Open the <Link href="/console">developer console</Link> and sign in with Dex. No separate password — your Dex account is your developer account. New to Dex? Create an account on the sign-in screen.</p>
 
       <h2>2. Create an app</h2>
-      <p>In the console, go to <strong>Apps → Create app</strong>. Give it a name, description and logo (shown on the Dex consent screen), plus your redirect URLs. You receive a <strong>client ID</strong> and a <strong>client secret</strong> — the secret is shown once, so copy it into your server environment variables immediately.</p>
+      <p>In the console, go to <strong>Apps → Create app</strong>. Give it a name, description and logo (shown on the Dex consent screen), plus your redirect URLs. You receive a <strong>client ID</strong> and a <strong>client secret</strong> — the secret is shown once, so copy it into your server environment variables immediately. Creating the app <strong>registers it with Dex automatically</strong> — there is no separate registration step, and it is ready for Sign in with Dex straight away. The app card in the console shows the Dex sync status (<em>Dex synced</em>, <em>Sync pending</em> or <em>Sync failed</em>); if Dex was unreachable when you created or changed the app, use <strong>Retry sync</strong> on the card. Updates, disabling and secret rotation sync to Dex the same way.</p>
 
       <h2>3. Get API keys</h2>
       <p>Go to <strong>API Keys</strong> and create a <strong>test</strong> key for development and a <strong>live</strong> key for production. Keys are shown once and stored hashed. Never put a live key in browser or mobile code.</p>

@@ -12,7 +12,7 @@ export default function DexGuide() {
 
       <h2>Before you start</h2>
       <ul>
-        <li>Create an app in the <Link href="/console">developer console</Link> and add your exact redirect URL.</li>
+        <li>Create an app in the <Link href="/console">developer console</Link> and add your exact redirect URL. Console apps are <strong>registered with Dex automatically on creation</strong> — no separate Dex admin step. Check the <em>Dex synced</em> badge on the app card; if it shows <em>Sync pending</em> or <em>Sync failed</em>, press <strong>Retry sync</strong> before testing sign-in.</li>
         <li>Browser apps are <strong>public clients</strong>: no client secret, ever.</li>
         <li>Server and serverless apps are <strong>confidential clients</strong>: keep the secret in an environment variable.</li>
         <li>Issuer: <code>https://adith-id.onrender.com</code> · Discovery: <code>/.well-known/openid-configuration</code></li>

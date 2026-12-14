@@ -4,6 +4,7 @@ import {
   PLANS, WEBHOOK_EVENTS, accessibleOwners, audit, fail, json, planFor,
   randomSecret, requireDeveloper, sha256, signPayload, type DevUser,
 } from '@/lib/console-server';
+import { deleteAppFromDex, syncAppToDex } from '@/lib/dex-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ async function bootstrap(user: DevUser) {
   const ownerSubs = owners.map((o) => o.ownerSub);
   const { data: profile } = await db.from('dev_profiles').select('*').eq('dex_sub', user.sub).maybeSingle();
   const { data: apps } = await db.from('dev_apps')
-    .select('id,owner_sub,name,description,logo_url,homepage_url,redirect_urls,client_id,status,created_at')
+    .select('id,owner_sub,name,description,logo_url,homepage_url,redirect_urls,client_id,status,dex_sync_status,dex_sync_error,dex_synced_at,created_at')
     .in('owner_sub', ownerSubs).order('created_at', { ascending: false });
   const appIds = (apps ?? []).map((a) => a.id);
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
@@ -125,24 +126,39 @@ export async function POST(req: Request) {
         redirect_urls: redirects, client_id: clientId, client_secret_hash: sha256(clientSecret),
       }).select('id,name,client_id').single();
       if (error) throw new Error(error.message);
-      await audit(user.sub, user.sub, 'app.created', name);
-      return json({ app, client_secret: clientSecret, note: 'Copy the client secret now. It is shown once and stored hashed.' });
+      const dex = await syncAppToDex(db, app.id);
+      await audit(user.sub, user.sub, 'app.created', `${name} (dex ${dex.status})`);
+      return json({ app, client_secret: clientSecret, dex_sync: dex, note: dex.status === 'synced'
+        ? 'Copy the client secret now. It is shown once and stored hashed. Your app is registered with Dex and ready for Sign in with Dex.'
+        : 'Copy the client secret now. It is shown once and stored hashed. Dex registration is pending — use Retry sync on the app card.' });
     }
 
-    if (action === 'update_app' || action === 'rotate_client_secret' || action === 'delete_app') {
+    if (action === 'update_app' || action === 'rotate_client_secret' || action === 'delete_app' || action === 'retry_dex_sync') {
       const { app, role } = await appFor(db, user, str('app_id'));
+      if (action === 'retry_dex_sync') {
+        if (!canAdmin(role)) throw new Error('Only owners and admins can retry Dex sync.');
+        const dex = await syncAppToDex(db, app.id);
+        await audit(user.sub, app.owner_sub, 'app.dex_sync_retried', `${app.name} (${dex.status})`);
+        return json({ ok: dex.status === 'synced', dex_sync: dex, note: dex.status === 'synced'
+          ? `${app.name} is registered with Dex.`
+          : `Dex sync still ${dex.status}: ${dex.error ?? 'unknown error'}` });
+      }
       if (!canWrite(role)) throw new Error('Your role cannot change apps.');
       if (action === 'delete_app') {
         if (!canAdmin(role)) throw new Error('Only owners and admins can delete apps.');
+        const dex = await deleteAppFromDex(app.id);
         await db.from('dev_apps').delete().eq('id', app.id);
-        await audit(user.sub, app.owner_sub, 'app.deleted', app.name);
-        return json({ ok: true });
+        await audit(user.sub, app.owner_sub, 'app.deleted', dex.ok ? app.name : `${app.name} (Dex delete failed: ${dex.error})`);
+        return json({ ok: true, dex_delete: dex, note: dex.ok ? undefined : 'App deleted here, but Dex could not be reached to remove its client. It will be cleaned up on the Dex side.' });
       }
       if (action === 'rotate_client_secret') {
         const clientSecret = randomSecret('adith_secret_');
-        await db.from('dev_apps').update({ client_secret_hash: sha256(clientSecret), updated_at: new Date().toISOString() }).eq('id', app.id);
-        await audit(user.sub, app.owner_sub, 'app.secret_rotated', app.name);
-        return json({ client_secret: clientSecret, note: 'Copy the new client secret now. The old one no longer works.' });
+        await db.from('dev_apps').update({ client_secret_hash: sha256(clientSecret), dex_sync_status: 'pending', updated_at: new Date().toISOString() }).eq('id', app.id);
+        const dex = await syncAppToDex(db, app.id);
+        await audit(user.sub, app.owner_sub, 'app.secret_rotated', `${app.name} (dex ${dex.status})`);
+        return json({ client_secret: clientSecret, dex_sync: dex, note: dex.status === 'synced'
+          ? 'Copy the new client secret now. The old one no longer works, including at Dex.'
+          : 'Copy the new client secret now. Dex sync is pending — the new secret works at Dex once sync succeeds (Retry sync on the app card).' });
       }
       const redirects = str('redirect_urls').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
       for (const u of redirects) { const p = new URL(u); if (p.protocol !== 'https:' && p.hostname !== 'localhost') throw new Error('Redirect URLs must use https (localhost allowed for testing).'); }
@@ -153,8 +169,22 @@ export async function POST(req: Request) {
         updated_at: new Date().toISOString(),
       }).eq('id', app.id);
       if (error) throw new Error(error.message);
-      await audit(user.sub, app.owner_sub, 'app.updated', app.name);
-      return json({ ok: true });
+      const dex = await syncAppToDex(db, app.id);
+      await audit(user.sub, app.owner_sub, 'app.updated', `${app.name} (dex ${dex.status})`);
+      return json({ ok: true, dex_sync: dex, note: dex.status === 'synced' ? undefined : `Saved. Dex sync ${dex.status}: ${dex.error ?? 'unknown error'}` });
+    }
+
+    if (action === 'backfill_dex_sync') {
+      // Sync every app this developer owns/admins that is not yet synced
+      // (e.g. apps created before auto-registration existed).
+      const owners = (await accessibleOwners(user)).filter((o) => canAdmin(o.role));
+      const { data: pending } = await db.from('dev_apps').select('id,name,owner_sub')
+        .in('owner_sub', owners.map((o) => o.ownerSub)).neq('dex_sync_status', 'synced').limit(50);
+      const results = [];
+      for (const a of pending ?? []) results.push({ id: a.id, name: a.name, ...(await syncAppToDex(db, a.id)) });
+      const synced = results.filter((r) => r.status === 'synced').length;
+      await audit(user.sub, user.sub, 'app.dex_sync_backfill', `${synced}/${results.length} synced`);
+      return json({ ok: true, results, note: results.length === 0 ? 'All your apps are already registered with Dex.' : `Dex sync: ${synced} of ${results.length} app(s) synced.` });
     }
 
     if (action === 'create_key' || action === 'revoke_key') {

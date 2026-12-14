@@ -10,6 +10,13 @@ import { clearAdithSession, loadAdithSession, signInWithAdith } from '@/lib/adit
 type Any = Record<string, any>;
 const SECTIONS = ['Dashboard', 'Apps', 'API Keys', 'Webhooks', 'Logs & Analytics', 'Team', 'Billing', 'Settings'] as const;
 
+function DexSyncBadge({ app }: { app: Any }) {
+  const st = app.dex_sync_status || 'pending';
+  if (st === 'synced') return <span className="tag dc-sync ok">Dex synced</span>;
+  if (st === 'failed') return <span className="tag dc-sync failed">Sync failed</span>;
+  return <span className="tag dc-sync pending">Sync pending</span>;
+}
+
 export default function ConsolePage() {
   const [data, setData] = useState<Any | null>(null);
   const [section, setSection] = useState<(typeof SECTIONS)[number]>('Dashboard');
@@ -157,16 +164,33 @@ export default function ConsolePage() {
                 <label>Logo URL<input name="logo_url" type="url" placeholder="https://example.com/logo.png" /></label>
               </div>
               <label>Redirect URLs (one per line)<textarea name="redirect_urls" rows={3} placeholder="https://example.com/auth/callback" /></label>
+              <p className="mut">Creating an app registers it with Dex automatically — it is ready for Sign in with Dex straight away. The sync status shows on the app card.</p>
               <button className="btn pri" disabled={busy}>Create app + issue credentials</button>
             </form>
+            {apps.some((a) => (a.dex_sync_status || 'pending') !== 'synced') && (
+              <div className="dc-card">
+                <h2>Dex registration</h2>
+                <p className="mut">Some apps are not registered with Dex yet (created before auto-registration, or Dex was unreachable). Sync them all now — Sign in with Dex works once an app shows “Dex synced”.</p>
+                <button className="btn pri" disabled={busy} onClick={() => void act({ action: 'backfill_dex_sync' })}>Sync all pending apps to Dex</button>
+              </div>
+            )}
             {apps.map((a) => (
               <div className="dc-card" key={a.id}>
-                <h2>{a.name} <span className="tag">{a.status}</span></h2>
+                <h2>{a.name} <span className="tag">{a.status}</span> <DexSyncBadge app={a} /></h2>
                 <p className="mut">{a.description || 'No description.'}</p>
                 <p>Client ID<br /><code>{a.client_id}</code></p>
                 <p className="mut">Redirect URLs: {(a.redirect_urls ?? []).join(', ') || 'none yet'}</p>
+                {(a.dex_sync_status || 'pending') !== 'synced' && (
+                  <p className="mut">Not registered with Dex yet{a.dex_sync_error ? <> — {a.dex_sync_error}</> : ''}. Sign in with Dex will not work for this app until sync succeeds.</p>
+                )}
+                {a.dex_sync_status === 'synced' && a.dex_synced_at && (
+                  <p className="mut">Registered with Dex · last synced {new Date(a.dex_synced_at).toLocaleString()}</p>
+                )}
                 <div className="dc-actions">
                   <button className="btn" disabled={busy} onClick={() => { setSelectedApp(a.id); setSection('API Keys'); }}>API keys</button>
+                  {(a.dex_sync_status || 'pending') !== 'synced' && (
+                    <button className="btn" disabled={busy} onClick={() => void act({ action: 'retry_dex_sync', app_id: a.id })}>Retry sync</button>
+                  )}
                   <button className="btn" disabled={busy} onClick={() => void act({ action: 'rotate_client_secret', app_id: a.id }, 'New client secret')}>Rotate client secret</button>
                   <button className="btn" disabled={busy} onClick={() => void act({ action: 'update_app', app_id: a.id, name: a.name, description: a.description || '', homepage_url: a.homepage_url || '', logo_url: a.logo_url || '', redirect_urls: (a.redirect_urls ?? []).join('\n'), status: a.status === 'active' ? 'disabled' : 'active' })}>{a.status === 'active' ? 'Disable' : 'Enable'}</button>
                   <button className="btn dc-danger" disabled={busy} onClick={() => { if (confirm(`Delete ${a.name}? Keys and webhooks go too.`)) void act({ action: 'delete_app', app_id: a.id }); }}>Delete</button>
