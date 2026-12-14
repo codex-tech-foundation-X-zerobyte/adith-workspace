@@ -38,6 +38,7 @@ const SOCIALS: [string, string][] = [
 
 type User = { name: string; email: string; phone: string; joinedAt: string };
 type Win = { label: string; code: string | null; at: string };
+type Pin = { amount: number; pin: string; used: boolean; winner?: string; addedAt: string };
 export type GiveawayView = 'home' | 'join' | 'tasks' | 'play' | 'winners' | 'leaderboard';
 
 const load = <T,>(k: string, d: T): T => {
