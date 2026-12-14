@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import DexMark from '@/components/DexMark';
 import { useEffect, useRef, useState } from 'react';
 import Logo from '@/components/Logo';
 import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, playRpsCpu, heartbeat, getOnlinePlayers, getMyMatches, inviteRps, respondRps, playRpsPvp, getBalance, type LeaderRow, type OnlinePlayer, type RpsMatch } from '@/app/(site)/giveaway/actions';
@@ -304,7 +305,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
           <input placeholder="Email address" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
           <input placeholder="WhatsApp number (for prizes)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Saving your seat…' : 'Join waitlist · +100 points'}</button>
-          <button className="btn" type="button" onClick={signInWithAdith}>{adithBtnLabel}</button>
+          <button className="btn" type="button" onClick={signInWithAdith}><DexMark size={18} />{adithBtnLabel}</button>
         </form>)}
     </section>
   </>);
@@ -483,7 +484,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
       <div className="gv-cta">
         <Link className="btn pri" href="/giveaway/join">{user ? 'You are on the waitlist' : 'Join the waitlist'}</Link>
         <Link className="btn" href="/giveaway/play">Pick a card</Link>
-        <button className="btn" onClick={signInWithAdith}>{adithBtnLabel}</button>
+        <button className="btn" onClick={signInWithAdith}><DexMark size={18} />{adithBtnLabel}</button>
       </div>
       {msgBox}
     </section>
