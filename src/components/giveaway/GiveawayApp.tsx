@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Logo from '@/components/Logo';
-import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, type LeaderRow } from '@/app/(site)/giveaway/actions';
+import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, playRpsCpu, heartbeat, getOnlinePlayers, getMyMatches, inviteRps, respondRps, playRpsPvp, getBalance, type LeaderRow, type OnlinePlayer, type RpsMatch } from '@/app/(site)/giveaway/actions';
 import { signInWithAdith as startAdithSignIn, loadAdithSession, clearAdithSession, type AdithSession } from '@/lib/adith-id';
 
 // ADITH launch waitlist + giveaway, merged into the workspace site.
@@ -20,9 +20,9 @@ const TASKS = [
   { id: 'x', label: 'Follow @sephrytech on X', points: 30, url: 'https://x.com/sephrytech', cta: 'Open X', proof: true },
   { id: 'share', label: 'Share the launch flyer with 2 friends', points: 70, proof: true },
   { id: 'daily', label: 'Daily check-in', points: 20, daily: true },
-  { id: 'daily-spin', label: 'Daily spin bonus — play Spin once today', points: 15, daily: true, hint: 'Claim after your first spin of the day' },
+  { id: 'daily-spin', label: 'Daily spin bonus — play Spin once today', points: 15, daily: true, game: true, hint: 'Credited automatically after your first real spin today' },
   { id: 'daily-share', label: 'Daily share — post the giveaway link on your status/story', points: 25, daily: true, proof: true },
-  { id: 'daily-rps', label: 'Daily challenge — win one Rock Paper Scissors round', points: 15, daily: true, hint: 'Claim after a win in the games hub' },
+  { id: 'daily-rps', label: 'Daily challenge — win one Rock Paper Scissors round', points: 15, daily: true, game: true, hint: 'Credited automatically when you win a real round' },
 ] as const;
 
 const SPIN_COST = 50;
@@ -81,6 +81,10 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [adith, setAdith] = useState<AdithSession | null>(null);
+  const [rpsMode, setRpsMode] = useState<'cpu' | 'pvp'>('cpu');
+  const [online, setOnline] = useState<OnlinePlayer[]>([]);
+  const [matches, setMatches] = useState<RpsMatch[]>([]);
+  const lastSynced = useRef<number | null>(null);
 
   useEffect(() => {
     const session = loadAdithSession();
@@ -94,12 +98,27 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     setReady(true);
   }, []);
   useEffect(() => { if (ready) save('points', points); }, [points, ready]);
-  useEffect(() => { if (ready && user) { const t = setTimeout(() => { void syncPoints(user.email, points); }, 800); return () => clearTimeout(t); } }, [points, ready, user]);
+  useEffect(() => {
+    if (!ready || !user) return;
+    if (lastSynced.current === null) { lastSynced.current = points; return; }
+    const delta = points - lastSynced.current;
+    if (delta === 0) return;
+    const t = setTimeout(() => {
+      lastSynced.current = points;
+      void syncPoints(user.email, delta).then((r) => {
+        if (r.ok && r.balance !== null && r.balance !== points) { lastSynced.current = r.balance; setPoints(r.balance); }
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [points, ready, user]);
   useEffect(() => { if (view === 'leaderboard') { getLeaderboard().then(setLeaders).catch(() => setLeaders([])); } }, [view]);
   useEffect(() => { if (ready) save('done', done); }, [done, ready]);
   useEffect(() => { if (ready) save('wins', wins); }, [wins, ready]);
   useEffect(() => { if (ready) save('pins', pins); }, [pins, ready]);
 
+  function adoptBalance(balance: number | null | undefined) {
+    if (typeof balance === 'number') { lastSynced.current = balance; setPoints(balance); }
+  }
   async function signInWithAdith() {
     if (adith) {
       clearAdithSession(); setAdith(null);
@@ -131,6 +150,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
 
   function claimTask(t: (typeof TASKS)[number]) {
     if (!user) { setMsg('Join the waitlist first — then tasks earn you points.'); return; }
+    if ('game' in t && t.game) { setMsg('This task credits automatically after you actually play — head to the Games hub. No play, no points.'); return; }
     if ('proof' in t && t.proof) { setMsg('This task needs proof: open the profile, follow, then upload a screenshot. Verification within 12 hours — points are awarded after approval.'); return; }
     const today = new Date().toISOString().slice(0, 10);
     const key = 'daily' in t && t.daily ? `${t.id}:${today}` : t.id;
@@ -190,7 +210,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     setSpinning(true); setSpinResult('');
     const res = await drawPrize(user.email, 'spin');
     if (!res.ok) { setSpinning(false); setMsg(res.error ?? 'Please try again.'); return; }
-    setPoints((p) => p - SPIN_COST);
+    setPoints((p) => p - SPIN_COST + (res.taskCredited ?? 0)); if (res.taskCredited) setMsg(`Daily spin bonus credited: +${res.taskCredited} points.`);
     const winIdx = [1, 4, 7];
     const loseIdx = WHEEL.map((_, i) => i).filter((i) => !winIdx.includes(i));
     const target = res.won ? winIdx[Math.floor(Math.random() * winIdx.length)] : loseIdx[Math.floor(Math.random() * loseIdx.length)];
@@ -206,21 +226,64 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     }, 3200);
   }
 
-  function playRps(choice: 'rock' | 'paper' | 'scissors') {
+  async function playRps(choice: 'rock' | 'paper' | 'scissors') {
     if (!user) { setMsg('Join the waitlist first to play.'); return; }
     const stake = Math.max(10, Math.floor(bet) || 0);
     if (points < stake) { setMsg(`You need ${stake} points for that bet. Lower the bet or complete tasks.`); return; }
-    const options = ['rock', 'paper', 'scissors'] as const;
-    const cpu = options[Math.floor(Math.random() * 3)];
-    const beats: Record<string, string> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
-    if (choice === cpu) { setRps({ you: choice, cpu, text: `Draw — your ${stake} points are refunded.` }); return; }
-    if (beats[choice] === cpu) {
-      setPoints((p) => p + stake);
-      setRps({ you: choice, cpu, text: `You win! +${stake} points (bet doubled).` });
-    } else {
-      setPoints((p) => p - stake);
-      setRps({ you: choice, cpu, text: `Computer wins — you lose your ${stake} point bet.` });
+    setBusy(true);
+    const res = await playRpsCpu(user.email, choice, stake);
+    setBusy(false);
+    if (!res.ok || !res.cpu) { setMsg(res.error ?? 'Please try again.'); return; }
+    adoptBalance(res.balance);
+    const text = res.result === 'draw' ? `Draw — your ${stake} points are refunded.`
+      : res.result === 'won' ? `You win! +${stake} points (bet doubled).${res.taskCredited ? ` Daily challenge credited: +${res.taskCredited} points.` : ''}`
+      : `Computer wins — you lose your ${stake} point bet.`;
+    setRps({ you: choice, cpu: res.cpu, text });
+  }
+
+  // PvP presence + match polling while on the games page
+  useEffect(() => {
+    if (view !== 'play' || !user) return;
+    let live = true;
+    const tick = async () => {
+      await heartbeat(user.email, user.name);
+      const [o, m] = await Promise.all([getOnlinePlayers(user.email), getMyMatches(user.email)]);
+      if (live) { setOnline(o); setMatches(m); }
+    };
+    void tick();
+    const t = setInterval(() => { void tick(); }, 4000);
+    return () => { live = false; clearInterval(t); };
+  }, [view, user]);
+
+  async function refreshPvp() {
+    if (!user) return;
+    const [o, m, b] = await Promise.all([getOnlinePlayers(user.email), getMyMatches(user.email), getBalance(user.email)]);
+    setOnline(o); setMatches(m); adoptBalance(b.balance);
+  }
+  async function onInvite(opp: OnlinePlayer) {
+    if (!user) return;
+    const stake = Math.max(10, Math.floor(bet) || 0);
+    const res = await inviteRps(user.email, user.name, opp.email, stake);
+    setMsg(res.ok ? `Invite sent to ${opp.name} for ${stake} points. They have 5 minutes to accept.` : (res.error ?? 'Invite failed.'));
+    void refreshPvp();
+  }
+  async function onRespond(m: RpsMatch, accept: boolean) {
+    if (!user) return;
+    const res = await respondRps(user.email, m.id, accept);
+    if (res.ok) adoptBalance(res.balance);
+    setMsg(res.ok ? (accept ? `Match accepted — ${m.bet} points escrowed from both players. Pick your move!` : 'Invite declined.') : (res.error ?? 'Could not respond.'));
+    void refreshPvp();
+  }
+  async function onPvpPick(m: RpsMatch, choice: 'rock' | 'paper' | 'scissors') {
+    if (!user) return;
+    const res = await playRpsPvp(user.email, m.id, choice);
+    if (!res.ok) setMsg(res.error ?? 'Pick failed.');
+    else if (res.status === 'waiting') setMsg('Pick locked in. Waiting for your opponent…');
+    else {
+      adoptBalance(res.balance);
+      setMsg(res.winner === null ? 'Draw — both bets refunded.' : res.winner === user.email ? `You win the match! +${m.bet * 2} points paid out.` : 'You lost the match. Your bet goes to the winner.');
     }
+    void refreshPvp();
   }
 
   const msgBox = msg ? <p className="gv-msg" role="status">{msg}</p> : null;
@@ -262,6 +325,8 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
               {proofSent[t.id] ? 'Proof sent — verifying' : `Upload proof · +${t.points} pts`}
               <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => void uploadProof(t, e.target.files?.[0])} />
             </label>
+          ) : 'game' in t && t.game ? (
+            <Link className="btn gv-btn-small" href="/giveaway/play">Play to earn · +{t.points} pts</Link>
           ) : (
             <button className="btn gv-btn-small" disabled={!!isDone} onClick={() => claimTask(t)}>{isDone ? 'Done' : `+${t.points} pts`}</button>
           )}
@@ -311,16 +376,69 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     </section>)}
     {game === 'rps' && (<section className="gv-card" style={{ textAlign: 'center' }}>
       <h2>Rock Paper Scissors</h2>
-      <p className="mut">Bet your points against the computer. Win and your bet doubles, draw refunds it, lose and it is gone. Player-vs-player battles come later.</p>
+      <p className="mut">Bet your points. Win and your bet doubles, draw refunds it, lose and it is gone. Play the computer, or challenge a real player who is online now.</p>
+      <div className="gv-tabs" role="tablist" aria-label="RPS mode" style={{ marginTop: 20 }}>
+        <button role="tab" aria-selected={rpsMode === 'cpu'} className={rpsMode === 'cpu' ? 'on' : ''} onClick={() => setRpsMode('cpu')}>Vs Computer</button>
+        <button role="tab" aria-selected={rpsMode === 'pvp'} className={rpsMode === 'pvp' ? 'on' : ''} onClick={() => setRpsMode('pvp')}>Vs Player</button>
+      </div>
       <div className="gv-form" style={{ marginTop: 18 }}>
         <label className="mut" style={{ textAlign: 'left' }}>Your bet (points)
           <input type="number" min={10} step={10} value={bet} onChange={(e) => setBet(Number(e.target.value))} style={{ marginTop: 6 }} /></label>
       </div>
-      <div className="gv-cta">
-        {(['rock', 'paper', 'scissors'] as const).map((c) => (
-          <button key={c} className="btn pri" onClick={() => playRps(c)}>{c[0].toUpperCase() + c.slice(1)}</button>))}
-      </div>
-      {rps && <p className="gv-msg">You played <b>{rps.you}</b> · Computer played <b>{rps.cpu}</b><br />{rps.text}</p>}
+      {rpsMode === 'cpu' && (<>
+        <div className="gv-cta">
+          {(['rock', 'paper', 'scissors'] as const).map((c) => (
+            <button key={c} className="btn pri" disabled={busy} onClick={() => void playRps(c)}>{c[0].toUpperCase() + c.slice(1)}</button>))}
+        </div>
+        {rps && <p className="gv-msg">You played <b>{rps.you}</b> · Computer played <b>{rps.cpu}</b><br />{rps.text}</p>}
+      </>)}
+      {rpsMode === 'pvp' && (<div style={{ textAlign: 'left', marginTop: 22 }}>
+        {!user ? <p className="mut" style={{ textAlign: 'center' }}>Join the waitlist first — player-vs-player needs your account so bets can settle. <Link href="/giveaway/join" style={{ color: 'var(--ac)' }}>Join now</Link></p> : (<>
+          <h3 className="gv-pvp-h">Online now</h3>
+          {online.length === 0
+            ? <p className="mut">No other players online right now. Share the giveaway link and challenge a friend — they appear here when they open the Games page.</p>
+            : <div className="gv-tasks">{online.map((o) => (
+              <div className="gv-task" key={o.email}>
+                <div><b>{o.name}</b><span className="mut gv-small">{o.points} pts · online</span></div>
+                <button className="btn gv-btn-small" onClick={() => void onInvite(o)}>Invite · {Math.max(10, Math.floor(bet) || 0)} pts</button>
+              </div>))}</div>}
+          <h3 className="gv-pvp-h" style={{ marginTop: 26 }}>Your matches</h3>
+          {matches.length === 0
+            ? <p className="mut">No matches yet. Invite an online player above.</p>
+            : <div className="gv-tasks">{matches.map((m) => {
+              const iAmChallenger = user.email === m.challenger_email;
+              const other = iAmChallenger ? m.opponent_name : m.challenger_name;
+              const myChoice = iAmChallenger ? m.challenger_choice : m.opponent_choice;
+              const theirChoice = iAmChallenger ? m.opponent_choice : m.challenger_choice;
+              return (<div className="gv-task gv-match" key={m.id}>
+                <div>
+                  <b>vs {other}</b> · {m.bet} pts
+                  <span className="mut gv-small">
+                    {m.status === 'invited' && (iAmChallenger ? 'Invite sent — waiting for them to accept (5 min)' : 'Invited you — accept to escrow both bets')}
+                    {m.status === 'accepted' && (myChoice ? `You picked ${myChoice} — waiting for ${other}` : 'Bets escrowed — pick your move')}
+                    {m.status === 'declined' && 'Invite declined'}
+                    {m.status === 'expired' && 'Expired — escrowed bets refunded'}
+                    {m.status === 'completed' && (m.winner_email === null
+                      ? `Draw (${m.challenger_choice} vs ${m.opponent_choice}) — bets refunded`
+                      : m.winner_email === user.email
+                        ? `You won (${myChoice} vs ${theirChoice}) — +${m.bet * 2} pts`
+                        : `You lost (${myChoice} vs ${theirChoice})`)}
+                  </span>
+                </div>
+                {m.status === 'invited' && !iAmChallenger && (
+                  <span className="gv-match-actions">
+                    <button className="btn pri gv-btn-small" onClick={() => void onRespond(m, true)}>Accept</button>
+                    <button className="btn gv-btn-small" onClick={() => void onRespond(m, false)}>Decline</button>
+                  </span>)}
+                {m.status === 'accepted' && !myChoice && (
+                  <span className="gv-match-actions">
+                    {(['rock', 'paper', 'scissors'] as const).map((c) => (
+                      <button key={c} className="btn pri gv-btn-small" onClick={() => void onPvpPick(m, c)}>{c[0].toUpperCase() + c.slice(1)}</button>))}
+                  </span>)}
+              </div>);
+            })}</div>}
+        </>)}
+      </div>)}
     </section>)}
   </>);
   else if (view === 'leaderboard') body = (<>

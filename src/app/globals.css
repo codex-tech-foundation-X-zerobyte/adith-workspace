@@ -576,3 +576,46 @@ button.ga-stat{cursor:pointer}button.ga-stat:hover{border-color:var(--ac)}
 .ga-lightbox{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;cursor:zoom-out}
 .ga-lightbox img{max-width:min(920px,94vw);max-height:84vh;border-radius:14px}
 .ga-lightbox span{color:#fff;font-size:13px}
+
+/* Giveaway mobile fixes (Samuel, 14 Dec 2026): squeezed screen, hard navigation */
+.gv{overflow-x:hidden}
+.gv-pvp-h{font-size:17px;font-weight:500;margin:0 0 12px}
+.gv-match{align-items:flex-start}
+.gv-match-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){
+  .gv{padding:0 14px 48px}
+  .gv-subnav{gap:10px;padding:14px 0 2px}
+  .gv-links{flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
+  .gv-links::-webkit-scrollbar{display:none}
+  .gv-links a{white-space:nowrap;border:1px solid var(--bd);border-radius:999px;padding:9px 16px;font-size:14px;background:var(--card)}
+  .gv-links a.on{border-color:var(--ac);color:var(--ink)}
+  .gv-pts{margin-left:0}
+  .gv-head{padding:34px 0 4px}
+  .gv-head h1{font-size:clamp(30px,9vw,40px)}
+  .gv-hero{padding:36px 0 18px}
+  .gv-hero h1{font-size:clamp(32px,10vw,44px)}
+  .gv-sub{font-size:16px}
+  .gv-count{gap:8px;margin-top:30px}
+  .gv-cbox{min-width:0;flex:1;padding:12px 6px}
+  .gv-cbox b{font-size:28px}
+  .gv-card{padding:22px 16px;border-radius:18px}
+  .gv-card h2{font-size:23px}
+  .gv-cta{gap:10px}
+  .gv-cta .btn{flex:1 1 100%;justify-content:center;text-align:center;min-height:50px}
+  .gv-tabs{gap:6px}
+  .gv-tabs button{flex:1;padding:12px 8px;font-size:13px;white-space:nowrap}
+  .gv-task{flex-direction:column;align-items:stretch;gap:12px;padding:16px}
+  .gv-task .btn,.gv-task label.btn{width:100%;justify-content:center;text-align:center;min-height:46px;display:flex;align-items:center}
+  .gv-deck{gap:9px}
+  .gv-pcard{font-size:13px;padding:8px;border-radius:14px}
+  .gv-wheel-wrap{width:min(300px,88vw)}
+  .gv-board li{gap:10px;padding:13px 14px}
+  .gv-board-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gv-match-actions{justify-content:stretch;width:100%}
+  .gv-match-actions .btn{flex:1;min-height:46px}
+  .gv-socials a{padding:10px 16px}
+  .ga-head h1{font-size:30px}
+  .ga-search{min-width:0;width:100%}
+  .ga-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ga-stat b{font-size:26px}
+}
