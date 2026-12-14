@@ -10,7 +10,7 @@ import { joinWaitlist } from '@/app/(site)/giveaway/actions';
 // same browser user record. Then sends them to Tasks.
 
 export default function AdithCallbackPage() {
-  const [msg, setMsg] = useState('Finishing your ADITH sign-in…');
+  const [msg, setMsg] = useState('Finishing your Dex sign-in…');
   const [failed, setFailed] = useState(false);
   const ran = useRef(false);
 
