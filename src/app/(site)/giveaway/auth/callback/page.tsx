@@ -21,14 +21,6 @@ export default function AdithCallbackPage() {
       try {
         const session = await finishAdithSignIn();
         const first = (session.name || 'there').split(' ')[0];
-        // Developer console sign-in reuses this registered Dex redirect.
-        let intent: string | null = null;
-        try { intent = sessionStorage.getItem('adith_signin_intent'); sessionStorage.removeItem('adith_signin_intent'); } catch { /* ignore */ }
-        if (intent === 'console') {
-          setMsg(`Welcome, ${first}! Taking you to the developer console…`);
-          setTimeout(() => { window.location.href = '/console'; }, 600);
-          return;
-        }
         // Link to waitlist + local user so points/tasks carry over.
         try {
           const raw = localStorage.getItem('adith-giveaway:user');
