@@ -431,3 +431,69 @@ button:not(:disabled):active,.btn:active,.pb:active{transform:scale(.97)}
 
 /* HQ Marketplace: column headings make no sense once rows stack on a phone */
 @media (max-width:860px){.ws .tr.mkh{display:none}}
+
+/* Waitlist & Giveaway (merged into workspace; workspace design tokens) */
+.gv{max-width:1200px;margin:0 auto;padding:0 28px 72px}
+@media(max-width:640px){.gv{padding:0 18px 56px}}
+.gv-subnav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:18px 0 4px}
+.gv-links{display:flex;gap:22px;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.gv-links a{padding:6px 2px;border-bottom:2px solid transparent}
+.gv-links a:hover{color:var(--ink)}
+.gv-links a.on{color:var(--ink);border-bottom-color:var(--ac)}
+.gv-pts{margin-left:auto;cursor:default;color:var(--mut)}
+.gv-pts b{color:var(--ac);font-weight:600}
+.gv-btn-small{height:36px;padding:0 16px;font-size:13px;white-space:nowrap}
+.gv-kicker{font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--ac)}
+.gv-hero{text-align:center;padding:72px 0 32px}
+@media(max-width:640px){.gv-hero{padding:44px 0 24px}}
+.gv-hero h1,.gv-head h1{font-weight:400;letter-spacing:-.03em;line-height:1.02;margin:24px auto 0;max-width:900px}
+.gv-hero h1{font-size:clamp(40px,7vw,84px)}
+.gv-head{text-align:center;padding:56px 0 8px}
+.gv-head h1{font-size:clamp(36px,6vw,64px)}
+.gv-grad{background:linear-gradient(95deg,#1E8CFF,var(--ac));-webkit-background-clip:text;background-clip:text;color:transparent}
+.gv-sub{color:var(--mut);font-size:18px;line-height:1.6;max-width:640px;margin:24px auto 0}
+.gv-small{font-size:13px;display:block;margin-top:3px}
+.gv-small-inline{font-size:13px}
+.gv-count{display:flex;gap:12px;justify-content:center;margin:44px 0 4px;flex-wrap:wrap}
+.gv-cbox{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px 22px;min-width:92px}
+.gv-cbox b{font-size:40px;font-weight:400;letter-spacing:-.03em;display:block}
+.gv-cbox span{font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.gv-cta{display:flex;gap:12px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+.gv-msg{margin:24px auto 0;max-width:680px;background:var(--tint);border:1px solid var(--bd);border-radius:16px;padding:15px 19px;line-height:1.55;text-align:center;color:var(--ink)}
+.gv-card{border:1px solid var(--bd);background:var(--card);border-radius:20px;padding:36px;margin-top:28px}
+@media(max-width:640px){.gv-card{padding:24px 18px}}
+.gv-card h2{font-weight:400;letter-spacing:-.02em;font-size:28px;margin:0 0 12px}
+.gv-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:48px;text-align:left}
+.gv-step{border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:28px;transition:border-color .2s}
+.gv-step:hover{border-color:var(--ac)}
+.gv-n{font-family:'Geist Mono',ui-monospace,monospace;font-size:13px;letter-spacing:.14em;color:var(--ac)}
+.gv-step h3{margin:16px 0 8px;font-size:19px;font-weight:500;letter-spacing:-.01em}
+.gv-form{display:grid;gap:12px;max-width:520px;margin:0 auto}
+.gv-form-wide{max-width:none}
+.gv-form input,.gv-form textarea{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;color:var(--ink);font-size:16px;font-family:inherit;width:100%}
+.gv-form input:focus,.gv-form textarea:focus{outline:none;border-color:var(--ac)}
+.gv-tasks{display:grid;gap:12px}
+.gv-task{display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--bg);border:1px solid var(--bd);border-radius:16px;padding:18px 20px}
+.gv-task a{color:var(--ac);font-weight:500}
+.gv-task a:hover{text-decoration:underline}
+.gv-deck{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:8px 0 24px}
+@media(max-width:560px){.gv-deck{grid-template-columns:repeat(3,1fr);gap:10px}}
+.gv-pcard{aspect-ratio:3/4;border-radius:16px;border:1px solid var(--bd2);background:linear-gradient(165deg,var(--bg2),var(--bg));color:var(--ink);cursor:pointer;font-family:inherit;font-size:15px;font-weight:600;padding:12px;transition:transform .15s,border-color .2s;display:flex;align-items:center;justify-content:center;text-align:center}
+.gv-pcard:hover:not(:disabled){transform:translateY(-5px);border-color:#1E8CFF}
+.gv-back{display:flex;align-items:center;justify-content:center}
+.gv-pcard.won{background:var(--tint);border-color:var(--ac)}
+.gv-pcard.lost{border-color:var(--no)}
+.gv-pcard.dim{opacity:.35}
+.gv-wins{display:grid;gap:8px}
+.gv-wins code{background:var(--tint);color:var(--ac);padding:2px 9px;border-radius:7px;font-family:'Geist Mono',ui-monospace,monospace}
+.gv-rules ul{margin-left:20px;color:var(--mut);line-height:1.85}
+.gv-rules b{color:var(--ink)}
+.gv-socials{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:44px 0 18px}
+.gv-socials a{border:1px solid var(--bd);border-radius:9999px;padding:9px 18px;font-weight:500;font-size:13px;color:var(--mut);transition:border-color .2s,color .2s}
+.gv-socials a:hover{border-color:var(--ink);color:var(--ink)}
+.gv-footnote{text-align:center;color:var(--mut);font-size:13px;line-height:1.7}
+.gv-footnote a{color:var(--ac)}
+/* Nav: keep every link on one line now that Waitlist & Giveaway joined */
+.nav .links a{white-space:nowrap}
+.nav .btn{white-space:nowrap}
+@media(max-width:1180px){.nav{gap:18px}.nav .links{gap:18px;font-size:13px}}
