@@ -497,3 +497,16 @@ button:not(:disabled):active,.btn:active,.pb:active{transform:scale(.97)}
 .nav .links a{white-space:nowrap}
 .nav .btn{white-space:nowrap}
 @media(max-width:1180px){.nav{gap:18px}.nav .links{gap:18px;font-size:13px}}
+.gv-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+.gv-tabs button{border:1px solid var(--bd);background:var(--card);color:var(--mut);border-radius:999px;padding:11px 22px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.gv-tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gv-wheel-wrap{position:relative;width:min(340px,86vw);aspect-ratio:1;margin:28px auto 8px}
+.gv-wheel{position:absolute;inset:0;border-radius:50%;border:1px solid var(--bd);background:conic-gradient(from 0deg,var(--card) 0 30deg,var(--tint) 30deg 60deg,var(--card) 60deg 90deg,var(--tint) 90deg 120deg,var(--card) 120deg 150deg,var(--tint) 150deg 180deg,var(--card) 180deg 210deg,var(--tint) 210deg 240deg,var(--card) 240deg 270deg,var(--tint) 270deg 300deg,var(--card) 300deg 330deg,var(--tint) 330deg 360deg);transition:transform 3.2s cubic-bezier(.12,.8,.16,1)}
+.gv-wheel-seg{position:absolute;left:50%;top:50%;width:110px;margin-left:-55px;transform-origin:55px 0;font-size:11px;color:var(--mut);text-align:center;pointer-events:none}
+.gv-wheel-seg{padding-top:14px}
+.gv-wheel-pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:18px solid var(--ac)}
+.gv-board{list-style:none;display:grid;gap:8px}
+.gv-board li{display:flex;align-items:center;gap:16px;background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:14px 18px}
+.gv-board li.me{border-color:var(--ac)}
+.gv-rank{font-family:'Geist Mono',ui-monospace,monospace;color:var(--ac);min-width:28px}
+.gv-board-name{flex:1}

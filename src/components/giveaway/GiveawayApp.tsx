@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Logo from '@/components/Logo';
-import { joinWaitlist } from '@/app/(site)/giveaway/actions';
+import { joinWaitlist, syncPoints, getLeaderboard, drawPrize, submitProof, getAdminData, adminReviewProof, adminMarkWinSent, adminAddPrizes, type LeaderRow, type AdminData } from '@/app/(site)/giveaway/actions';
 import { signInWithAdith as startAdithSignIn, loadAdithSession, clearAdithSession, type AdithSession } from '@/lib/adith-id';
 
 // ADITH launch waitlist + giveaway, merged into the workspace site.
@@ -14,28 +14,19 @@ const PICK_COST = 50;
 
 const TASKS = [
   { id: 'waitlist', label: 'Join the launch waitlist', points: 100, hint: 'Automatic when you sign up on the Join page' },
-  { id: 'ig', label: 'Follow @sephrytech on Instagram', points: 50, url: 'https://instagram.com/sephrytech', cta: 'Open Instagram' },
-  { id: 'tiktok', label: 'Follow @sephrytech on TikTok', points: 50, url: 'https://www.tiktok.com/@sephrytech', cta: 'Open TikTok' },
-  { id: 'whatsapp', label: 'Join the WhatsApp Channel', points: 50, url: 'https://whatsapp.com/channel/0029Vb7uHKPLo4hdqdtZL72f', cta: 'Open WhatsApp' },
-  { id: 'x', label: 'Follow @sephrytech on X', points: 30, url: 'https://x.com/sephrytech', cta: 'Open X' },
-  { id: 'share', label: 'Share the launch flyer with 2 friends', points: 70 },
+  { id: 'ig', label: 'Follow @sephrytech on Instagram', points: 50, url: 'https://instagram.com/sephrytech', cta: 'Open Instagram', proof: true },
+  { id: 'tiktok', label: 'Follow @sephrytech on TikTok', points: 50, url: 'https://www.tiktok.com/@sephrytech', cta: 'Open TikTok', proof: true },
+  { id: 'whatsapp', label: 'Join the WhatsApp Channel', points: 50, url: 'https://whatsapp.com/channel/0029Vb7uHKPLo4hdqdtZL72f', cta: 'Open WhatsApp', proof: true },
+  { id: 'x', label: 'Follow @sephrytech on X', points: 30, url: 'https://x.com/sephrytech', cta: 'Open X', proof: true },
+  { id: 'share', label: 'Share the launch flyer with 2 friends', points: 70, proof: true },
   { id: 'daily', label: 'Daily check-in', points: 20, daily: true },
+  { id: 'daily-spin', label: 'Daily spin bonus — play Spin once today', points: 15, daily: true, hint: 'Claim after your first spin of the day' },
+  { id: 'daily-share', label: 'Daily share — post the giveaway link on your status/story', points: 25, daily: true, proof: true },
+  { id: 'daily-rps', label: 'Daily challenge — win one Rock Paper Scissors round', points: 15, daily: true, hint: 'Claim after a win in the games hub' },
 ] as const;
 
-const PRIZES = [
-  { label: '₦1,000 Airtime', kind: 'airtime', amount: 1000 },
-  { label: '₦500 Airtime', kind: 'airtime', amount: 500 },
-  { label: '₦500 Airtime', kind: 'airtime', amount: 500 },
-  { label: '₦200 Airtime', kind: 'airtime', amount: 200 },
-  { label: '₦200 Airtime', kind: 'airtime', amount: 200 },
-  { label: '₦100 Airtime', kind: 'airtime', amount: 100 },
-  { label: '₦100 Airtime', kind: 'airtime', amount: 100 },
-  { label: '1 Month Zerøbyte Free', kind: 'zerobyte', amount: 0 },
-  { label: 'Try Again', kind: 'none', amount: 0 },
-  { label: 'Try Again', kind: 'none', amount: 0 },
-  { label: 'Try Again', kind: 'none', amount: 0 },
-  { label: 'Try Again', kind: 'none', amount: 0 },
-] as const;
+const SPIN_COST = 50;
+const WHEEL = ['Try again later','₦1,000+ Prize','Try again later','Try again later','Zerøbyte Discount','Try again later','Try again later','₦1,000+ Prize','Try again later','Try again later','Try again later','Try again later'] as const;
 
 const SOCIALS: [string, string][] = [
   ['Instagram', 'https://instagram.com/sephrytech'],
@@ -48,7 +39,7 @@ const SOCIALS: [string, string][] = [
 type User = { name: string; email: string; phone: string; joinedAt: string };
 type Win = { label: string; code: string | null; at: string };
 type Pin = { amount: number; pin: string; used: boolean; winner?: string; addedAt: string };
-export type GiveawayView = 'home' | 'join' | 'tasks' | 'play' | 'winners';
+export type GiveawayView = 'home' | 'join' | 'tasks' | 'play' | 'winners' | 'leaderboard';
 
 const load = <T,>(k: string, d: T): T => {
   try { const v = localStorage.getItem('adith-giveaway:' + k); return v ? (JSON.parse(v) as T) : d; } catch { return d; }
@@ -65,7 +56,7 @@ function useCountdown() {
 
 const LINKS: [GiveawayView, string, string][] = [
   ['home', 'Home', '/giveaway'], ['join', 'Join', '/giveaway/join'], ['tasks', 'Tasks', '/giveaway/tasks'],
-  ['play', 'Play', '/giveaway/play'], ['winners', 'Winners', '/giveaway/winners'],
+  ['play', 'Games', '/giveaway/play'], ['leaderboard', 'Leaderboard', '/giveaway/leaderboard'], ['winners', 'Winners', '/giveaway/winners'],
 ];
 
 export default function GiveawayApp({ view }: { view: GiveawayView }) {
@@ -77,8 +68,16 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   const [wins, setWins] = useState<Win[]>([]);
   const [pins, setPins] = useState<Pin[]>([]);
   const [form, setForm] = useState({ name: '', email: '', phone: '' });
-  const [deck, setDeck] = useState(() => shuffle(PRIZES));
   const [picked, setPicked] = useState<number | null>(null);
+  const [pickResult, setPickResult] = useState<string>('');
+  const [game, setGame] = useState<'cards' | 'spin' | 'rps'>('cards');
+  const [spinDeg, setSpinDeg] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [spinResult, setSpinResult] = useState('');
+  const [bet, setBet] = useState(50);
+  const [rps, setRps] = useState<{ you: string; cpu: string; text: string } | null>(null);
+  const [leaders, setLeaders] = useState<LeaderRow[] | null>(null);
+  const [proofSent, setProofSent] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [adith, setAdith] = useState<AdithSession | null>(null);
@@ -95,6 +94,8 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     setReady(true);
   }, []);
   useEffect(() => { if (ready) save('points', points); }, [points, ready]);
+  useEffect(() => { if (ready && user) { const t = setTimeout(() => { void syncPoints(user.email, points); }, 800); return () => clearTimeout(t); } }, [points, ready, user]);
+  useEffect(() => { if (view === 'leaderboard') { getLeaderboard().then(setLeaders).catch(() => setLeaders([])); } }, [view]);
   useEffect(() => { if (ready) save('done', done); }, [done, ready]);
   useEffect(() => { if (ready) save('wins', wins); }, [wins, ready]);
   useEffect(() => { if (ready) save('pins', pins); }, [pins, ready]);
@@ -130,31 +131,96 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
 
   function claimTask(t: (typeof TASKS)[number]) {
     if (!user) { setMsg('Join the waitlist first — then tasks earn you points.'); return; }
+    if ('proof' in t && t.proof) { setMsg('This task needs proof: open the profile, follow, then upload a screenshot. Verification within 12 hours — points are awarded after approval.'); return; }
     const today = new Date().toISOString().slice(0, 10);
     const key = 'daily' in t && t.daily ? `${t.id}:${today}` : t.id;
-    if (done[key]) { setMsg('Already claimed. Come back tomorrow for the daily check-in.'); return; }
+    if (done[key]) { setMsg('Already claimed. Come back tomorrow for daily tasks.'); return; }
     if ('url' in t && t.url) window.open(t.url, '_blank', 'noopener');
     setDone((d) => ({ ...d, [key]: true })); setPoints((p) => p + t.points);
     setMsg(`+${t.points} points — ${t.label}.`);
   }
 
-  function pickCard(i: number) {
+  async function uploadProof(t: (typeof TASKS)[number], file: File | undefined) {
+    if (!user || !file) return;
+    if (!file.type.startsWith('image/')) { setMsg('Upload a screenshot image as proof.'); return; }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = reject; img.src = url;
+    }).catch(() => '');
+    if (!dataUrl) { setMsg('That image could not be read. Try another screenshot.'); return; }
+    const res = await submitProof(user.email, user.name, t.id, t.points, dataUrl);
+    if (res.ok) {
+      setProofSent((s) => ({ ...s, [t.id]: true }));
+      setMsg('Proof received. Verification within 12 hours — points are awarded after approval.');
+    } else setMsg(res.error ?? 'Proof could not be saved. Please try again.');
+  }
+
+  async function pickCard(i: number) {
     if (!user) { setMsg('Join the waitlist first to play.'); return; }
-    if (picked !== null) return;
+    if (picked !== null || busy) return;
     if (points < PICK_COST) { setMsg(`You need ${PICK_COST} points to pick a card. Complete tasks to earn more.`); return; }
+    setBusy(true);
+    const res = await drawPrize(user.email, 'cards');
+    setBusy(false);
+    if (!res.ok) { setMsg(res.error ?? 'Please try again.'); return; }
     setPoints((p) => p - PICK_COST); setPicked(i);
-    const prize = deck[i];
-    if (prize.kind !== 'none') {
-      let code: string | null = null;
-      if (prize.kind === 'airtime') {
-        const idx = pins.findIndex((p) => p.amount === prize.amount && !p.used);
-        if (idx >= 0) { code = pins[idx].pin; setPins((ps) => ps.map((p, j) => (j === idx ? { ...p, used: true, winner: user.email } : p))); }
-      }
-      setWins((w) => [{ label: prize.label, code, at: new Date().toISOString() }, ...w]);
-      setMsg(code
-        ? `You won ${prize.label}! Your recharge PIN is on the Winners page — load it now, it is yours alone.`
-        : `You won ${prize.label}! The team will send your prize to ${user.email}.`);
-    } else setMsg('That card was empty. Earn more points and pick again — cards reshuffle every round.');
+    if (res.won && res.label) {
+      setPickResult(res.label);
+      setWins((w) => [{ label: res.label as string, code: res.code ?? null, at: new Date().toISOString() }, ...w]);
+      setMsg(res.code
+        ? `You found a gift card: ${res.label}! Your code is on the Winners page — it is yours alone.`
+        : `You found a gift card: ${res.label}! The team will send your prize to ${user.email} — track it on the Winners page.`);
+    } else {
+      setPickResult('Try again later');
+      setMsg('Try again later — only 3 of the 12 cards carry gifts. Earn more points and pick again.');
+    }
+  }
+
+  async function spinWheel() {
+    if (!user) { setMsg('Join the waitlist first to play.'); return; }
+    if (spinning) return;
+    if (points < SPIN_COST) { setMsg(`You need ${SPIN_COST} points to spin. Complete tasks to earn more.`); return; }
+    setSpinning(true); setSpinResult('');
+    const res = await drawPrize(user.email, 'spin');
+    if (!res.ok) { setSpinning(false); setMsg(res.error ?? 'Please try again.'); return; }
+    setPoints((p) => p - SPIN_COST);
+    const winIdx = [1, 4, 7];
+    const loseIdx = WHEEL.map((_, i) => i).filter((i) => !winIdx.includes(i));
+    const target = res.won ? winIdx[Math.floor(Math.random() * winIdx.length)] : loseIdx[Math.floor(Math.random() * loseIdx.length)];
+    const seg = 360 / WHEEL.length;
+    setSpinDeg((d) => d + 360 * 5 + ((360 - target * seg - seg / 2 - (d % 360) + 360) % 360));
+    setTimeout(() => {
+      setSpinning(false);
+      if (res.won && res.label) {
+        setSpinResult(res.label);
+        setWins((w) => [{ label: res.label as string, code: res.code ?? null, at: new Date().toISOString() }, ...w]);
+        setMsg(`The wheel landed on a gift: ${res.label}! The team will send your prize to ${user.email}.`);
+      } else { setSpinResult('Try again later'); setMsg('Try again later — the wheel is mostly empty. Bigger prizes drop on launch day, 10 January.'); }
+    }, 3200);
+  }
+
+  function playRps(choice: 'rock' | 'paper' | 'scissors') {
+    if (!user) { setMsg('Join the waitlist first to play.'); return; }
+    const stake = Math.max(10, Math.floor(bet) || 0);
+    if (points < stake) { setMsg(`You need ${stake} points for that bet. Lower the bet or complete tasks.`); return; }
+    const options = ['rock', 'paper', 'scissors'] as const;
+    const cpu = options[Math.floor(Math.random() * 3)];
+    const beats: Record<string, string> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+    if (choice === cpu) { setRps({ you: choice, cpu, text: `Draw — your ${stake} points are refunded.` }); return; }
+    if (beats[choice] === cpu) {
+      setPoints((p) => p + stake);
+      setRps({ you: choice, cpu, text: `You win! +${stake} points (bet doubled).` });
+    } else {
+      setPoints((p) => p - stake);
+      setRps({ you: choice, cpu, text: `Computer wins — you lose your ${stake} point bet.` });
+    }
   }
 
   const msgBox = msg ? <p className="gv-msg" role="status">{msg}</p> : null;
@@ -181,7 +247,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   </>);
   else if (view === 'tasks') body = (<>
     <div className="gv-head"><p className="gv-kicker">Earn Points</p><h1>Complete tasks, <span className="gv-grad">stack points</span></h1>
-      <p className="gv-sub">Every task brings you closer to the cards. Follow the profiles, join the channel, check in daily.</p></div>
+      <p className="gv-sub">Follow tasks need a screenshot proof — verification within 12 hours, points awarded after approval. Daily tasks reset every day.</p></div>
     {msgBox}
     <section className="gv-card"><div className="gv-tasks">
       {TASKS.map((t) => {
@@ -191,29 +257,84 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
           <div><b>{t.label}</b>
             {'url' in t && t.url && <span className="gv-small"><a href={t.url} target="_blank" rel="noreferrer">{t.cta} ↗</a></span>}
             {'hint' in t && t.hint && <span className="mut gv-small">{t.hint}</span>}</div>
-          <button className="btn gv-btn-small" disabled={!!isDone} onClick={() => claimTask(t)}>{isDone ? 'Done' : `+${t.points} pts`}</button>
+          {'proof' in t && t.proof ? (
+            <label className="btn gv-btn-small" style={{ cursor: 'pointer' }}>
+              {proofSent[t.id] ? 'Proof sent — verifying' : `Upload proof · +${t.points} pts`}
+              <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => void uploadProof(t, e.target.files?.[0])} />
+            </label>
+          ) : (
+            <button className="btn gv-btn-small" disabled={!!isDone} onClick={() => claimTask(t)}>{isDone ? 'Done' : `+${t.points} pts`}</button>
+          )}
         </div>);
       })}
     </div>
     <div className="gv-cta"><Link className="btn pri" href="/giveaway/play">Play the card game →</Link></div></section>
   </>);
   else if (view === 'play') body = (<>
-    <div className="gv-head"><p className="gv-kicker">The Card Game</p><h1>Pick a card, <span className="gv-grad">win airtime</span></h1>
-      <p className="gv-sub">Each pick costs {PICK_COST} points. Behind the cards: airtime up to ₦1,000 and free Zerøbyte months. Pick right and it is yours — pick empty and it is gone.</p></div>
+    <div className="gv-head"><p className="gv-kicker">Games Hub</p><h1>Play, win, <span className="gv-grad">climb the board</span></h1>
+      <p className="gv-sub">Gifts are rare on purpose: airtime, data and cash from ₦1,000, plus Zerøbyte discounts. The biggest prizes drop live on launch day, 10 January 2027.</p></div>
     {msgBox}
-    <section className="gv-card">
+    <div className="gv-tabs" role="tablist" aria-label="Games">
+      {([['cards', 'Pick a Card'], ['spin', 'Spin Wheel'], ['rps', 'Rock Paper Scissors']] as const).map(([g, l]) => (
+        <button key={g} role="tab" aria-selected={game === g} className={game === g ? 'on' : ''} onClick={() => setGame(g)}>{l}</button>))}
+    </div>
+    {game === 'cards' && (<section className="gv-card">
+      <h2>Pick a Card — {PICK_COST} points</h2>
+      <p className="mut">12 cards, only 3 carry gifts. The other 9 say Try again later. Gift positions shuffle every round.</p>
       <div className="gv-deck">
-        {deck.map((p, i) => (
-          <button key={i} className={`gv-pcard ${picked === i ? (p.kind === 'none' ? 'lost' : 'won') : ''} ${picked !== null && picked !== i ? 'dim' : ''}`}
-            onClick={() => pickCard(i)} disabled={picked !== null} aria-label={`Card ${i + 1}`}>
-            {picked === i ? <span>{p.label}</span> : <span className="gv-back"><Logo size={30} /></span>}
+        {Array.from({ length: 12 }, (_, i) => (
+          <button key={i} className={`gv-pcard ${picked === i ? (pickResult === 'Try again later' ? 'lost' : 'won') : ''} ${picked !== null && picked !== i ? 'dim' : ''}`}
+            onClick={() => void pickCard(i)} disabled={picked !== null || busy} aria-label={`Card ${i + 1}`}>
+            {picked === i ? <span>{pickResult}</span> : <span className="gv-back"><Logo size={30} /></span>}
           </button>))}
       </div>
       <div className="gv-cta">
-        {picked !== null && <button className="btn pri" onClick={() => { setDeck(shuffle(PRIZES)); setPicked(null); setMsg('New round — cards reshuffled. Pick wisely!'); }}>Play again — reshuffle</button>}
+        {picked !== null && <button className="btn pri" onClick={() => { setPicked(null); setPickResult(''); setMsg('New round — gift cards hidden again. Pick wisely!'); }}>Play again — reshuffle</button>}
         <Link className="btn" href="/giveaway/tasks">Earn more points</Link>
-        <Link className="btn" href="/giveaway/winners">My wins</Link>
+        <Link className="btn" href="/giveaway/leaderboard">Leaderboard</Link>
       </div>
+    </section>)}
+    {game === 'spin' && (<section className="gv-card" style={{ textAlign: 'center' }}>
+      <h2>Spin Wheel — {SPIN_COST} points</h2>
+      <p className="mut">Most segments say Try again later. Land a gift segment to win ₦1,000+ airtime, data or cash, or a Zerøbyte discount.</p>
+      <div className="gv-wheel-wrap">
+        <div className="gv-wheel-pointer" />
+        <div className="gv-wheel" style={{ transform: `rotate(${spinDeg}deg)` }}>
+          {WHEEL.map((s, i) => <span key={i} className="gv-wheel-seg" style={{ transform: `rotate(${i * 30 + 15}deg)` }}>{s}</span>)}
+        </div>
+      </div>
+      {spinResult && <p className="gv-msg">{spinResult}</p>}
+      <div className="gv-cta">
+        <button className="btn pri" onClick={() => void spinWheel()} disabled={spinning}>{spinning ? 'Spinning…' : `Spin · ${SPIN_COST} pts`}</button>
+        <Link className="btn" href="/giveaway/tasks">Earn more points</Link>
+      </div>
+    </section>)}
+    {game === 'rps' && (<section className="gv-card" style={{ textAlign: 'center' }}>
+      <h2>Rock Paper Scissors</h2>
+      <p className="mut">Bet your points against the computer. Win and your bet doubles, draw refunds it, lose and it is gone. Player-vs-player battles come later.</p>
+      <div className="gv-form" style={{ marginTop: 18 }}>
+        <label className="mut" style={{ textAlign: 'left' }}>Your bet (points)
+          <input type="number" min={10} step={10} value={bet} onChange={(e) => setBet(Number(e.target.value))} style={{ marginTop: 6 }} /></label>
+      </div>
+      <div className="gv-cta">
+        {(['rock', 'paper', 'scissors'] as const).map((c) => (
+          <button key={c} className="btn pri" onClick={() => playRps(c)}>{c[0].toUpperCase() + c.slice(1)}</button>))}
+      </div>
+      {rps && <p className="gv-msg">You played <b>{rps.you}</b> · Computer played <b>{rps.cpu}</b><br />{rps.text}</p>}
+    </section>)}
+  </>);
+  else if (view === 'leaderboard') body = (<>
+    <div className="gv-head"><p className="gv-kicker">Leaderboard</p><h1>Highest <span className="gv-grad">points</span></h1>
+      <p className="gv-sub">Ranked by points from tasks and games. Top players get first shot at launch-day prizes on 10 January.</p></div>
+    {msgBox}
+    <section className="gv-card">
+      {leaders === null ? <p className="mut" style={{ textAlign: 'center' }}>Loading leaderboard…</p>
+        : leaders.length === 0 ? <p className="mut" style={{ textAlign: 'center' }}>No players yet — join the waitlist and be first on the board.</p>
+        : <ol className="gv-board">{leaders.map((r, i) => (
+          <li key={i} className={user && r.name === user.name ? 'me' : ''}>
+            <span className="gv-rank">{i + 1}</span><span className="gv-board-name">{r.name}</span><b>{r.points} pts</b>
+          </li>))}</ol>}
+      <div className="gv-cta"><Link className="btn pri" href="/giveaway/tasks">Earn points</Link><Link className="btn" href="/giveaway/play">Play games</Link></div>
     </section>
   </>);
   else if (view === 'winners') body = (<>
@@ -236,7 +357,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     <section className="gv-hero">
       <p className="gv-kicker">Official Launch Giveaway</p>
       <h1>We are officially <span className="gv-grad">opening</span> —<br />and giving back.</h1>
-      <p className="gv-sub">ADITH declares itself open live online on <b>Sunday 10 January 2027</b>. Join the waitlist, complete tasks, earn points and pick a card to win airtime and more. Founders, guest speakers and you — live.</p>
+      <p className="gv-sub">ADITH declares itself open live online on <b>Sunday 10 January 2027</b>. Join the waitlist, complete tasks, earn points and play the games to win airtime, data and cash from ₦1,000. Founders, guest speakers and you — live.</p>
       <div className="gv-count">
         {([['Days', cd.days], ['Hours', cd.hours], ['Mins', cd.mins], ['Secs', cd.secs]] as const).map(([l, v]) => (
           <div className="gv-cbox" key={l}><b>{String(v).padStart(2, '0')}</b><span>{l}</span></div>))}
@@ -251,7 +372,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
     <div className="gv-steps">
       <div className="gv-step"><div className="gv-n">01</div><h3>Join the waitlist</h3><p className="mut">Reserve your seat for the launch livestream and get 100 points free.</p></div>
       <div className="gv-step"><div className="gv-n">02</div><h3>Complete tasks</h3><p className="mut">Follow @sephrytech, join the WhatsApp Channel, share the flyer — points for every task.</p></div>
-      <div className="gv-step"><div className="gv-n">03</div><h3>Pick a card</h3><p className="mut">Spend points to pick from 12 shuffled cards. Airtime up to ₦1,000 hides behind them.</p></div>
+      <div className="gv-step"><div className="gv-n">03</div><h3>Pick a card</h3><p className="mut">Cards, spin wheel and Rock Paper Scissors. Gifts from ₦1,000 hide behind them — rare on purpose.</p></div>
     </div>
   </>);
 
@@ -280,9 +401,15 @@ export function GiveawayAdmin() {
   const [msg, setMsg] = useState('');
   const [wins, setWins] = useState<Win[]>([]);
   const [user, setUser] = useState<User | null>(null);
+  const [server, setServer] = useState<AdminData | null>(null);
+  const [prizeText, setPrizeText] = useState('');
+  const adminPw = () => sessionStorage.getItem('adith-admin-pw') || '';
 
   useEffect(() => {
     setAuthed(sessionStorage.getItem('adith-admin') === '1');
+    if (sessionStorage.getItem('adith-admin') === '1') {
+      getAdminData(sessionStorage.getItem('adith-admin-pw') || '').then(setServer).catch(() => setServer(null));
+    }
     setPins(load('pins', [])); setWins(load('wins', [])); setUser(load<User | null>('user', null));
     setReady(true);
   }, []);
@@ -292,8 +419,10 @@ export function GiveawayAdmin() {
     e.preventDefault();
     // NOTE: client-side gate only, kept from the standalone site. Real admin auth
     // must replace this before real PINs are loaded into the pool.
-    if (pw === load('admin-pw', 'adith-admin')) { sessionStorage.setItem('adith-admin', '1'); setAuthed(true); }
-    else setMsg('Wrong password.');
+    if (pw === load('admin-pw', 'adith-admin')) {
+      sessionStorage.setItem('adith-admin', '1'); sessionStorage.setItem('adith-admin-pw', pw); setAuthed(true);
+      getAdminData(pw).then(setServer).catch(() => setServer(null));
+    } else setMsg('Wrong password.');
   }
   function parsePins(text: string): Pin[] {
     const out: Pin[] = [];
@@ -363,6 +492,40 @@ export function GiveawayAdmin() {
                 <span className="mut gv-small">{p.used ? 'Won by ' + (p.winner || 'unknown') : 'Available'}</span></div>
               {!p.used && <button className="btn gv-btn-small" onClick={() => setPins((ps) => ps.filter((_, j) => j !== i))}>Remove</button>}
             </div>))}</div>)}
+      </section>
+      <section className="gv-card">
+        <h2>Winners to reward</h2>
+        {!server ? <p className="mut">Loading server records… (needs the games migration applied)</p>
+          : server.wins.length === 0 ? <p className="mut">No winners yet. Waitlist members: {server.waitlistCount}.</p>
+          : <div className="gv-tasks">{server.wins.map((w) => (
+            <div className="gv-task" key={w.id}>
+              <div><b>{w.prize}</b><span className="mut gv-small">{w.email} · {w.game || 'game'} · {new Date(w.created_at).toLocaleString()} · status: {w.status}</span></div>
+              {w.status !== 'sent' && <button className="btn gv-btn-small" onClick={async () => { const r = await adminMarkWinSent(adminPw(), w.id); if (r.ok) { setMsg('Marked as sent.'); setServer(await getAdminData(adminPw())); } }}>Mark sent</button>}
+            </div>))}</div>}
+      </section>
+      <section className="gv-card">
+        <h2>Task proof verification</h2>
+        {!server ? <p className="mut">Loading…</p>
+          : server.proofs.filter((p) => p.status === 'pending').length === 0 ? <p className="mut">No proofs waiting. Verification target: within 12 hours.</p>
+          : <div className="gv-tasks">{server.proofs.filter((p) => p.status === 'pending').map((p) => (
+            <div className="gv-task" key={p.id}>
+              <div><b>{p.task_id}</b> · +{p.points} pts<span className="mut gv-small">{p.name || ''} {p.email} · {new Date(p.created_at).toLocaleString()}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.image} alt="Task proof screenshot" style={{ maxWidth: 260, borderRadius: 10, marginTop: 8, display: 'block' }} /></div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                <button className="btn gv-btn-small" onClick={async () => { const r = await adminReviewProof(adminPw(), p.id, true); if (r.ok) { setMsg('Proof approved, points credited.'); setServer(await getAdminData(adminPw())); } }}>Approve</button>
+                <button className="btn gv-btn-small" onClick={async () => { const r = await adminReviewProof(adminPw(), p.id, false); if (r.ok) { setMsg('Proof rejected.'); setServer(await getAdminData(adminPw())); } }}>Reject</button>
+              </div>
+            </div>))}</div>}
+      </section>
+      <section className="gv-card">
+        <h2>Prize pool (server)</h2>
+        <p className="mut">Airtime, data and cash minimum ₦1,000. Add <b>launch</b> at the end of a line for launch-day-only prizes. One per line: kind amount code [launch].</p>
+        {server && <p className="mut" style={{ marginTop: 8 }}>In pool: {server.prizes.filter((p) => !p.used && p.pool === 'regular').length} regular · {server.prizes.filter((p) => !p.used && p.pool === 'launch').length} launch-day · {server.prizes.filter((p) => p.used).length} won.</p>}
+        <div className="gv-form gv-form-wide" style={{ marginTop: 14 }}>
+          <textarea rows={5} value={prizeText} onChange={(e) => setPrizeText(e.target.value)} placeholder={'airtime 1000 1234-5678-9012-3456\ndata 1000\ncash 5000 launch\ndiscount 20 ZEROBYTE20'} />
+          <button className="btn pri" onClick={async () => { const r = await adminAddPrizes(adminPw(), prizeText); setMsg(r.ok ? r.added + ' prize(s) added to the pool.' : 'No valid prizes found. Check the format — minimum ₦1,000.'); if (r.ok) { setPrizeText(''); setServer(await getAdminData(adminPw())); } }}>Add prizes to pool</button>
+        </div>
       </section>
       <section className="gv-card">
         <h2>Waitlist &amp; wins</h2>
