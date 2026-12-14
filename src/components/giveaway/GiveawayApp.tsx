@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Logo from '@/components/Logo';
 import { joinWaitlist } from '@/app/(site)/giveaway/actions';
+import { signInWithAdith as startAdithSignIn, loadAdithSession, clearAdithSession, type AdithSession } from '@/lib/adith-id';
 
 // ADITH launch waitlist + giveaway, merged into the workspace site.
 // Waitlist joins are saved server-side (giveaway_waitlist); points, tasks and the
@@ -80,8 +81,12 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [adith, setAdith] = useState<AdithSession | null>(null);
 
   useEffect(() => {
+    const session = loadAdithSession();
+    setAdith(session);
+    if (session) setForm((f) => ({ ...f, name: f.name || session.name || '', email: f.email || session.email || '' }));
     setUser(load<User | null>('user', null));
     setPoints(load('points', 0));
     setDone(load('done', {}));
@@ -94,16 +99,17 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   useEffect(() => { if (ready) save('wins', wins); }, [wins, ready]);
   useEffect(() => { if (ready) save('pins', pins); }, [pins, ready]);
 
-  function signInWithAdith() {
-    const issuer = process.env.NEXT_PUBLIC_ADITH_ID_ISSUER;
-    const clientId = process.env.NEXT_PUBLIC_ADITH_ID_CLIENT_ID;
-    if (issuer && clientId) {
-      const redirect = encodeURIComponent(window.location.origin + '/giveaway/auth/callback');
-      window.location.href = `${issuer}/authorize?client_id=${clientId}&response_type=code&scope=openid%20profile%20email&redirect_uri=${redirect}`;
-    } else {
-      setMsg('Sign in with ADITH activates once the ADITH ID client is connected. Join the waitlist to play now — your points carry over.');
+  async function signInWithAdith() {
+    if (adith) {
+      clearAdithSession(); setAdith(null);
+      setMsg('Signed out of ADITH on this device. Your waitlist seat and points stay saved here.');
+      return;
     }
+    setMsg('Taking you to ADITH ID to sign in…');
+    try { await startAdithSignIn(); }
+    catch { setMsg('Could not reach ADITH ID just now. Join the waitlist below and try sign-in again in a minute — your points carry over.'); }
   }
+  const adithBtnLabel = adith ? `Signed in as ${(adith.name || adith.email || 'ADITH member').split(' ')[0]} · Sign out` : 'Sign in with ADITH';
 
   async function onJoin(e: React.FormEvent) {
     e.preventDefault();
@@ -169,7 +175,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
           <input placeholder="Email address" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
           <input placeholder="WhatsApp number (for prizes)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Saving your seat…' : 'Join waitlist · +100 points'}</button>
-          <button className="btn" type="button" onClick={signInWithAdith}>Sign in with ADITH</button>
+          <button className="btn" type="button" onClick={signInWithAdith}>{adithBtnLabel}</button>
         </form>)}
     </section>
   </>);
@@ -238,7 +244,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
       <div className="gv-cta">
         <Link className="btn pri" href="/giveaway/join">{user ? 'You are on the waitlist' : 'Join the waitlist'}</Link>
         <Link className="btn" href="/giveaway/play">Pick a card</Link>
-        <button className="btn" onClick={signInWithAdith}>Sign in with ADITH</button>
+        <button className="btn" onClick={signInWithAdith}>{adithBtnLabel}</button>
       </div>
       {msgBox}
     </section>
