@@ -8,11 +8,11 @@ export default function CookieBanner() {
   if (!show) return null;
   return (
     <div className="cookie" role="dialog" aria-label="Cookie choices">
-      <strong>We use cookies</strong>
-      <p className="mut" style={{ margin: '6px 0 14px' }}>Essential cookies keep the site working. Optional ones help us improve it.</p>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button className="btn pri" onClick={() => choose('all')}>Accept all</button>
-        <button className="btn" onClick={() => choose('essential')}>Essential only</button>
+      <p className="cookie-text"><strong>We use cookies.</strong> <span className="mut">Essential ones keep the site working; optional ones help us improve it.</span></p>
+      <div className="cookie-actions">
+        <button className="btn pri cookie-btn" onClick={() => choose('all')}>Accept all</button>
+        <button className="btn cookie-btn" onClick={() => choose('essential')}>Essential only</button>
+        <button className="cookie-x" aria-label="Dismiss cookie notice" onClick={() => choose('essential')}>×</button>
       </div>
     </div>
   );

@@ -301,9 +301,12 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
         <div className="gv-cta"><Link className="btn pri" href="/giveaway/tasks">Earn points</Link><Link className="btn" href="/giveaway/play">Pick a card</Link></div>
       </div>) : (
         <form onSubmit={onJoin} className="gv-form">
-          <input placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <input placeholder="Email address" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          <input placeholder="WhatsApp number (for prizes)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <label className="gv-field"><span>Your name</span>
+            <input placeholder="e.g. Adaeze Okafor" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+          <label className="gv-field"><span>Email address</span>
+            <input placeholder="you@example.com" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
+          <label className="gv-field"><span>WhatsApp number (for prizes)</span>
+            <input placeholder="0803 000 0000" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
           <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Saving your seat…' : 'Join waitlist · +100 points'}</button>
           <button className="btn" type="button" onClick={signInWithAdith}><DexMark size={18} />{adithBtnLabel}</button>
         </form>)}
@@ -351,7 +354,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
         {Array.from({ length: 12 }, (_, i) => (
           <button key={i} className={`gv-pcard ${picked === i ? (pickResult === 'Try again later' ? 'lost' : 'won') : ''} ${picked !== null && picked !== i ? 'dim' : ''}`}
             onClick={() => void pickCard(i)} disabled={picked !== null || busy} aria-label={`Card ${i + 1}`}>
-            {picked === i ? <span>{pickResult}</span> : <span className="gv-back"><Logo size={30} /></span>}
+            {picked === i ? <span>{pickResult}</span> : <span className="gv-back"><span className="gv-pnum">{i + 1}</span><Logo size={30} /><span className="gv-pick">Pick me</span></span>}
           </button>))}
       </div>
       <div className="gv-cta">
@@ -475,7 +478,7 @@ export default function GiveawayApp({ view }: { view: GiveawayView }) {
   else body = (<>
     <section className="gv-hero">
       <p className="gv-kicker">Official Launch Giveaway</p>
-      <h1>We are officially <span className="gv-grad">opening</span> —<br />and giving back.</h1>
+      <h1>We are officially <span className="gv-grad">opening</span><br />and giving back.</h1>
       <p className="gv-sub">ADITH declares itself open live online on <b>Sunday 10 January 2027</b>. Join the waitlist, complete tasks, earn points and play the games to win airtime, data and cash from ₦1,000. Founders, guest speakers and you — live.</p>
       <div className="gv-count">
         {([['Days', cd.days], ['Hours', cd.hours], ['Mins', cd.mins], ['Secs', cd.secs]] as const).map(([l, v]) => (
