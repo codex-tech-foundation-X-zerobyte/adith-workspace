@@ -4,7 +4,8 @@ import PartnerForm from '@/components/PartnerForm';
 export const metadata: Metadata = { title: 'Partners' };
 const TYPES = [{ n: '01', t: 'Technology partners', p: 'Platforms and tools that make our work faster and safer.' }, { n: '02', t: 'Client partners', p: 'Long-term relationships built on shared outcomes.' }, { n: '03', t: 'Community partners', p: 'Schools, programmes and groups that put people first.' }];
 
-// Partners board. Partner logos are not published yet, so that strip is left out.
+// Partners & Sponsors — only approved sponsors listed; add entries as approvals land.
+const SPONSORS = [{ name: 'Amplitude', role: 'Product analytics partner', text: 'Amplitude helps product teams understand how people really use an app — signups, activation, drop-offs and retention. ADITH / Sephry Tech Corp was approved for the Amplitude Startup Plan: 12 months of Amplitude Growth, supporting data-driven decisions for Zerøbyte Business and the ADITH developer platform.', href: 'https://amplitude.com' }];
 export default function Partners() {
   return (
     <>
@@ -12,6 +13,10 @@ export default function Partners() {
         <div className="mono kick hd">Partners</div>
         <h1 className="hd" style={{ fontSize: 'clamp(44px,6.4vw,80px)', lineHeight: 1.02, marginTop: 20, animationDelay: '.1s' }}>Better <span style={{ color: 'var(--ac)' }}>together</span></h1>
         <p className="hd mut" style={{ fontSize: 19, lineHeight: 1.6, maxWidth: 620, margin: '24px 0 0', animationDelay: '.2s' }}>We work with technology providers, clients and communities who share our belief that technology should serve people.</p>
+      </div></div>
+      <div className="sec0"><div className="w">
+        <div className="rv"><div className="mono kick">Partners &amp; Sponsors</div><h2 style={{ fontSize: 'clamp(32px,4.2vw,50px)', lineHeight: 1.1, marginTop: 14 }}>Supported by teams who believe in builders.</h2><p className="mut" style={{ fontSize: 17, lineHeight: 1.6, maxWidth: 640, margin: '18px 0 0' }}>We are grateful to the companies supporting ADITH and our brands as we build technology that solves real problems in Nigeria.</p></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16, marginTop: 40 }}>{SPONSORS.map((s) => <div key={s.name} className="card rv"><p style={{ fontSize: 32, fontWeight: 700, margin: 0, letterSpacing: '-0.01em' }}>{s.name}</p><p className="mono kick" style={{ marginTop: 10 }}>{s.role}</p><p className="mut" style={{ fontSize: 15, lineHeight: 1.6, margin: '14px 0 0' }}>{s.text}</p><a href={s.href} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 18, color: 'var(--ac)', fontWeight: 600, textDecoration: 'none' }}>Visit amplitude.com →</a></div>)}</div>
       </div></div>
       <div className="sec0 band"><div className="w">
         <div className="rv"><div className="mono kick">Ways to partner</div><h2 style={{ fontSize: 'clamp(32px,4.2vw,50px)', lineHeight: 1.1, marginTop: 14 }}>Three ways to work with us.</h2></div>
