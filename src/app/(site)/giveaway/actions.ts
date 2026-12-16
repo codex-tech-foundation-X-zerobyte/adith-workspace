@@ -1,5 +1,6 @@
 'use server';
 import { createClient } from '@supabase/supabase-js';
+import { dualWriteGiveawayEvent, dualWriteLeaderboardSnapshot } from '@/lib/mongo-giveaway';
 
 export type JoinResult = { ok: boolean; already?: boolean; error?: string };
 
@@ -25,7 +26,7 @@ export async function joinWaitlist(name: string, email: string, phone: string): 
   try {
     const supabase = joinClient();
     const { error } = await supabase.from('giveaway_waitlist').insert({ name: n, email: e, phone: p || null });
-    if (!error) return { ok: true };
+    if (!error) { await dualWriteGiveawayEvent('join', e); return { ok: true }; }
     // Unique email: they are already on the list, which is a success for the visitor.
     if (error.code === '23505') return { ok: true, already: true };
     console.error('joinWaitlist insert failed', error.code, error.message);
@@ -55,6 +56,7 @@ export async function syncPoints(email: string, delta: number): Promise<{ ok: bo
     if (!data) return { ok: false, balance: null };
     const next = Math.max(0, Math.min(100000, data.points + Math.floor(delta)));
     if (next !== data.points) await supabase.from('giveaway_waitlist').update({ points: next }).eq('email', e);
+    await dualWriteLeaderboardSnapshot(e, next);
     return { ok: true, balance: next };
   } catch { return { ok: false, balance: null }; }
 }
@@ -88,6 +90,7 @@ export async function drawPrize(email: string, game: 'cards' | 'spin'): Promise<
       // No prizes loaded yet: record the win as pending so the team rewards it.
       const label = '₦1,000 Airtime/Data/Cash prize';
       await supabase.from('giveaway_wins').insert({ email: e, prize: label, game, status: 'pending' });
+      await dualWriteGiveawayEvent('win', e, { game, status: 'pending', pool: 'regular' });
       return { ok: true, won: true, label, code: null, taskCredited: credit.credited, balance: credit.balance };
     }
     const prize = pool[Math.floor(Math.random() * pool.length)];
@@ -95,6 +98,7 @@ export async function drawPrize(email: string, game: 'cards' | 'spin'): Promise<
       .update({ used: true, winner_email: e }).eq('id', prize.id).eq('used', false).select('id').maybeSingle();
     if (!claimed) return { ok: true, won: false, taskCredited: credit.credited, balance: credit.balance };
     await supabase.from('giveaway_wins').insert({ email: e, prize: prize.label, game, status: 'pending', prize_id: prize.id });
+    await dualWriteGiveawayEvent('win', e, { game, status: 'pending', pool: 'regular' });
     return { ok: true, won: true, label: prize.label, code: prize.code ?? null, taskCredited: credit.credited, balance: credit.balance };
   } catch (err) {
     console.error('drawPrize threw', err instanceof Error ? err.message : String(err));
@@ -115,6 +119,11 @@ export async function submitProof(email: string, name: string, taskId: string, p
       points: Math.max(0, Math.min(500, Math.floor(points) || 0)), image, status: 'pending',
     });
     if (error) return { ok: false, error: 'Proof could not be saved. Please try again.' };
+    await dualWriteGiveawayEvent('proof_submitted', e, {
+      task_id: taskId.slice(0, 60),
+      points: Math.max(0, Math.min(500, Math.floor(points) || 0)),
+      status: 'pending',
+    });
     return { ok: true };
   } catch { return { ok: false, error: 'Proof could not be saved. Please try again.' }; }
 }
@@ -153,7 +162,10 @@ export async function adminReviewProof(pw: string, id: string, approve: boolean)
       .update({ status: approve ? 'approved' : 'rejected', reviewed_at: new Date().toISOString() }).eq('id', id);
     if (approve && proof.points > 0) {
       const { data: member } = await supabase.from('giveaway_waitlist').select('points').eq('email', proof.email).maybeSingle();
-      if (member) await supabase.from('giveaway_waitlist').update({ points: member.points + proof.points }).eq('email', proof.email);
+      if (member) {
+        await supabase.from('giveaway_waitlist').update({ points: member.points + proof.points }).eq('email', proof.email);
+        await dualWriteLeaderboardSnapshot(proof.email, member.points + proof.points);
+      }
     }
     return { ok: true };
   } catch { return { ok: false }; }
@@ -202,7 +214,10 @@ const GAME_TASKS: Record<string, { points: number; game: string; needWin: boolea
 };
 
 async function recordPlay(email: string, game: string, result: string) {
-  try { await joinClient().from('giveaway_game_plays').insert({ email, game, result }); } catch { /* non-fatal */ }
+  try {
+    const { error } = await joinClient().from('giveaway_game_plays').insert({ email, game, result });
+    if (!error) await dualWriteGiveawayEvent('play', email, { game, result });
+  } catch { /* non-fatal */ }
 }
 
 async function creditGameTask(email: string, taskId: string): Promise<{ credited: number; balance: number | null }> {
@@ -222,6 +237,7 @@ async function creditGameTask(email: string, taskId: string): Promise<{ credited
   if (!member) return { credited: 0, balance: null };
   const balance = member.points + spec.points;
   await supabase.from('giveaway_waitlist').update({ points: balance }).eq('email', email);
+  await dualWriteLeaderboardSnapshot(email, balance);
   return { credited: spec.points, balance };
 }
 
@@ -254,6 +270,7 @@ export async function playRpsCpu(email: string, choice: string, bet: number)
     const result = choice === cpu ? 'draw' : beats[choice] === cpu ? 'won' : 'lost';
     const balance = member.points + (result === 'won' ? stake : result === 'lost' ? -stake : 0);
     await supabase.from('giveaway_waitlist').update({ points: balance }).eq('email', e);
+    await dualWriteLeaderboardSnapshot(e, balance);
     await recordPlay(e, 'rps', result);
     let taskCredited = 0; let finalBalance = balance;
     if (result === 'won') {
@@ -281,7 +298,10 @@ async function expireMatches(supabase: ReturnType<typeof joinClient>) {
     if (m.escrowed) {
       for (const em of [m.challenger_email, m.opponent_email]) {
         const { data: mem } = await supabase.from('giveaway_waitlist').select('points').eq('email', em).maybeSingle();
-        if (mem) await supabase.from('giveaway_waitlist').update({ points: mem.points + m.bet }).eq('email', em);
+        if (mem) {
+          await supabase.from('giveaway_waitlist').update({ points: mem.points + m.bet }).eq('email', em);
+          await dualWriteLeaderboardSnapshot(em, mem.points + m.bet);
+        }
       }
     }
   }
@@ -381,6 +401,8 @@ export async function respondRps(email: string, matchId: string, accept: boolean
     // Escrow both bets.
     await supabase.from('giveaway_waitlist').update({ points: me.points - m.bet }).eq('email', e);
     await supabase.from('giveaway_waitlist').update({ points: them.points - m.bet }).eq('email', m.challenger_email);
+    await dualWriteLeaderboardSnapshot(e, me.points - m.bet);
+    await dualWriteLeaderboardSnapshot(m.challenger_email, them.points - m.bet);
     await supabase.from('giveaway_rps_matches')
       .update({ status: 'accepted', escrowed: true, expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), updated_at: new Date().toISOString() })
       .eq('id', matchId);
@@ -415,7 +437,10 @@ export async function playRpsPvp(email: string, matchId: string, choice: string)
       const { data: mem } = await supabase.from('giveaway_waitlist').select('points').eq('email', em).maybeSingle();
       if (!mem) continue;
       const payout = winner === null ? updated.bet : winner === em ? updated.bet * 2 : 0;
-      if (payout) await supabase.from('giveaway_waitlist').update({ points: mem.points + payout }).eq('email', em);
+      if (payout) {
+        await supabase.from('giveaway_waitlist').update({ points: mem.points + payout }).eq('email', em);
+        await dualWriteLeaderboardSnapshot(em, mem.points + payout);
+      }
       if (em === e) var myBalance = mem.points + payout;
     }
     await recordPlay(updated.challenger_email, 'rps-pvp', winner === null ? 'draw' : winner === updated.challenger_email ? 'won' : 'lost');
