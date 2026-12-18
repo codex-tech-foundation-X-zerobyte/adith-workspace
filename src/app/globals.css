@@ -506,7 +506,8 @@ button:not(:disabled):active,.btn:active,.pb:active{transform:scale(.97)}
 /* Nav: keep every link on one line now that Waitlist & Giveaway joined */
 .nav .links a{white-space:nowrap}
 .nav .btn{white-space:nowrap}
-@media(max-width:1180px){.nav{gap:18px}.nav .links{gap:18px;font-size:13px}}
+@media(max-width:1280px){.nav{gap:16px}.nav .links{gap:16px;font-size:13px;margin-left:4px}.nav .btn{padding:0 16px}}
+@media(max-width:1024px){.nav{gap:12px}.nav .links{gap:12px;font-size:12.5px}.nav .btn{padding:0 13px;font-size:13px}}
 .gv-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:32px}
 .gv-tabs button{border:1px solid var(--bd);background:var(--card);color:var(--mut);border-radius:999px;padding:11px 22px;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .gv-tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
