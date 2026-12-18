@@ -52,7 +52,7 @@ Set: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERV
 
 Not set yet: `PAYSTACK_SECRET_KEY` (see above), `ANTHROPIC_API_KEY` (careers AI interview shows unavailable until Samuel adds one), `GITHUB_TOKEN` (developer centre will hit GitHub rate limits), `DEVICE_SALT` (optional).
 
-Uptime scheduler: `CRON_SECRET` exists but no scheduler is calling `/api/monitor/check` yet (Vercel Hobby cron is daily-only; needs cron-job.org or similar every 5 minutes with the Bearer header). HQ "Check now" works meanwhile.
+Uptime scheduler: DONE 18 Dec evening. `pg_cron` + `pg_net` enabled on the workspace Supabase; job `adith-monitor-check` calls `/api/monitor/check` every 5 minutes with the Bearer secret read from Supabase Vault (`adith_monitor_cron_secret`, matching Vercel `CRON_SECRET`). First monitored project: **Zerøbyte Business** (Sephry Tech Corp, https://zerobytebusiness.com.ng, keyword "Zerøbyte Business", 5-minute interval) — first check verified live: ok, 200, 122ms. Incidents show in HQ only; no email/WhatsApp alerting yet.
 
 ## Deploy route
 
