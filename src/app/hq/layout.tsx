@@ -10,6 +10,7 @@ export default async function HqLayout({ children }: { children: React.ReactNode
   if (!a) redirect('/login');
   if (!a.isHq) redirect('/workspace'); // only authorised HQ people may see anything under /hq
   const unread = (((await (await createClient()).rpc('my_conversations')).data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
+  const aiAlerts = (await (await createClient()).from('ai_alerts').select('*', { count: 'exact', head: true }).is('read_at', null)).count ?? 0;
   const d = await hqShellData(a.user.id, a.user.email);
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [
@@ -22,7 +23,7 @@ export default async function HqLayout({ children }: { children: React.ReactNode
     { label: 'Website', items: [{ href: '/hq/site/team', label: 'Team', icon: 'people' }, { href: '/hq/site/services', label: 'Services', icon: 'engineering' }, { href: '/hq/site/work', label: 'Work', icon: 'projects' }, { href: '/hq/site/companies', label: 'Companies', icon: 'overview' }] },
     { label: 'Services', open: false, items: [
       { href: '/hq/engineering', label: 'Developer centre', icon: 'engineering' }, { href: '/hq/clients', label: 'Client portal', icon: 'people' }, { href: '/hq/presentations', label: 'Presentation room', icon: 'live' }, { href: '/hq/monitor', label: 'Super monitor', icon: 'audit' }, { href: '/hq/finance', label: 'Finance', icon: 'market' }, { href: '/hq/hr', label: 'Human resources', icon: 'people' }, { href: '/hq/marketplace', label: 'Marketplace', icon: 'market', badge: d.market }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
-    { label: 'Insights', open: false, items: [{ href: '/hq/reports', label: 'Reports', icon: 'overview' }, { href: '/hq/audit', label: 'Audit log', icon: 'audit' }, { href: '/hq/security', label: 'Security', icon: 'audit' }, { href: '/hq/ai-operations', label: 'AI operations', icon: 'ai' }] },
+    { label: 'Insights', open: false, items: [{ href: '/hq/reports', label: 'Reports', icon: 'overview' }, { href: '/hq/audit', label: 'Audit log', icon: 'audit' }, { href: '/hq/security', label: 'Security', icon: 'audit' }, { href: '/hq/ai-operations', label: 'AI operations', icon: 'ai', badge: aiAlerts }] },
     { label: 'Admin', open: false, items: [{ href: '/hq/access', label: 'Users and access', icon: 'people' }, { href: '/hq/integrations', label: 'Integrations', icon: 'market' }, { href: '/hq/settings', label: 'Settings', icon: 'overview' }] },
   ];
   return (

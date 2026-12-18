@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { CATEGORIES, STATUS_LABEL, price } from '@/lib/market';
 import { when } from '@/lib/names';
 import { PageHead, StatRow, initials } from '@/components/ws/Bits';
-import { reviewVendor, reviewTemplate } from './actions';
+import { reviewVendor, reviewTemplate, saveMarketSettings, markRefunded } from './actions';
 
 const ORDER: Record<string, number> = { pending: 0, approved: 1, suspended: 2, rejected: 3 };
 const VCOLOR: Record<string, string> = { pending: 'var(--warn)', approved: 'var(--ac)', suspended: 'var(--no)', rejected: 'var(--no)' };
@@ -17,11 +17,15 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 export default async function HqMarketplace({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: vendors }, { data: templates }, { count: inq }] = await Promise.all([
+  const [{ data: vendors }, { data: templates }, { count: inq }, { data: cfg }, { data: orders }] = await Promise.all([
     supabase.from('vendors').select('id, display_name, bio, website, status, created_at').order('created_at', { ascending: false }).limit(200),
     supabase.from('templates').select('id, title, category, status, price_cents, demo_url, code_path, created_at, vendor_id, vendors(display_name)').order('created_at', { ascending: false }).limit(300),
     supabase.from('template_inquiries').select('*', { count: 'exact', head: true }),
+    supabase.from('market_settings').select('fee_percent, tax_percent, payments_enabled').maybeSingle(),
+    supabase.from('market_orders').select('id, buyer_name, buyer_email, status, total_cents, fee_cents, tax_cents, vendor_cents, created_at, vendors(display_name)').order('created_at', { ascending: false }).limit(100),
   ]);
+  const paid = (orders ?? []).filter((o) => o.status === 'paid');
+  const sum = (k: 'total_cents' | 'fee_cents' | 'tax_cents' | 'vendor_cents') => paid.reduce((n, o) => n + Number(o[k]), 0);
   const vs = [...(vendors ?? [])].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   const ts = templates ?? [];
   const queue = ts.filter((t) => t.status === 'submitted');
@@ -49,11 +53,32 @@ export default async function HqMarketplace({ searchParams }: { searchParams: Pr
           <div style={{ display: 'grid', gap: 20, marginTop: 22 }}>
             {byStatus.map((x) => <div key={x.s}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 8 }}><span>{STATUS_LABEL[x.s]}</span><span className="mut">{x.n}</span></div>
               <div className="trk"><div className="bar" style={{ width: `${Math.max(2, Math.round((x.n / maxT) * 100))}%`, background: 'var(--ac)' }} /></div></div>)}</div>
-          <p className="mut" style={{ fontSize: 12, margin: '18px 0 0' }}>Sales appear here once the marketplace takes payments.</p></div>
+          <p className="mut" style={{ fontSize: 12, margin: '18px 0 0' }}>{paid.length} paid order{paid.length === 1 ? '' : 's'} · {price(sum('total_cents'))} taken · our fee {price(sum('fee_cents'))}.</p></div>
         <div className="gl cd"><h3 style={{ fontSize: 19 }}>Sellers</h3>
           <div style={{ display: 'grid', gap: 20, marginTop: 22 }}>
             {sellerCounts.map((x) => <div key={x.s}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 8 }}><span>{VLABEL[x.s]}</span><span className="mut">{x.n}</span></div>
               <div className="trk"><div className="bar" style={{ width: `${Math.max(2, Math.round((x.n / maxS) * 100))}%`, background: VCOLOR[x.s] }} /></div></div>)}</div></div>
+      </div>
+
+      <div className="gl stg" style={{ padding: '6px 0', overflow: 'hidden' }}>
+        <div style={{ padding: '16px 22px 4px' }}><h3 style={{ fontSize: 19 }}>Payments</h3>
+          <p className="mut" style={{ fontSize: 13, margin: '6px 0 0' }}>{cfg?.payments_enabled ? 'Payments are on. Buyers can check out from sellers who have set up payouts.' : 'Payments are off. Nobody can buy until you switch them on.'} Prices are in Naira. Payments need PAYSTACK_SECRET_KEY on the server.</p></div>
+        <form action={saveMarketSettings} style={{ display: 'flex', gap: 14, alignItems: 'end', padding: '14px 22px 18px', flexWrap: 'wrap' }}>
+          <label className="lb">Our fee (% of price)<input className="in" name="fee" type="number" min={0} max={50} step="0.5" defaultValue={cfg?.fee_percent ?? 15} style={{ width: 130 }} /></label>
+          <label className="lb">Tax added at checkout (%)<input className="in" name="tax" type="number" min={0} max={30} step="0.5" defaultValue={cfg?.tax_percent ?? 0} style={{ width: 150 }} /></label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', height: 44 }}><input type="checkbox" name="enabled" defaultChecked={!!cfg?.payments_enabled} style={{ width: 18, height: 18, flex: 'none', padding: 0, margin: 0 }} />Payments on</label>
+          <button className="pb pri" style={{ height: 44 }} type="submit">Save</button>
+          <span className="mut" style={{ fontSize: 12, flexBasis: '100%' }}>Changes apply to new orders only. Tax collected stays with us; add it only if you are registered to charge it.</span>
+        </form>
+        <div className="tr mono mut mkh" style={{ borderTop: '1px solid var(--gb)', fontSize: 11, gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.8fr)' }}><span>Buyer</span><span>Seller</span><span>Total</span><span>Our share</span><span>Status</span></div>
+        {(orders ?? []).length === 0 && <p className="mut" style={{ fontSize: 14, margin: 0, padding: '12px 22px 18px' }}>No orders yet.</p>}
+        {(orders ?? []).slice(0, 20).map((o) => (
+          <form key={o.id} className="tr" style={{ gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.8fr)' }}>
+            <span style={{ minWidth: 0 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.buyer_name}</span><span className="mut" style={{ fontSize: 12 }}>{o.buyer_email} · {when(o.created_at)}</span></span>
+            <span className="hm mut">{one(o.vendors)?.display_name}</span><span>{price(Number(o.total_cents))}</span><span className="hm mut">{price(Number(o.fee_cents) + Number(o.tax_cents))}</span>
+            <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', color: o.status === 'paid' ? 'var(--ac)' : o.status === 'pending' ? 'var(--warn)' : 'var(--no)' }}>{o.status === 'paid' ? 'Paid' : o.status === 'pending' ? 'Waiting' : o.status === 'refunded' ? 'Refunded' : 'Failed'}
+              {o.status === 'paid' && <button className="pb" style={{ height: 28, padding: '0 10px', fontSize: 11 }} formAction={markRefunded.bind(null, o.id)}>Mark refunded</button>}</span>
+          </form>))}
       </div>
 
       <div className="gl stg" style={{ padding: '6px 0', overflow: 'hidden' }}>

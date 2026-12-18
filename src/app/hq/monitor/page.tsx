@@ -4,7 +4,7 @@ import { PageHead } from '@/components/ws/Bits';
 import { monitorData, type Health } from '@/lib/monitorData';
 import { when } from '@/lib/names';
 import NewKeyForm from './NewKeyForm';
-import { registerProject, setPaused, revokeKey, updateIncident } from './actions';
+import { registerProject, setPaused, revokeKey, updateIncident, checkNow } from './actions';
 
 const HC: Record<Health, { t: string; c: string }> = { healthy: { t: 'Healthy', c: 'var(--cb)' }, degraded: { t: 'Degraded', c: '#F5B544' }, critical: { t: 'Critical', c: 'var(--no)' }, down: { t: 'No signal', c: 'var(--no)' }, nodata: { t: 'No data yet', c: 'var(--mut)' }, paused: { t: 'Paused', c: 'var(--mut)' } };
 const SEV = { critical: 'var(--no)', high: 'var(--no)', medium: '#F5B544', low: 'var(--mut)' } as const;
@@ -17,7 +17,7 @@ function Spark({ v }: { v: number[] }) {
 }
 
 // Super monitor (design view 15): the group's own apps and websites report in; this page shows their health, incidents and uptime.
-export default async function Monitor({ searchParams }: { searchParams: Promise<{ tab?: string; i?: string; error?: string; saved?: string; added?: string }> }) {
+export default async function Monitor({ searchParams }: { searchParams: Promise<{ tab?: string; i?: string; error?: string; saved?: string; added?: string; checked?: string; down?: string }> }) {
   const [sp, a, { projects, incidents, uptime }] = await Promise.all([searchParams, getAccess(), monitorData()]);
   const setup = sp.tab === 'setup', live = incidents.filter((i) => i.status !== 'resolved');
   const sel = incidents.find((i) => i.id === sp.i) ?? live[0];
@@ -26,7 +26,7 @@ export default async function Monitor({ searchParams }: { searchParams: Promise<
     : bad ? [`${bad} project${bad === 1 ? ' needs' : 's need'} attention`, `${live.length} open incident${live.length === 1 ? '' : 's'} across the group.`, 'var(--no)']
     : warn ? [`${warn} project${warn === 1 ? ' is' : 's are'} degraded`, `${live.length} open incident${live.length === 1 ? '' : 's'}.`, 'var(--ac)']
     : ['All projects healthy', 'No open incidents.', 'var(--cb)'];
-  const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
+  const flash = sp.checked ? <p role="status" style={{ color: sp.down && sp.down !== '0' ? 'var(--no)' : 'var(--ac)', margin: '0 8px' }}>Checked {sp.checked} site{sp.checked === '1' ? '' : 's'}{sp.down && sp.down !== '0' ? `; ${sp.down} did not answer properly.` : '; all answered.'}</p> : sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
   return (
     <>
       <PageHead title="Super monitor" sub="Health, incidents and escalation across every company's projects."
@@ -36,13 +36,13 @@ export default async function Monitor({ searchParams }: { searchParams: Promise<
         <>
           <div className="gl cd stg" style={{ display: 'flex', alignItems: 'center', gap: 14, justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><i className="dot" style={{ background: banner[2], width: 12, height: 12 }} /><div><div style={{ fontSize: 20 }}>{banner[0]}</div><div className="mut" style={{ fontSize: 13 }}>{banner[1]}</div></div></div>
-            <span className="chip">Last 90 days</span>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><span className="chip">Last 90 days</span>{a?.isHq && projects.some((p) => p.url) && <form action={checkNow}><button className="pb pri" style={{ height: 36 }}>Check now</button></form>}</div>
           </div>
           <div className="g4 stg">
             {projects.map((p) => (
               <div key={p.id} className="gl cd">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><div style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div><i className="dot" title={HC[p.health].t} style={{ background: HC[p.health].c }} /></div>
-                <div className="mut" style={{ fontSize: 12, margin: '4px 0 12px' }}>{p.company} · {HC[p.health].t}</div>
+                <div className="mut" style={{ fontSize: 12, margin: '4px 0 12px' }}>{p.company} · {HC[p.health].t}{p.url ? ` · ${p.up24 == null ? 'no checks yet' : `${(p.up24 * 100).toFixed(p.up24 === 1 ? 0 : 1)}% up (24 h)`}` : ''}</div>{p.url && <div className="mut" style={{ fontSize: 12, margin: '-6px 0 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url.replace(/^https:\/\//, '')}{p.lastChecked ? ` · checked ${when(p.lastChecked)}` : ''}</div>}
                 <Spark v={p.spark} />
                 <div style={{ fontSize: 22, marginTop: 8 }}>{p.latency != null ? `${p.latency} ms` : '–'}</div>
               </div>))}
@@ -86,7 +86,7 @@ export default async function Monitor({ searchParams }: { searchParams: Promise<
             <div style={{ marginTop: 12 }}>
               {projects.map((p) => (
                 <div key={p.id} style={{ padding: '12px 0', borderTop: '1px solid var(--gb)', display: 'grid', gap: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}><span>{p.name} <span className="mut" style={{ fontSize: 12 }}>· {p.company} · {p.kind} · every {p.interval} min</span></span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}><span>{p.name} <span className="mut" style={{ fontSize: 12 }}>· {p.company} · {p.kind} · every {p.interval} min{p.url ? ` · ${p.url.replace(/^https:\/\//, '')}` : ''}</span></span>
                     <form action={setPaused.bind(null, p.id, !p.paused)}><button className="pb" style={{ height: 32 }}>{p.paused ? 'Resume' : 'Pause'}</button></form></div>
                   {p.keys.filter((k) => !k.revoked_at).map((k) => <div key={k.id} className="mut" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>Key {k.prefix}… · created {when(k.created_at)}</span><form action={revokeKey.bind(null, k.id)}><button className="pb" style={{ height: 28, color: 'var(--no)' }}>Revoke</button></form></div>)}
                 </div>))}
@@ -97,7 +97,9 @@ export default async function Monitor({ searchParams }: { searchParams: Promise<
               <label className="mono mut" htmlFor="pn">Name</label><input id="pn" name="name" required minLength={2} maxLength={80} />
               <label className="mono mut" htmlFor="pc">Company</label><select id="pc" name="company_id" required>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
               <label className="mono mut" htmlFor="pk">Type</label><select id="pk" name="kind"><option value="website">Website</option><option value="app">App</option><option value="api">API</option></select>
-              <label className="mono mut" htmlFor="pi">Expected signal every (minutes)</label><input id="pi" name="interval" type="number" min={1} max={60} defaultValue={5} />
+              <label className="mono mut" htmlFor="pu">Website address to check (optional)</label><input id="pu" name="url" type="url" inputMode="url" placeholder="https://example.com" maxLength={500} />
+              <label className="mono mut" htmlFor="pw">Page must contain (optional)</label><input id="pw" name="keyword" maxLength={80} placeholder="A word that is always on the page" />
+              <label className="mono mut" htmlFor="pi">Check or expect a signal every (minutes)</label><input id="pi" name="interval" type="number" min={1} max={60} defaultValue={5} />
               <button className="pb pri" type="submit">Register</button></form>
             <div className="gl cd"><h3 style={{ fontSize: 19, marginBottom: 12 }}>Send events</h3><NewKeyForm projects={projects.map((p) => ({ id: p.id, name: p.name, company: p.company }))} />
               <p className="mut" style={{ fontSize: 12, lineHeight: 1.6, margin: '12px 0 0' }}>Events: heartbeat, error (add fatal: true for a critical incident), latency. Error text is cleaned of emails, tokens and long numbers before it is stored. Deploy the receiver once with <code>npx supabase functions deploy monitor-ingest --no-verify-jwt</code>.</p></div>

@@ -82,9 +82,15 @@ const T: Record<string, Row[]> = {
     { id: id(921), user_id: ME, display_name: 'Studio Nine', slug: 'studio-nine-1a2b', bio: 'Independent studio building clean website and app templates.', website: 'https://studionine.example', status: 'approved', review_note: null, reviewed_at: ago(200), created_at: ago(300) },
     { id: id(922), user_id: id(7), display_name: 'Pixel Forge', slug: 'pixel-forge-3c4d', bio: 'Design systems and UI kits.', website: null, status: 'pending', review_note: null, reviewed_at: null, created_at: ago(20) },
   ],
+  market_settings: [{ id: true, fee_percent: 15, tax_percent: 7.5, payments_enabled: true }],
+  market_orders: [
+    { id: id(2601), buyer_name: 'Adaeze Obi', buyer_email: 'adaeze@example.com', status: 'paid', total_cents: 2687500, fee_cents: 375000, tax_cents: 187500, vendor_cents: 2125000, created_at: ago(3), vendor_id: id(921) },
+    { id: id(2602), buyer_name: 'Tunde Bakare', buyer_email: 'tunde@example.com', status: 'pending', total_cents: 9675000, fee_cents: 1350000, tax_cents: 675000, vendor_cents: 7650000, created_at: ago(0.1), vendor_id: id(921) },
+    { id: id(2603), buyer_name: 'Ngozi Eze', buyer_email: 'ngozi@example.com', status: 'refunded', total_cents: 2687500, fee_cents: 375000, tax_cents: 187500, vendor_cents: 2125000, created_at: ago(8), vendor_id: id(921) },
+  ],
   templates: [
     { id: id(931), vendor_id: id(921), slug: 'corporate-website-pro-a1b2', title: 'Corporate Website Pro', category: 'website', summary: 'A clean multi-page corporate website with blog and careers.', description: '## What you get\nSix page layouts, dark and light themes, and a CMS-ready blog.\n\n- Fast and accessible\n- Easy to restyle', price_cents: 14900, demo_url: 'https://demo.example.com', code_path: 'x', status: 'approved', review_note: null, created_at: ago(200) },
-    { id: id(932), vendor_id: id(921), slug: 'startup-landing-c3d4', title: 'Startup Landing Page', category: 'website', summary: 'One-page landing template for early-stage products.', description: null, price_cents: 6900, demo_url: null, code_path: 'x', status: 'approved', review_note: null, created_at: ago(180) },
+    { id: id(932), vendor_id: id(921), slug: 'startup-landing-c3d4', title: 'Startup Landing Page', category: 'website', summary: 'One-page landing template for early-stage products.', description: null, price_cents: 2500000, extended_price_cents: 9000000, demo_url: null, code_path: 'x', status: 'approved', review_note: null, created_at: ago(180) },
     { id: id(933), vendor_id: id(921), slug: 'analytics-dashboard-e5f6', title: 'Analytics Dashboard', category: 'app', summary: 'Charts, tables and filters for internal tools.', description: null, price_cents: 12900, demo_url: null, code_path: 'x', status: 'submitted', review_note: null, created_at: ago(40) },
     { id: id(934), vendor_id: id(921), slug: 'delivery-app-ui-a7b8', title: 'Delivery App UI', category: 'app', summary: 'Screens for a food and parcel delivery app.', description: null, price_cents: 8900, demo_url: null, code_path: 'x', status: 'rejected', review_note: 'Please remove the analytics script.', created_at: ago(60) },
     { id: id(935), vendor_id: id(921), slug: 'design-system-kit-c9d0', title: 'Design System Kit', category: 'component', summary: 'Buttons, forms and cards as reusable components.', description: null, price_cents: 0, demo_url: null, code_path: null, status: 'draft', review_note: null, created_at: ago(10) },
@@ -102,7 +108,14 @@ const T: Record<string, Row[]> = {
     { id: id(974), job_id: id(952), name: 'Sade Ajayi', reference: 'ADITH-APP-2026004', email: 'sade@example.com', phone: null, link: null, cover_note: null, cv_path: null, consent: true, stage: 'under_review', created_at: ago(7) },
     { id: id(975), job_id: id(953), name: 'Ife Okon', reference: 'ADITH-APP-2026005', email: 'ife@example.com', phone: null, link: null, cover_note: null, cv_path: null, consent: true, stage: 'rejected', created_at: ago(12) },
   ],
+  ai_alerts: [
+    { id: 1, kind: 'limit_hit', actor_id: id(3), tool: 'add_task', detail: 'The hourly limit of AI changes for this person was reached.', count: 3, created_at: ago(0.6), last_at: ago(0.2), read_at: null },
+    { id: 2, kind: 'refused', actor_id: id(4), tool: 'update_application_status', detail: 'The AI was refused: the tool is off, the role is not allowed, or the autonomy level blocks it.', count: 1, created_at: ago(2), last_at: ago(2), read_at: null },
+  ],
   ai_settings: [
+    { key: 'style', value: { tone: 'friendly', length: 'brief', note: 'Address people by their first name.' } },
+    { key: 'escalation', value: { confirm_tools: ['update_application_status'], max_changes_per_hour: 60 } },
+    { key: 'alerts', value: { refused: true, limit_hit: true, errors: false } },
     { key: 'autonomy_level', value: 3 },
     { key: 'confirm_required', value: ['accepted', 'rejected'] },
     { key: 'recruitment', value: { required_fields: ['full_name', 'email', 'phone', 'country', 'motivation'], extra_required: { developer: ['portfolio'] } } },
@@ -120,6 +133,8 @@ const T: Record<string, Row[]> = {
     { id: 5, actor_id: id(3), tool: 'list_applications', result: 'ok', approval: null, target_type: null, created_at: ago(6) },
   ],
   direct_messages: [
+    { id: id(2310), conversation_id: id(2203), author_id: id(4), body: 'Here is the launch checklist for Friday.', created_at: ago(0.5), attachments: [{ path: id(2203) + '/a1-launch-checklist.pdf', name: 'launch-checklist.pdf', size: 245760 }] },
+    { id: id(2311), conversation_id: id(2203), author_id: ME, body: '', created_at: ago(0.1), attachments: [{ path: id(2203) + '/b2-roadmap.png', name: 'roadmap.png', size: 88000 }, { path: id(2203) + '/b3-budget.xlsx', name: 'budget.xlsx', size: 51200 }] },
     { id: id(2301), conversation_id: id(2201), author_id: id(3), body: 'Morning! Did the Atlas brief go out to the client?', created_at: ago(26) },
     { id: id(2302), conversation_id: id(2201), author_id: ME, body: 'Yes, sent last night. They replied this morning.', created_at: ago(25.5) },
     { id: id(2303), conversation_id: id(2201), author_id: id(3), body: 'Great. Can we talk it through? Join my call: https://workspace.adith.example/meet/4f2a-91c3-7b0d-e856', created_at: ago(0.2) },
@@ -142,10 +157,11 @@ const T: Record<string, Row[]> = {
   presentations: [{ id: id(981), title: 'Q4 board review', created_at: ago(30), slides: [{ title: 'Q4 results', subtitle: 'Revenue up 18% on last quarter', notes: 'Thank the team first.\nPause for questions.' }, { title: 'Hiring plan', subtitle: 'Three roles open across the group', notes: 'Engineering first.' }, { title: 'Portal launch', subtitle: 'Demo on Thursday', notes: '' }] }],
   monitor_projects: [
     { id: id(1101), company_id: C[0], name: 'Client portal', kind: 'app', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.02), latency_ms: 142, created_at: ago(2200) },
-    { id: id(1102), company_id: C[0], name: 'Marketing site', kind: 'website', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.05), latency_ms: 88, created_at: ago(2200) },
+    { id: id(1102), company_id: C[0], name: 'Marketing site', kind: 'website', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.05), latency_ms: 88, created_at: ago(2200), url: 'https://adith.example', last_checked_at: ago(0.05) },
     { id: id(1103), company_id: C[1], name: 'Payments API', kind: 'api', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(1.5), latency_ms: 391, created_at: ago(2000) },
     { id: id(1104), company_id: C[2], name: 'Mobile app', kind: 'app', interval_minutes: 5, error_threshold: 10, paused: false, last_seen_at: ago(0.1), latency_ms: 205, created_at: ago(1500) },
   ],
+  monitor_checks: Array.from({ length: 288 }, (_, k) => ({ id: k + 1, project_id: id(1102), checked_at: ago(k * 0.0035), ok: k !== 40 && k !== 41, status_code: 200, latency_ms: 90, error: null })),
   monitor_hourly: ['1101', '1102', '1103', '1104'].flatMap((p, pi) => Array.from({ length: 24 * 40 }, (_, h) => { const t = new Date(Math.floor((Date.now() - h * 3600000) / 3600000) * 3600000).toISOString(); return { project_id: id(Number(p)), hour: t, events: 12, errors: (h * 7 + pi) % 9 === 0 ? 2 : 0, heartbeats: pi === 2 && h < 3 ? 0 : 12, latency_sum: (90 + pi * 80 + ((h * 13) % 60)) * 10, latency_n: 10 }; })),
   monitor_incidents: [
     { id: id(1201), project_id: id(1103), title: 'No signal from Payments API', severity: 'high', status: 'open', source: 'silence', fingerprint: null, root_cause: null, opened_at: ago(1.2), acknowledged_at: null, acknowledged_by: null, resolved_at: null, escalation_level: 1 },
@@ -243,7 +259,8 @@ for (const ch of T.channels as any[]) ch.companies = (T.companies as any[]).find
 const RPC: Record<string, (a: any) => any> = {
   fin_is_manager: () => true, fin_is_finance: () => true, hr_is_officer: () => true,
   message_directory: () => [{ id: id(3), name: 'Maya Okoye', companies: 'Sephry Tech Corp' }, { id: id(4), name: 'Tade Ajayi', companies: 'Sterling Technologies' }, { id: id(5), name: 'Kunle Tade', companies: 'Group' }],
-  my_conversations: () => [{ id: id(2201), other_id: id(3), other_name: 'Maya Okoye', last_body: 'Great. Can we talk it through? Join my call', last_at: ago(0.2), unread: 1 }, { id: id(2202), other_id: id(4), other_name: 'Tade Ajayi', last_body: 'Leave request is in for December.', last_at: ago(30), unread: 0 }],
+  group_members: () => [{ id: ME, name: 'Amara Bello' }, { id: id(3), name: 'Maya Okoye' }, { id: id(4), name: 'Tade Ajayi' }],
+  my_conversations: () => [{ id: id(2203), other_id: null, other_name: 'Product team', last_body: 'Sent a file', last_at: ago(0.1), unread: 2, is_group: true, member_count: 3 }, { id: id(2201), other_id: id(3), other_name: 'Maya Okoye', is_group: false, member_count: 2, last_body: 'Great. Can we talk it through? Join my call', last_at: ago(0.2), unread: 1 }, { id: id(2202), other_id: id(4), other_name: 'Tade Ajayi', is_group: false, member_count: 2, last_body: 'Leave request is in for December.', last_at: ago(30), unread: 0 }],
   my_ai_activity: () => [{ tool: 'search_documents', result: 'ok', approval: null, created_at: new Date(Date.now()-36e5).toISOString() }, { tool: 'add_task', result: 'ok', approval: null, created_at: new Date(Date.now()-5e6).toISOString() }, { tool: 'update_application_status', result: 'needs_confirmation', approval: 'pending', created_at: new Date(Date.now()-9e6).toISOString() }, { tool: 'list_applications', result: 'denied', approval: null, created_at: new Date(Date.now()-2e7).toISOString() }],
   my_ai_usage: () => [{ total: 24, done: 19, refused: 2, waiting: 2, failed: 1 }],
   meeting_public_info: () => ({ title: 'Weekly sync', company: 'Sephry Tech Corp', guests_allowed: true, open: true, ended: false, starts_at: new Date().toISOString() }),

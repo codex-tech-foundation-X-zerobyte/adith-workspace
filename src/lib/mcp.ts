@@ -21,6 +21,22 @@ const optText = (a: Args, k: string, max: number) => { const v = a[k]; if (v ===
 const bool = (a: Args, k: string, dflt: boolean) => { const v = a[k]; if (v === undefined) return dflt; if (typeof v !== 'boolean') throw new BadInput(`${k} must be true or false`); return v; };
 const REF = /^ADITH-APP-\d{7,}$/i;
 const reference = (a: Args) => { const v = a.reference; if (typeof v !== 'string' || !REF.test(v.trim())) throw new BadInput('reference must look like ADITH-APP-2026001'); return v.trim().toUpperCase(); };
+// The tools that change something, and the rules HQ sets about them (style, who must confirm, how many changes an hour).
+const CHANGES = new Set(['add_task', 'set_task_status', 'submit_application', 'update_application_status', 'update_recruitment_config']);
+type Policy = { style: { tone: string; length: string; note: string }; confirm: string[]; max: number; changes: number };
+const DEFAULT_POLICY: Policy = { style: { tone: 'professional', length: 'normal', note: '' }, confirm: [], max: 60, changes: 0 };
+const TONE: Record<string, string> = { professional: 'Write in a professional, courteous tone.', friendly: 'Write in a warm, friendly tone.', direct: 'Be direct and to the point.' };
+const LENGTH: Record<string, string> = { brief: 'Keep answers short: a few sentences unless the user asks for more.', normal: '', detailed: 'Give thorough answers that include the reasoning and the next steps.' };
+export const styleText = (st: Policy['style']) => [TONE[st.tone], LENGTH[st.length], st.note ? `Note from the administrators: ${st.note}` : ''].filter(Boolean).join(' ');
+// A policy that cannot be read (or has an unexpected shape) falls back to the defaults instead of breaking the call.
+function readPolicy(d: unknown): Policy {
+  const o = (typeof d === 'object' && d !== null && !Array.isArray(d) ? d : {}) as Record<string, unknown>;
+  const st = (typeof o.style === 'object' && o.style !== null ? o.style : {}) as Record<string, unknown>;
+  const str = (v: unknown, ok: string[], dflt: string) => (typeof v === 'string' && ok.includes(v) ? v : dflt);
+  return { style: { tone: str(st.tone, Object.keys(TONE), 'professional'), length: str(st.length, Object.keys(LENGTH), 'normal'), note: typeof st.note === 'string' ? st.note.slice(0, 300) : '' },
+    confirm: Array.isArray(o.confirm_tools) ? o.confirm_tools.filter((x): x is string => typeof x === 'string' && CHANGES.has(x)) : [],
+    max: Number.isInteger(o.max_changes_per_hour) ? (o.max_changes_per_hour as number) : DEFAULT_POLICY.max, changes: Number.isInteger(o.changes_last_hour) ? (o.changes_last_hour as number) : 0 };
+}
 const GATED = new Set(['whoami', 'list_projects', 'get_project', 'list_tasks', 'list_approvals', 'list_meetings', 'add_task', 'set_task_status']); // the older tools: checked against the tool switches before they run
 const STATUSES = ['submitted', 'under_review', 'shortlisted', 'interview_scheduled', 'accepted', 'rejected', 'withdrawn'];
 const FIELDS = ['full_name', 'email', 'phone', 'country', 'state', 'city', 'age', 'education', 'skills', 'experience', 'portfolio', 'github', 'linkedin', 'availability', 'motivation'];
@@ -69,17 +85,25 @@ const message = (m: string) => (FRIENDLY.test(m) ? (m.startsWith('invalid input'
 
 // Returns the response object, or null when the message needs no answer (a notification).
 export async function handleMessage(msg: unknown, ctx: Ctx): Promise<object | null> {
+  const policy = async (): Promise<Policy> => { const r = await ctx.call('mcp_policy', { p_hash: ctx.hash }).catch(() => null); return r && !r.error ? readPolicy(r.data) : DEFAULT_POLICY; };
   if (typeof msg !== 'object' || msg === null || Array.isArray(msg) || (msg as { jsonrpc?: unknown }).jsonrpc !== '2.0' || typeof (msg as { method?: unknown }).method !== 'string') return fail(null, -32600, 'Invalid request');
   const { id, method, params } = msg as { id?: unknown; method: string; params?: Record<string, unknown> };
   if (id === undefined) return null; // notifications such as notifications/initialized
   switch (method) {
     case 'initialize': {
       const asked = typeof params?.protocolVersion === 'string' ? params.protocolVersion : '';
-      return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'adith-workspace', version: '1.0.0' }, instructions: INSTRUCTIONS });
+      return ok(id, { protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'adith-workspace', version: '1.0.0' }, instructions: `${INSTRUCTIONS} ${styleText((await policy()).style)}`.trim() });
     }
     case 'ping': return ok(id, {});
-    case 'tools/list':
-      return ok(id, { tools: visible(ctx).map((t) => ({ name: t.name, description: t.description, inputSchema: { type: 'object', properties: t.properties, ...(t.required ? { required: t.required } : {}) }, annotations: { readOnlyHint: !t.write, destructiveHint: false } })) });
+    case 'tools/list': {
+      const pol = await policy();
+      return ok(id, { tools: visible(ctx).map((t) => {
+        const needs = pol.confirm.includes(t.name);
+        const props = needs && !('confirmed' in t.properties) ? { ...t.properties, confirmed: { type: 'boolean', description: 'true only after the user confirmed this exact change.' } } : t.properties;
+        return { name: t.name, description: needs ? `${t.description} An administrator requires a person to confirm this action: ask the user first, then call again with confirmed=true.` : t.description,
+          inputSchema: { type: 'object', properties: props, ...(t.required ? { required: t.required } : {}) }, annotations: { readOnlyHint: !t.write, destructiveHint: false } };
+      }) });
+    }
     case 'tools/call': {
       const tool = visible(ctx).find((t) => t.name === params?.name);
       if (!tool) return fail(id, -32602, 'Unknown tool');
@@ -90,6 +114,14 @@ export async function handleMessage(msg: unknown, ctx: Ctx): Promise<object | nu
       if (GATED.has(tool.name)) {
         const gate = await ctx.call('mcp_gate', { p_hash: ctx.hash, p_tool: tool.name });
         if (gate.error) { await ctx.call('mcp_audit', { p_hash: ctx.hash, p_tool: tool.name, p_result: 'denied' }).catch(() => null); return ok(id, text(message(gate.error.message), true)); }
+      }
+      if (CHANGES.has(tool.name)) {
+        const pol = await policy();
+        if (pol.changes >= pol.max) { await ctx.call('mcp_limit_hit', { p_hash: ctx.hash, p_tool: tool.name }).catch(() => null); return ok(id, text(`The limit of ${pol.max} AI changes in one hour was reached for this person. Try again later, or ask an administrator.`, true)); }
+        if (pol.confirm.includes(tool.name) && (raw as Args | undefined)?.confirmed !== true) {
+          await ctx.call('mcp_audit', { p_hash: ctx.hash, p_tool: tool.name, p_result: 'needs_confirmation' }).catch(() => null);
+          return ok(id, text({ changed: false, needs_confirmation: true, message: 'An administrator requires a person to confirm this action. Ask the user to confirm it, then call again with confirmed=true.' }));
+        }
       }
       const { data, error } = await ctx.call(tool.rpc, { p_hash: ctx.hash, ...args });
       // every call is recorded (who, which tool, outcome; never the content). A failed audit write must not break the answer.

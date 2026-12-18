@@ -8,7 +8,7 @@ import { deleteTemplate, saveTemplate, submitForReview, uploadCode } from '../..
 export default async function EditTemplate({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; submitted?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: t } = await (await createClient()).from('templates').select('id, title, summary, description, category, demo_url, price_cents, status, code_path, review_note, slug').eq('id', id).maybeSingle();
+  const { data: t } = await (await createClient()).from('templates').select('id, title, summary, description, category, demo_url, price_cents, extended_price_cents, rights_confirmed, status, code_path, review_note, slug').eq('id', id).maybeSingle();
   if (!t) notFound();
   const editable = t.status === 'draft' || t.status === 'rejected';
   return (

@@ -13,12 +13,24 @@ export function describeMediaError(error: unknown, wantsVideo: boolean): string 
   return `Could not access your ${device}.`;
 }
 
-export async function getLocalMedia(video: boolean): Promise<MediaStream> {
+export type DeviceChoice = { mic?: string; cam?: string };
+
+// A chosen device is asked for as "ideal", so a device that was unplugged since falls back to the default instead of failing.
+export async function getLocalMedia(video: boolean, pick: DeviceChoice = {}): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('unsupported', 'NotSupportedError');
   return navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(pick.mic ? { deviceId: { ideal: pick.mic } } : {}) },
+    video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, ...(pick.cam ? { deviceId: { ideal: pick.cam } } : { facingMode: 'user' }) } : false,
   });
 }
+
+export type Devices = { mic: MediaDeviceInfo[]; cam: MediaDeviceInfo[]; spk: MediaDeviceInfo[] };
+// Names only appear once the browser has allowed the microphone or camera, so call this after a preview or a call has started.
+export async function listDevices(): Promise<Devices> {
+  const all = (await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])) ?? [];
+  const only = (k: MediaDeviceKind) => all.filter((d) => d.kind === k && d.deviceId);
+  return { mic: only('audioinput'), cam: only('videoinput'), spk: only('audiooutput') };
+}
+export const canPickSpeaker = () => typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
 
 export const stopStream = (s: MediaStream | null | undefined) => s?.getTracks().forEach((t) => t.stop());

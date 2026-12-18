@@ -59,3 +59,28 @@ export async function purgeOld() {
   const r = data as { interviews: number; devices: number } | null;
   done(error ? undefined : `Deleted ${r?.interviews ?? 0} old interviews and ${r?.devices ?? 0} device records.`, error?.message);
 }
+
+// ---- response style, escalation rules and alerts (the database checks the shapes and that the caller is HQ) ----
+export async function setStyle(f: FormData) {
+  const tone = String(f.get('tone') ?? ''), length = String(f.get('length') ?? ''), note = String(f.get('note') ?? '').trim().slice(0, 300);
+  if (!['professional', 'friendly', 'direct'].includes(tone) || !['brief', 'normal', 'detailed'].includes(length)) done(undefined, 'Choose a tone and a length.');
+  await change('style', () => ({ tone, length, note }), 'Response style saved. Connected assistants and the careers interviewer use it from their next conversation.');
+}
+const CONFIRMABLE = ['add_task', 'set_task_status', 'submit_application', 'update_application_status', 'update_recruitment_config'];
+export async function toggleConfirmTool(tool: string) {
+  if (!CONFIRMABLE.includes(tool)) done(undefined, 'Unknown tool.');
+  await change('escalation', (v) => { const c: string[] = v.confirm_tools ?? []; v.confirm_tools = c.includes(tool) ? c.filter((x) => x !== tool) : [...c, tool]; return v; }, 'Escalation rule updated.');
+}
+export async function setLimit(f: FormData) {
+  const n = Number(f.get('limit'));
+  if (!Number.isInteger(n) || n < 5 || n > 500) done(undefined, 'Enter a whole number from 5 to 500.');
+  await change('escalation', (v) => { v.max_changes_per_hour = n; return v; }, `Limit set to ${n} AI changes per person per hour.`);
+}
+export async function toggleAlert(kind: string) {
+  if (!['refused', 'limit_hit', 'errors'].includes(kind)) done(undefined, 'Unknown alert.');
+  await change('alerts', (v) => { v[kind] = !v[kind]; return v; }, 'Alert setting updated.');
+}
+export async function markAlertsRead() {
+  const { error } = await (await createClient()).rpc('ai_alerts_mark_read');
+  done(error ? undefined : 'Alerts marked as read.', error?.message);
+}

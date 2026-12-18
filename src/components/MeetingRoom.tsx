@@ -1,15 +1,15 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DisconnectReason, Room, RoomEvent, Track, VideoPresets, type Participant } from 'livekit-client';
-import { describeMediaError, getLocalMedia, stopStream } from '@/lib/rtc';
-import { getMeetingToken, hostEndRoom, hostMuteAll, hostRemove } from '@/app/meet/[code]/actions';
+import { canPickSpeaker, describeMediaError, getLocalMedia, listDevices, stopStream, type Devices } from '@/lib/rtc';
+import { getMeetingToken, hostDecide, hostEndRoom, hostMuteAll, hostRemove, hostSetControls, hostWaiting } from '@/app/meet/[code]/actions';
 
 // A voice and video meeting that holds many people. Everyone sends one stream to a LiveKit media server, which passes it on,
 // so a room is not limited by how many connections one laptop can hold. Video is only fetched for the people on screen
 // (adaptive streaming), everyone is always heard, and big rooms are paged.
 
-type Meeting = { id: string; title: string; company: string; is_host: boolean; access: string };
-type Phase = 'lobby' | 'in' | 'left' | 'ended';
+type Meeting = { id: string; title: string; company: string; is_host: boolean; access: string; locked?: boolean; waiting_room?: boolean };
+type Phase = 'lobby' | 'waiting' | 'in' | 'left' | 'ended';
 type Chat = { id: number; from: string; text: string; mine: boolean };
 
 const PER_PAGE = 12;
@@ -52,7 +52,14 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
   const [, setTick] = useState(0);
   const [conn, setConn] = useState<'connected' | 'reconnecting'>('connected');
   const [page, setPage] = useState(0);
-  const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
+  const [panel, setPanel] = useState<'people' | 'chat' | 'devices' | null>(null);
+  const [waitList, setWaitList] = useState<{ id: string; name: string }[]>([]);
+  const [ctl, setCtl] = useState({ locked: !!meeting.locked, waiting: !!meeting.waiting_room });
+  const [devs, setDevs] = useState<Devices>({ mic: [], cam: [], spk: [] });
+  const [pickMic, setPickMic] = useState(''), [pickCam, setPickCam] = useState(''), [pickSpk, setPickSpk] = useState('');
+  const pickRef = useRef<{ mic?: string; cam?: string }>({});
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const joinGen = useRef(0);
   const [chat, setChat] = useState<Chat[]>([]);
   const [unread, setUnread] = useState(0);
   const [msg, setMsg] = useState('');
@@ -70,34 +77,55 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
   useEffect(() => { panelRef.current = panel; if (panel === 'chat') setUnread(0); }, [panel]);
   const bump = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; setTick((t) => t + 1); }); }, []);
 
+  // The host learns who is waiting (and sees the lock and waiting-room switches if another host changes them).
+  useEffect(() => {
+    if (phase !== 'in' || !host) return;
+    let off = false;
+    const tick = async () => { const r = await hostWaiting(code); if (off || !r.ok) return; setWaitList(r.list); if (r.locked !== undefined && r.waiting !== undefined) setCtl({ locked: r.locked, waiting: r.waiting }); };
+    void tick(); const t = setInterval(tick, 4000);
+    return () => { off = true; clearInterval(t); };
+  }, [phase, host, code]);
+
   // ---- lobby: preview your camera and microphone before anyone sees you ----
   const acquire = useCallback(async (video: boolean) => {
     stopStream(previewRef.current); previewRef.current = null; setPreview(null);
-    try { const s = await getLocalMedia(video); previewRef.current = s; setPreview(s); setError(''); }
+    try { const s = await getLocalMedia(video, pickRef.current); previewRef.current = s; setPreview(s); setError(''); void listDevices().then(setDevs); }
     catch (e) {
-      if (video) { try { const s = await getLocalMedia(false); previewRef.current = s; setPreview(s); setWantCam(false); setError(`${describeMediaError(e, true)} You can still join with audio only.`); return; } catch { /* fall through */ } }
+      if (video) { try { const s = await getLocalMedia(false, pickRef.current); previewRef.current = s; setPreview(s); setWantCam(false); setError(`${describeMediaError(e, true)} You can still join with audio only.`); return; } catch { /* fall through */ } }
       setError(describeMediaError(e, video));
     }
   }, []);
   useEffect(() => { if (phase === 'lobby') void acquire(true); }, [phase, acquire]);
-  useEffect(() => () => { stopStream(previewRef.current); room.current?.disconnect(); if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  useEffect(() => () => { stopStream(previewRef.current); room.current?.disconnect(); if (raf.current) cancelAnimationFrame(raf.current); if (waitTimer.current) clearTimeout(waitTimer.current); }, []);
+  useEffect(() => { const md = navigator.mediaDevices; if (!md?.addEventListener) return; const h = () => void listDevices().then(setDevs); md.addEventListener('devicechange', h); return () => md.removeEventListener('devicechange', h); }, []);
   const pv = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (pv.current) pv.current.srcObject = preview; }, [preview, phase]);
   const toggleLobbyMic = () => { const n = !wantMic; setWantMic(n); previewRef.current?.getAudioTracks().forEach((t) => { t.enabled = n; }); };
   const toggleLobbyCam = () => { const n = !wantCam; setWantCam(n); previewRef.current?.getVideoTracks().forEach((t) => { t.enabled = n; }); };
 
+  // The same key request is repeated every few seconds while the host has not yet let this person in.
+  const guestKey = () => { try { const k = `wk-${code}`; let v = sessionStorage.getItem(k); if (!v) { v = crypto.randomUUID(); sessionStorage.setItem(k, v); } return v; } catch { return crypto.randomUUID(); } };
   const join = async () => {
     if (!me && guestName.trim().length < 2) { setError('Enter your name to join.'); return; }
-    setBusy(true); setError('');
-    const r = await getMeetingToken(code, me ? undefined : guestName.trim());
-    if (!r.ok) { setError(r.error); setBusy(false); return; }
+    setBusy(true); setError(''); const gen = joinGen.current;
+    const r = await getMeetingToken(code, me ? undefined : guestName.trim(), me ? undefined : guestKey());
+    if (gen !== joinGen.current) return; // the person cancelled while this request was in flight
+    if (!r.ok && r.waiting) {
+      stopStream(previewRef.current); previewRef.current = null; setPreview(null); setBusy(false); setPhase('waiting');
+      waitTimer.current = setTimeout(() => { void join(); }, 3000); return;
+    }
+    if (!r.ok) {
+      if (r.denied) { setNote(r.error); setPhase('left'); setBusy(false); return; }
+      setError(r.error); setBusy(false); setPhase((ph) => (ph === 'waiting' ? 'lobby' : ph)); return;
+    }
     setHost(r.isHost);
     stopStream(previewRef.current); previewRef.current = null; setPreview(null); // hand the devices over to the call
     const rm = new Room({
       adaptiveStream: true, dynacast: true,
-      videoCaptureDefaults: { resolution: VideoPresets.h360 },
+      videoCaptureDefaults: { resolution: VideoPresets.h360, ...(pickRef.current.cam ? { deviceId: pickRef.current.cam } : {}) },
       publishDefaults: { simulcast: true, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },
-      audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(pickRef.current.mic ? { deviceId: pickRef.current.mic } : {}) },
+      ...(pickSpk ? { audioOutput: { deviceId: pickSpk } } : {}),
     });
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted,
       RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ActiveSpeakersChanged, RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantNameChanged]) rm.on(ev, bump);
@@ -120,7 +148,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
     });
     try { await rm.connect(r.url, r.token); }
     catch { setError('Could not reach the call service. Check your connection and try again.'); setBusy(false); void acquire(true); return; }
-    room.current = rm; setPhase('in'); setBusy(false); setNote('');
+    room.current = rm; setPhase('in'); setBusy(false); setNote(''); void listDevices().then(setDevs);
     void rm.startAudio().catch(() => { /* needs a click: the Join button was one */ });
     try { await rm.localParticipant.setMicrophoneEnabled(wantMic); } catch (e) { setError(describeMediaError(e, false)); }
     if (wantCam) { try { await rm.localParticipant.setCameraEnabled(true); } catch (e) { setError(describeMediaError(e, true)); } }
@@ -129,6 +157,15 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
 
   const rm = room.current, local = rm?.localParticipant;
   const leave = () => { rm?.disconnect(); };
+  const cancelWait = () => { joinGen.current++; if (waitTimer.current) clearTimeout(waitTimer.current); waitTimer.current = null; setPhase('lobby'); setBusy(false); };
+  const choose = async (kind: 'mic' | 'cam' | 'spk', id: string) => {
+    if (kind === 'mic') setPickMic(id); else if (kind === 'cam') setPickCam(id); else setPickSpk(id);
+    if (phase === 'lobby') { if (kind !== 'spk') { pickRef.current = { ...pickRef.current, [kind]: id }; void acquire(true); } return; }
+    try { await rm?.switchActiveDevice(kind === 'mic' ? 'audioinput' : kind === 'cam' ? 'videoinput' : 'audiooutput', id); setError(''); }
+    catch { setError('Could not switch to that device. It may be in use by another app.'); }
+  };
+  const setControl = async (change: { locked?: boolean; waiting?: boolean }) => { const r = await hostSetControls(code, change); if (r.ok) setCtl({ locked: !!r.locked, waiting: !!r.waiting }); else setError(r.error ?? ''); };
+  const decide = async (id: string, admit: boolean) => { const r = await hostDecide(code, id, admit); setWaitList((w) => w.filter((x) => x.id !== id)); if (!r.ok) setNote(r.error ?? ''); };
   const toggleMic = async () => { try { await local?.setMicrophoneEnabled(!local.isMicrophoneEnabled); } catch (e) { setError(describeMediaError(e, false)); } bump(); };
   const toggleCam = async () => { try { await local?.setCameraEnabled(!local.isCameraEnabled); } catch (e) { setError(describeMediaError(e, true)); } bump(); };
   const toggleShare = async () => {
@@ -167,6 +204,22 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
         <a className="pb" href={me ? '/workspace' : '/'}>{me ? 'Back to the workspace' : 'Close'}</a></div>
     </div>);
 
+  if (phase === 'waiting') return (
+    <div style={{ ...wrap, alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, gap: 14 }}>
+      <div className="mono mut">{meeting.company}</div>
+      <h1 style={{ fontSize: 30 }}>{meeting.title}</h1>
+      <p role="status" style={{ margin: 0 }}>Waiting for the host to let you in…</p>
+      <p className="mut" style={{ margin: 0, fontSize: 14, maxWidth: 420 }}>Keep this page open. You will join automatically as soon as you are admitted.</p>
+      <button className="pb" type="button" onClick={cancelWait}>Cancel</button>
+    </div>);
+
+  const picker = (kind: 'mic' | 'cam' | 'spk', label: string, list: MediaDeviceInfo[], value: string) => list.length === 0 ? null : (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <label className="mono mut" htmlFor={`dev-${kind}`}>{label}</label>
+      <select id={`dev-${kind}`} className="in" style={{ height: 40, fontSize: 14 }} value={value} onChange={(e) => void choose(kind, e.target.value)}>
+        <option value="">Default</option>{list.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${label} ${list.indexOf(d) + 1}`}</option>)}</select>
+    </div>);
+
   if (phase === 'lobby') return (
     <div style={{ ...wrap, overflowY: 'auto' }}>
       <div style={{ margin: 'auto', width: 'min(920px, 100%)', padding: 20, display: 'grid', gap: 20, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'center' }}>
@@ -188,6 +241,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
               <input id="gname" className="in" value={guestName} maxLength={60} autoComplete="name" onChange={(e) => setGuestName(e.target.value)} placeholder="So the others know who you are" />
               <span className="mut" style={{ fontSize: 12 }}>You are joining as a guest.{guestsAllowed ? ' The host will see your name.' : ''}</span>
             </div>)}
+          {(devs.mic.length > 1 || devs.cam.length > 1) && <details><summary className="pb" style={{ height: 38 }}>Choose devices</summary><div style={{ display: 'grid', gap: 10, marginTop: 10 }}>{picker('mic', 'Microphone', devs.mic, pickMic)}{picker('cam', 'Camera', devs.cam, pickCam)}{canPickSpeaker() && picker('spk', 'Speaker', devs.spk, pickSpk)}</div></details>}
           {error && <p role="alert" style={{ color: 'var(--no)', margin: 0, fontSize: 14 }}>{error}</p>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="pb pri" type="button" onClick={join} disabled={busy}>{busy ? 'Joining…' : preview ? 'Join now' : 'Join without devices'}</button>
@@ -225,11 +279,29 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
           {sharer ? <div style={{ display: 'grid', gap: 12, gridColumn: 2, gridRow: '1 / span 4', alignContent: 'start' }}>{visible.map((p) => <Tile key={p.identity} p={p} />)}</div> : visible.map((p) => <Tile key={p.identity} p={p} />)}
         </main>
         {panel && (
-          <aside aria-label={panel === 'chat' ? 'Chat' : 'People'} style={{ width: 'min(340px, 85vw)', borderLeft: '1px solid var(--gb)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--gb)' }}><b style={{ fontWeight: 500 }}>{panel === 'chat' ? 'Chat' : `People (${total})`}</b><button className="pb" style={{ height: 30 }} type="button" onClick={() => setPanel(null)}>Close</button></div>
-            {panel === 'people' ? (
+          <aside aria-label={panel === 'chat' ? 'Chat' : panel === 'devices' ? 'Devices' : 'People'} style={{ width: 'min(340px, 85vw)', borderLeft: '1px solid var(--gb)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--gb)' }}><b style={{ fontWeight: 500 }}>{panel === 'chat' ? 'Chat' : panel === 'devices' ? 'Devices' : `People (${total})`}</b><button className="pb" style={{ height: 30 }} type="button" onClick={() => setPanel(null)}>Close</button></div>
+            {panel === 'devices' ? (
+              <div style={{ display: 'grid', gap: 14, padding: 16, alignContent: 'start', overflowY: 'auto', flex: 1 }}>
+                {picker('mic', 'Microphone', devs.mic, pickMic || (rm?.getActiveDevice('audioinput') ?? ''))}
+                {picker('cam', 'Camera', devs.cam, pickCam || (rm?.getActiveDevice('videoinput') ?? ''))}
+                {canPickSpeaker() && picker('spk', 'Speaker', devs.spk, pickSpk || (rm?.getActiveDevice('audiooutput') ?? ''))}
+                {devs.mic.length + devs.cam.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>No devices were found.</p>}
+                <p className="mut" style={{ fontSize: 12, margin: 0 }}>Plugged in something new? It appears here by itself.</p>
+              </div>
+            ) : panel === 'people' ? (
               <div style={{ overflowY: 'auto', padding: '6px 16px', flex: 1 }}>
-                {host && <button className="pb" style={{ height: 34, margin: '8px 0' }} type="button" onClick={muteAll}>Mute everyone</button>}
+                {host && <div style={{ display: 'grid', gap: 8, margin: '8px 0 12px' }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="pb" style={{ height: 34 }} type="button" onClick={muteAll}>Mute everyone</button>
+                    <button className="pb" style={{ height: 34, ...btn(ctl.locked) }} type="button" aria-pressed={ctl.locked} onClick={() => setControl({ locked: !ctl.locked })}>{ctl.locked ? '🔒 Locked' : '🔓 Lock meeting'}</button>
+                    <button className="pb" style={{ height: 34, ...btn(ctl.waiting) }} type="button" aria-pressed={ctl.waiting} onClick={() => setControl({ waiting: !ctl.waiting })}>{ctl.waiting ? 'Waiting room on' : 'Waiting room off'}</button></div>
+                  <span className="mut" style={{ fontSize: 12 }}>{ctl.locked ? 'Nobody new can join until you unlock.' : ctl.waiting ? 'New people wait until you let them in.' : 'Anyone allowed by the link can join.'}</span>
+                  {waitList.length > 0 && <div style={{ display: 'grid', gap: 6, marginTop: 4 }}><div className="mono mut">Waiting ({waitList.length})</div>
+                    {waitList.map((w) => <div key={w.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name}</span>
+                      <button className="pb pri" style={{ height: 30, padding: '0 12px', fontSize: 12 }} type="button" onClick={() => decide(w.id, true)}>Admit</button>
+                      <button className="pb" style={{ height: 30, padding: '0 12px', fontSize: 12 }} type="button" onClick={() => decide(w.id, false)}>Deny</button></div>)}</div>}
+                </div>}
                 {everyone.map((p) => <div key={p.identity} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--gb)', fontSize: 14 }}>
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name || p.identity}{p.isLocal ? ' (you)' : ''}</span>
                   {p.attributes?.hand === '1' && <span aria-label="Hand raised">✋</span>}<span aria-label={p.isMicrophoneEnabled ? 'Microphone on' : 'Muted'}>{p.isMicrophoneEnabled ? '🎙' : '🔇'}</span>
@@ -251,7 +323,8 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link }: 
         <button className="pb" type="button" aria-pressed={!cam} onClick={toggleCam} style={btn(!cam)}>{cam ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
         {canShare ? <button className="pb" type="button" aria-pressed={sharing} onClick={toggleShare} style={btn(sharing)}>{sharing ? '🖥 Stop sharing' : '🖥 Share screen'}</button> : <span className="mut" style={{ alignSelf: 'center', fontSize: 12 }}>This device cannot share its screen.</span>}
         <button className="pb" type="button" aria-pressed={hand} onClick={toggleHand} style={btn(hand)}>{hand ? '✋ Lower hand' : '✋ Raise hand'}</button>
-        <button className="pb" type="button" onClick={() => setPanel(panel === 'people' ? null : 'people')} style={btn(panel === 'people')}>People ({total})</button>
+        <button className="pb" type="button" onClick={() => setPanel(panel === 'people' ? null : 'people')} style={btn(panel === 'people')}>People ({total}){host && waitList.length > 0 ? ` · ${waitList.length} waiting` : ''}</button>
+        <button className="pb" type="button" onClick={() => { setPanel(panel === 'devices' ? null : 'devices'); void listDevices().then(setDevs); }} style={btn(panel === 'devices')}>Devices</button>
         <button className="pb" type="button" onClick={() => setPanel(panel === 'chat' ? null : 'chat')} style={btn(panel === 'chat')}>Chat{unread > 0 ? ` (${unread})` : ''}</button>
         <button className="pb" type="button" onClick={leave} style={{ color: 'var(--no)' }}>Leave</button>
         {host && <button className="pb" type="button" onClick={endForAll} style={{ color: 'var(--no)' }}>End for everyone</button>}

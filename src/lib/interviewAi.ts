@@ -1,3 +1,4 @@
+import { adminClient } from '@/lib/supabase/admin';
 // The AI interviewer for the careers page. It asks the questions and rates the answers; it never decides who is hired.
 // The database compares the final score with the pass mark and only then creates the application.
 
@@ -9,6 +10,23 @@ export type Rating = { skills: number; problem_solving: number; experience: numb
 
 const API = 'https://api.anthropic.com/v1/messages';
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+
+// The tone HQ chose for the AI (AI operations > Response style), applied to the questions the interviewer writes.
+// The assessor is deliberately not styled: scoring stays neutral. Cached for a minute; any problem means the default style.
+let styleCache: { at: number; text: string } | null = null;
+async function styleLine(): Promise<string> {
+  if (styleCache && Date.now() - styleCache.at < 60000) return styleCache.text;
+  let text = '';
+  try {
+    const { data } = await adminClient().rpc('ai_style');
+    const st = (data ?? {}) as { tone?: string; note?: string };
+    const tone = { professional: 'Keep a professional, courteous tone.', friendly: 'Keep a warm, friendly tone.', direct: 'Be direct and to the point, while staying polite.' }[st.tone ?? ''] ?? '';
+    const note = typeof st.note === 'string' && st.note.trim() ? ` Note from the administrators: ${st.note.trim().slice(0, 300)}` : '';
+    text = `${tone}${note}`.trim();
+  } catch { /* default style */ }
+  styleCache = { at: Date.now(), text };
+  return text;
+}
 
 async function claude(system: string, messages: { role: 'user' | 'assistant'; content: string }[], maxTokens: number, temperature = 1): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -56,6 +74,7 @@ Follow up on what they have actually said where it fits. Make it specific to thi
 ${n === 1 ? `Start with one short sentence welcoming them to the ${c.company} interview and saying you are an AI interviewer, then ask the question.` : ''}
 ${c.avoid?.length ? `Do not repeat or closely copy any of these questions already used (write something clearly different):\n${c.avoid.slice(0, 30).map((q) => `- ${q}`).join('\n')}` : ''}
 Never say or hint at how they are doing or what the pass mark is. Reply with only the message to send.
+${await styleLine()}
 ${RULES}
 Candidate's name: ${JSON.stringify(c.details.name ?? '')}`;
   return (await claude(system, asMessages(turns), 450)).slice(0, 1500);

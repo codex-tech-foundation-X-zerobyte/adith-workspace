@@ -1,4 +1,4 @@
-import { handleMessage, TOOLS } from '/home/claude/adith/src/lib/mcp.ts';
+import { handleMessage, TOOLS } from '/home/claude/adith/adith/src/lib/mcp.ts';
 let pass = 0, failn = 0;
 const t = (name: string, cond: boolean, extra = '') => { cond ? pass++ : failn++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  -> ' + extra : ''}`); };
 const calls: { fn: string; args: Record<string, unknown> }[] = [];

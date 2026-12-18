@@ -6,6 +6,7 @@ const TABS = [
   { href: '/sell/dashboard', label: 'Dashboard', exact: true },
   { href: '/sell/dashboard/listings', label: 'Listings', also: '/sell/dashboard/templates' },
   { href: '/sell/dashboard/inquiries', label: 'Messages' },
+  { href: '/sell/dashboard/payouts', label: 'Payouts' },
 ];
 
 // The pill tab bar from the seller hub design.

@@ -38,11 +38,11 @@ export default function MarketBoard({ items }: { items: Item[] }) {
         {PILLS.map(([l, k]) => <button key={l} className={`pill${cat === k ? ' on' : ''}`} onClick={() => setCat(k)}>{l}</button>)}
       </div>
       {feat && (
-        <Link href={`/marketplace/${feat.slug}`} className="card rv" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 40, padding: 36, alignItems: 'center', marginBottom: 24, background: 'var(--bg2)' }}>
+        <Link href={`/marketplace/${feat.slug}`} className="card rv" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(340px,100%),1fr))', gap: 40, padding: 28, alignItems: 'center', marginBottom: 24, background: 'var(--bg2)' }}>
           <div><span className="chip kick">FEATURED</span><h2 style={{ fontSize: 40, lineHeight: 1.08, marginTop: 20 }}>{feat.title}</h2><p className="mut" style={{ fontSize: 17, lineHeight: 1.6, margin: '14px 0 26px' }}>{LAB[feat.category]} &middot; by {feat.seller}</p><span className="pb pri">View details</span></div>
           <div style={{ border: '1px solid var(--bd)', borderRadius: 14, background: 'var(--bg)', overflow: 'hidden' }}><div style={{ display: 'flex', gap: 6, padding: '11px 14px', borderBottom: '1px solid var(--bd)' }}>{[0, 1, 2].map((n) => <i key={n} className="dot" style={{ background: 'var(--bd2)' }} />)}</div><div style={{ height: 250, padding: 20 }}><Thumb kind={feat.category} a="var(--ac)" /></div></div>
         </Link>)}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 16, paddingBottom: 90 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', gap: 16, paddingBottom: 90 }}>
         {rest.map((p, i) => (
           <Link key={p.slug} href={`/marketplace/${p.slug}`} className="card tc rv">
             <div className="th"><Thumb kind={p.category} a={ACC[i % 4]} /></div>

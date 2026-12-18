@@ -1,11 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
 
 export type Person = { id: string; name: string; companies: string };
-export type Convo = { id: string; other_id: string; other_name: string; last_body: string | null; last_at: string; unread: number };
+export type Convo = { id: string; other_id: string | null; other_name: string; last_body: string | null; last_at: string; unread: number; is_group: boolean; member_count: number };
 export type Channel = { id: string; name: string; companyId: string; company: string; accent: string };
-export type Msg = { id: string; author_id: string; body: string; created_at: string };
+export type Attachment = { path: string; name: string; size: number };
+export type Msg = { id: string; author_id: string; body: string; created_at: string; attachments?: Attachment[] };
 export type Current =
-  | { kind: 'dm'; id: string; title: string; subtitle: string; otherId: string }
+  | { kind: 'dm'; id: string; title: string; subtitle: string; otherId: string; group: { members: { id: string; name: string }[] } | null }
   | { kind: 'ch'; id: string; title: string; subtitle: string; companyId: string; accent: string }
   | null;
 
@@ -35,9 +36,15 @@ export async function loadMessenger(opts: { companyId?: string; dm?: string; ch?
   if (opts.dm && UUID.test(opts.dm)) {
     const c = convos.find((x) => x.id === opts.dm);
     if (c) {
-      current = { kind: 'dm', id: c.id, title: c.other_name, subtitle: directory.find((p) => p.id === c.other_id)?.companies ?? 'Direct message', otherId: c.other_id };
-      names[c.other_id] = c.other_name;
-      const { data } = await supabase.from('direct_messages').select('id, author_id, body, created_at').eq('conversation_id', c.id).order('created_at', { ascending: false }).limit(100);
+      let group: { members: { id: string; name: string }[] } | null = null;
+      if (c.is_group) {
+        const { data: mem } = await supabase.rpc('group_members', { p_conv: c.id });
+        group = { members: (mem ?? []) as { id: string; name: string }[] };
+        for (const m of group.members) if (m.id !== uid) names[m.id] = m.name;
+      } else if (c.other_id) names[c.other_id] = c.other_name;
+      current = { kind: 'dm', id: c.id, title: c.other_name, otherId: c.other_id ?? '', group,
+        subtitle: c.is_group ? `Group of ${c.member_count} people` : directory.find((p) => p.id === c.other_id)?.companies ?? 'Direct message' };
+      const { data } = await supabase.from('direct_messages').select('id, author_id, body, created_at, attachments').eq('conversation_id', c.id).order('created_at', { ascending: false }).limit(100);
       messages = ((data ?? []) as Msg[]).reverse();
     }
   } else {
@@ -45,7 +52,7 @@ export async function loadMessenger(opts: { companyId?: string; dm?: string; ch?
       ?? (opts.ch ? undefined : channels.find((c) => c.name === 'general') ?? channels[0]);
     if (ch) {
       current = { kind: 'ch', id: ch.id, title: `# ${ch.name}`, subtitle: `Everyone at ${ch.company} can read and post here.`, companyId: ch.companyId, accent: ch.accent };
-      const base = supabase.from('messages').select('id, author_id, body, created_at').eq('channel_id', ch.id);
+      const base = supabase.from('messages').select('id, author_id, body, created_at, attachments').eq('channel_id', ch.id);
       const { data } = await (q.length >= 2 ? base.ilike('body', `%${q}%`) : base).order('created_at', { ascending: false }).limit(100);
       messages = ((data ?? []) as Msg[]).reverse();
       const { data: staff } = await supabase.rpc('company_staff_names', { cid: ch.companyId });

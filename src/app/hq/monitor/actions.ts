@@ -3,6 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { getAccess } from '@/lib/access';
+import { checkUrlShape, runDueProbes } from '@/lib/probe';
 
 const uuid = /^[0-9a-f-]{36}$/i;
 const STATUS = ['acknowledged', 'investigating', 'fixing', 'monitoring', 'resolved'];
@@ -11,8 +13,11 @@ export async function registerProject(formData: FormData) {
   const name = String(formData.get('name') ?? '').trim(), company = String(formData.get('company_id') ?? ''), kind = String(formData.get('kind') ?? 'website');
   const interval = Math.min(60, Math.max(1, Number(formData.get('interval')) || 5));
   if (name.length < 2 || name.length > 80 || !uuid.test(company) || !['website', 'app', 'api'].includes(kind)) redirect('/hq/monitor?tab=setup&error=1');
+  const rawUrl = String(formData.get('url') ?? '').trim(), keyword = String(formData.get('keyword') ?? '').trim().slice(0, 80);
+  let url: string | null = null;
+  if (rawUrl) { const shape = checkUrlShape(rawUrl); if (!shape.ok) redirect(`/hq/monitor?tab=setup&error=${encodeURIComponent(shape.reason)}`); url = shape.url.toString(); }
   const supabase = await createClient(), { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('monitor_projects').insert({ company_id: company, name, kind, interval_minutes: interval, created_by: user?.id });
+  const { error } = await supabase.from('monitor_projects').insert({ company_id: company, name, kind, interval_minutes: interval, created_by: user?.id, url, keyword: url && keyword ? keyword : null });
   revalidatePath('/hq/monitor');
   redirect(`/hq/monitor?tab=setup&${error ? (error.code === '23505' ? 'error=dup' : 'error=1') : 'added=1'}`);
 }
@@ -47,4 +52,13 @@ export async function updateIncident(id: string, formData: FormData) {
   const { error } = await (await createClient()).rpc('monitor_update_incident', { p_id: id, p_status: status, p_note: note || null, p_root_cause: root || null });
   revalidatePath('/hq/monitor');
   redirect(`/hq/monitor?i=${id}${error ? `&error=${encodeURIComponent(error.message.slice(0, 160))}` : '&saved=1'}`);
+}
+
+// "Check now": visits every site straight away instead of waiting for the schedule. HQ only.
+export async function checkNow() {
+  const a = await getAccess();
+  if (!a?.isHq) redirect('/hq/monitor?error=1');
+  let msg = 'checked=0';
+  try { const r = await runDueProbes(true); msg = `checked=${r.checked}&down=${r.down}`; } catch { redirect('/hq/monitor?error=' + encodeURIComponent('The checks could not run. Check SUPABASE_SERVICE_ROLE_KEY.')); }
+  revalidatePath('/hq/monitor'); redirect(`/hq/monitor?${msg}`);
 }

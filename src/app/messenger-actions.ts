@@ -40,3 +40,25 @@ export async function startCallFromChat(base: string, kind: 'dm' | 'ch', id: str
   else await supabase.from('direct_messages').insert({ conversation_id: id, author_id: user.id, body });
   redirect(`/meet/${m!.room_code}`);
 }
+
+// Groups: any staff member can start one (2 to 50 people), add colleagues later, and leave. Row security and the database functions decide who may do what.
+export async function createGroup(base: string, formData: FormData) {
+  const title = String(formData.get('title') ?? '').trim().slice(0, 60);
+  const members = formData.getAll('member').map(String).filter((m) => uuid.test(m)).slice(0, 49);
+  if (title.length < 2 || members.length === 0) go(base, '?error=1');
+  const { data, error } = await (await createClient()).rpc('create_group', { p_title: title, p_members: members });
+  go(base, error || !data ? '?error=1' : `?dm=${data}`);
+}
+
+export async function addToGroup(base: string, conv: string, formData: FormData) {
+  const user = String(formData.get('user') ?? '');
+  if (!uuid.test(conv) || !uuid.test(user)) go(base, '?error=1');
+  const { error } = await (await createClient()).rpc('add_group_member', { p_conv: conv, p_user: user });
+  go(base, error ? `?dm=${conv}&error=1` : `?dm=${conv}`);
+}
+
+export async function leaveGroup(base: string, conv: string) {
+  if (!uuid.test(conv)) go(base, '?error=1');
+  await (await createClient()).rpc('leave_group', { p_conv: conv });
+  go(base);
+}

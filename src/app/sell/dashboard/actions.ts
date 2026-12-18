@@ -24,10 +24,10 @@ export async function applyAsSeller(formData: FormData) {
 function templateFields(f: FormData) {
   const title = text(f, 'title'), summary = text(f, 'summary'), description = String(f.get('description') ?? '').trim();
   const category = text(f, 'category'), demo = text(f, 'demo'), priceNum = Number(text(f, 'price') || 0);
-  const cents = Math.round(priceNum * 100);
+  const cents = Math.round(priceNum * 100), extRaw = text(f, 'extended_price'), ext = extRaw ? Math.round(Number(extRaw) * 100) : null;
   const ok = title.length >= 3 && title.length <= 120 && summary.length >= 10 && summary.length <= 300 && description.length <= 10000
-    && CATEGORIES[category] && (!demo || /^https:\/\/\S+$/.test(demo)) && Number.isFinite(cents) && cents >= 0 && cents <= 10000000;
-  return ok ? { title, summary, description: description || null, category, demo_url: demo || null, price_cents: cents } : null;
+    && CATEGORIES[category] && (!demo || /^https:\/\/\S+$/.test(demo)) && Number.isFinite(cents) && cents >= 0 && cents <= 1000000000 && (ext === null || (Number.isFinite(ext) && ext >= 1 && ext <= 1000000000 && ext > cents));
+  return ok ? { title, summary, description: description || null, category, demo_url: demo || null, price_cents: cents, extended_price_cents: ext, rights_confirmed: f.get('rights') === 'yes' } : null;
 }
 
 export async function createTemplate(formData: FormData) {

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { loadMessenger } from '@/lib/messengerData';
 import { initials } from './Bits';
 import LiveThread from './LiveThread';
-import { startDirect, startCallFromChat } from '@/app/messenger-actions';
+import { startDirect, startCallFromChat, createGroup, addToGroup, leaveGroup } from '@/app/messenger-actions';
 import { createChannel } from '@/app/c/[slug]/chat/actions';
 
 // Messages for people and for channels. Used by HQ (all companies) and by each company.
@@ -12,14 +12,16 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
   const groups = d.channels.reduce<Record<string, typeof d.channels>>((a, c) => { (a[c.company] ??= []).push(c); return a; }, {});
   const unread = d.convos.reduce((n, c) => n + c.unread, 0);
   const memberNames = Object.entries(d.names).filter(([id]) => id !== d.uid).slice(0, 12);
+  const grp = cur?.kind === 'dm' ? cur.group : null;
+  const addable = grp ? d.directory.filter((p) => !grp.members.some((m) => m.id === p.id)) : [];
   return (
     <div className="cb stg">
       <div className="gl" style={{ padding: 14, overflowY: 'auto' }}>
         <div className="mono mut" style={{ margin: '4px 8px 6px' }}>Direct messages{unread ? ` · ${unread} new` : ''}</div>
         <div className="sn" style={{ margin: '0 -6px' }}>
           {d.convos.map((c) => <Link key={c.id} href={`${base}?dm=${c.id}`} className={`fo${cur?.kind === 'dm' && cur.id === c.id ? ' on' : ''}`}>
-            <span className="av" style={{ width: 26, height: 26, fontSize: 11 }}>{initials(c.other_name)}</span>
-            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.other_name}</span>
+            <span className="av" style={{ width: 26, height: 26, fontSize: 11 }} aria-hidden="true">{c.is_group ? '#' : initials(c.other_name)}</span>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.other_name}{c.is_group && <span className="mut" style={{ fontSize: 11 }}> · group of {c.member_count}</span>}</span>
               {c.last_body && <span className="mut" style={{ display: 'block', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.last_body}</span>}</span>
             {c.unread > 0 && <span className="chip" style={{ color: 'var(--ac)' }} aria-label={`${c.unread} unread`}>{c.unread}</span>}</Link>)}
           {d.convos.length === 0 && <p className="mut" style={{ fontSize: 13, margin: '4px 8px 8px' }}>No conversations yet. Start one below.</p>}
@@ -32,6 +34,19 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
                 <span className="av" style={{ width: 26, height: 26, fontSize: 11 }}>{initials(p.name)}</span><span style={{ flex: 1 }}>{p.name}<span className="mut" style={{ display: 'block', fontSize: 11 }}>{p.companies}</span></span></button></form>)}
             {d.directory.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 8 }}>No one else to message yet. Invite people under People.</p>}
           </div>
+        </details>
+        <details style={{ margin: '0 0 14px' }}>
+          <summary className="pb" style={{ height: 38 }}>New group</summary>
+          <form action={createGroup.bind(null, base)} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+            <label htmlFor="gtitle" className="sr">Group name</label>
+            <input id="gtitle" name="title" className="in" style={{ height: 38, fontSize: 13 }} placeholder="Group name" required minLength={2} maxLength={60} />
+            <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 2, maxHeight: 220, overflowY: 'auto' }}>
+              <legend className="mono mut" style={{ margin: '4px 0 6px' }}>Who to add</legend>
+              {d.directory.map((p) => <label key={p.id} className="fo" style={{ cursor: 'pointer' }}><input type="checkbox" name="member" value={p.id} /><span style={{ flex: 1 }}>{p.name}<span className="mut" style={{ display: 'block', fontSize: 11 }}>{p.companies}</span></span></label>)}
+              {d.directory.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 8 }}>No one else to add yet.</p>}
+            </fieldset>
+            <button className="pb pri" style={{ height: 38 }} type="submit">Create group</button>
+          </form>
         </details>
         <form action={base} style={{ margin: '0 0 10px' }}>
           {cur?.kind === 'ch' && <input type="hidden" name="ch" value={cur.id} />}
@@ -67,10 +82,18 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
       </div>
 
       <div className="gl" style={{ padding: 20, overflowY: 'auto' }}>
-        <div className="mono mut">{cur?.kind === 'dm' ? 'Conversation' : 'Channel details'}</div>
+        <div className="mono mut">{grp ? 'Group' : cur?.kind === 'dm' ? 'Conversation' : 'Channel details'}</div>
         <h3 style={{ fontSize: 20, marginTop: 12 }}>{cur?.title ?? ''}</h3>
-        <p className="mut" style={{ fontSize: 14, lineHeight: 1.5, margin: '8px 0 18px' }}>{cur?.kind === 'dm' ? 'Only the two of you can read this conversation.' : cur?.subtitle}</p>
+        <p className="mut" style={{ fontSize: 14, lineHeight: 1.5, margin: '8px 0 18px' }}>{grp ? 'Only the people listed below can read this group and open its files.' : cur?.kind === 'dm' ? 'Only the two of you can read this conversation.' : cur?.subtitle}</p>
         <span className="chip" style={{ color: 'var(--ac)' }}>{cur?.kind === 'dm' ? 'Private' : 'Access policy enforced'}</span>
+        {cur?.kind === 'dm' && grp && <>
+          <div className="mono mut" style={{ margin: '24px 0 10px' }}>Members ({grp.members.length})</div>
+          <div style={{ display: 'grid', gap: 10 }}>{grp.members.map((m) => <div key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><span className="av">{initials(m.name)}</span>{m.name}{m.id === d.uid ? <span className="mut" style={{ fontSize: 12 }}> (you)</span> : null}</div>)}</div>
+          {addable.length > 0 && grp.members.length < 50 && <form action={addToGroup.bind(null, base, cur.id)} style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <label htmlFor="addm" className="sr">Add someone to this group</label>
+            <select id="addm" name="user" className="in" style={{ height: 38, fontSize: 13, flex: 1, minWidth: 0 }} required defaultValue=""><option value="" disabled>Add someone…</option>{addable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <button className="pb" style={{ height: 38, padding: '0 14px' }} type="submit">Add</button></form>}
+          <form action={leaveGroup.bind(null, base, cur.id)} style={{ marginTop: 18 }}><button className="pb" type="submit" style={{ height: 38, color: 'var(--no)' }}>Leave group</button></form></>}
         {cur?.kind === 'ch' && <>
           <div className="mono mut" style={{ margin: '24px 0 10px' }}>Members</div>
           <div style={{ display: 'grid', gap: 10 }}>{memberNames.map(([id, n]) => <div key={id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><span className="av">{initials(n)}</span>{n}</div>)}</div></>}
