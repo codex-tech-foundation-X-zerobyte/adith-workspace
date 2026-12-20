@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { adminClient } from '@/lib/supabase/admin';
 
 const TIMEOUT_MS = 10000, MAX_HOPS = 3, MAX_BODY = 300000;
@@ -56,6 +57,29 @@ export async function probeOnce(raw: string, keyword?: string | null): Promise<P
   } finally { clearTimeout(timer); }
 }
 
+// When the site's SSL certificate ends. Connects to an address we have just checked is public (never to a name that could point inward) and only reads the date.
+export async function sslExpiry(host: string): Promise<Date | null> {
+  try {
+    const all = await lookup(host, { all: true });
+    if (all.length === 0 || all.some((r) => privateAddress(r.address))) return null;
+    return await new Promise<Date | null>((resolve) => {
+      const sock = tlsConnect({ host: all[0].address, port: 443, servername: host, rejectUnauthorized: false, timeout: 8000 }, () => {
+        const exp = sock.getPeerCertificate().valid_to; sock.end();
+        const d = exp ? new Date(exp) : null; resolve(d && !Number.isNaN(d.getTime()) ? d : null);
+      });
+      sock.on('error', () => resolve(null)); sock.on('timeout', () => { sock.destroy(); resolve(null); });
+    });
+  } catch { return null; }
+}
+
+// Re-reads the certificate date at most twice a day per project.
+async function refreshSsl(db: ReturnType<typeof adminClient>, id: string, url: string) {
+  const { data } = await db.from('monitor_projects').select('ssl_checked_at').eq('id', id).maybeSingle();
+  if (data?.ssl_checked_at && Date.now() - new Date(data.ssl_checked_at as string).getTime() < 12 * 3600000) return;
+  const exp = await sslExpiry(new URL(url).hostname);
+  if (exp) await db.rpc('monitor_record_ssl', { p_project: id, p_expires: exp.toISOString() });
+}
+
 // Visits every project that is due (or all of them when forced) and stores each result. Five at a time.
 export async function runDueProbes(force = false): Promise<{ checked: number; down: number }> {
   const db = adminClient();
@@ -67,6 +91,7 @@ export async function runDueProbes(force = false): Promise<{ checked: number; do
       const p = due[i++], r = await probeOnce(p.url, p.keyword);
       if (!r.ok) down++;
       await db.rpc('monitor_record_check', { p_project: p.id, p_ok: r.ok, p_status: r.status, p_latency: r.latency, p_error: r.error });
+      if (r.ok) await refreshSsl(db, p.id, p.url);
     }
   };
   await Promise.all(Array.from({ length: Math.min(5, due.length) }, worker));

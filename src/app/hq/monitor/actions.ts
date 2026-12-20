@@ -62,3 +62,13 @@ export async function checkNow() {
   try { const r = await runDueProbes(true); msg = `checked=${r.checked}&down=${r.down}`; } catch { redirect('/hq/monitor?error=' + encodeURIComponent('The checks could not run. Check SUPABASE_SERVICE_ROLE_KEY.')); }
   revalidatePath('/hq/monitor'); redirect(`/hq/monitor?${msg}`);
 }
+
+// The date a domain renews (it cannot be read reliably from outside, so an admin types it in). Company admins and HQ only; the database checks.
+export async function setDomainExpiry(id: string, formData: FormData) {
+  if (!uuid.test(id)) redirect('/hq/monitor');
+  const raw = String(formData.get('domain_expires') ?? '').trim();
+  if (raw !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) redirect(`/hq/monitor/p/${id}?error=date`);
+  const { error } = await (await createClient()).rpc('monitor_set_expiry', { p_project: id, p_domain: raw || null });
+  revalidatePath(`/hq/monitor/p/${id}`);
+  redirect(`/hq/monitor/p/${id}${error ? '?error=date' : '?saved=1'}`);
+}
