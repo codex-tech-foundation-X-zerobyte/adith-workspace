@@ -151,8 +151,8 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 @keyframes bnc{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 .ws .gl{background:var(--gl);border:1px solid var(--gb);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 28px 60px -34px var(--sh)}
 .ws .shell{display:flex;gap:16px;padding:16px;min-height:100dvh;align-items:flex-start}
-.ws .side{flex:0 0 268px;position:sticky;top:16px;height:calc(100dvh - 32px);border-radius:28px;padding:22px 16px;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
-.ws .main{flex:1;min-width:0;display:grid;gap:16px;align-content:start}
+.ws .side{flex:0 0 268px;position:fixed;left:16px;top:16px;width:268px;height:calc(100dvh - 32px);z-index:6;border-radius:28px;padding:22px 16px;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
+.ws .main{flex:1;min-width:0;margin-left:284px;display:grid;gap:16px;align-content:start}
 .ws .top{height:66px;border-radius:9999px;display:flex;align-items:center;gap:12px;padding:0 12px 0 26px;position:sticky;top:16px;z-index:5}
 .ws .vw{display:grid;gap:16px;animation:vin .75s cubic-bezier(.2,.7,.2,1) both;align-content:start}
 .ws .stg>*{animation:cin .8s cubic-bezier(.2,.7,.2,1) both}
@@ -203,7 +203,7 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 .ws .stat b{font-size:34px;letter-spacing:-.04em;font-weight:400}
 
 @media (max-width:1180px){.ws .g4,.ws .g4k{grid-template-columns:repeat(2,minmax(0,1fr))}.ws .g2,.ws .g3{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:860px){.ws .side{display:none}.ws .shell{padding:10px}.ws .top{padding:0 10px 0 18px}.ws .top .srch{display:none}}
+@media (max-width:860px){.ws .side{display:none}.ws .main{margin-left:0}.ws .shell{padding:10px}.ws .top{padding:0 10px 0 18px}.ws .top .srch{display:none}}
 @media (prefers-reduced-motion:reduce){.ws *{animation:none!important;transition:none!important}.ws .ln{stroke-dashoffset:0}}
 
 /* ===================== Landing page, ported from the "Landing" design (scoped so nothing else changes) ===================== */
