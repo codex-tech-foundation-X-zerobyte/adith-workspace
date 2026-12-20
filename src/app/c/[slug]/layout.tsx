@@ -16,6 +16,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const { data: staffOk } = await supabase.rpc('is_staff', { cid: company.id });
   if (!staffOk) redirect(`/portal/${slug}`); // clients and vendors never see the staff workspace
   const unread = (((await (await createClient()).rpc('my_conversations')).data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
+  const notifUnread = (await supabase.from('office_notifications').select('*', { count: 'exact', head: true }).eq('recipient_id', a.user.id).is('read_at', null)).count ?? 0;
   const d = await companyShellData(a.user.id, a.user.email, company);
   const base = `/c/${slug}`;
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
@@ -31,6 +32,6 @@ export default async function CompanyLayout({ children, params }: { children: Re
   ];
   return (
     <WorkspaceShell scope={company.name} base={base} groups={groups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} of ${d.total} tasks done` }}
-      newHref={`${base}/projects`} newLabel="New project" bellHref={`${base}/approvals`} bellDot={d.pending > 0} accent={company.accent}>{children}</WorkspaceShell>
+      newHref={`${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellDot={notifUnread > 0} accent={company.accent}>{children}</WorkspaceShell>
   );
 }

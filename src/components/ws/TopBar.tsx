@@ -8,7 +8,7 @@ import type { NavItem } from './SideNav';
 const TITLES: Record<string, string> = {
   site: 'Website',
   people: 'People', messages: 'Inbox', audit: 'Audit log', projects: 'Projects', approvals: 'Approvals', documents: 'Documents', live: 'Live studio', blog: 'Blog',
-  marketplace: 'Marketplace', engineering: 'Developer centre', chat: 'Chat', meetings: 'Meetings', calendar: 'Calendar', departments: 'Departments', requests: 'Client requests', clients: 'Client portal', presentations: 'Presentation room', monitor: 'Super monitor', finance: 'Finance', hr: 'Human resources', 'ai-operations': 'AI operations', reports: 'Reports', access: 'Users and access', security: 'Security', integrations: 'Integrations', settings: 'Settings', ai: 'AI connection',
+  marketplace: 'Marketplace', engineering: 'Developer centre', chat: 'Chat', meetings: 'Meetings', calendar: 'Calendar', departments: 'Departments', requests: 'Client requests', clients: 'Client portal', presentations: 'Presentation room', monitor: 'Super monitor', finance: 'Finance', hr: 'Human resources', 'ai-operations': 'AI operations', reports: 'Reports', access: 'Users and access', security: 'Security', integrations: 'Integrations', settings: 'Settings', ai: 'AI connection', notifications: 'Notifications',
 };
 
 // Floating pill bar from the design: page title and breadcrumb, "Search or jump to" with the command palette, bell, theme, primary action.
@@ -36,7 +36,7 @@ export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref,
           <span style={{ display: 'flex', gap: 10, alignItems: 'center' }} className="mut"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>Search or jump to</span>
           <span className="chip mut" style={{ borderColor: 'var(--gb)' }}>&#8984;K</span>
         </button>
-        <Link href={bellHref} className="ib" aria-label={bellDot ? 'Notifications: approvals are waiting' : 'Notifications'}>
+        <Link href={bellHref} className="ib" aria-label={bellDot ? 'Notifications: unread waiting' : 'Notifications'}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" /></svg>
           {bellDot && <i className="dot" style={{ position: 'absolute', top: 9, right: 10, background: 'var(--ac)', animation: 'ping 2s infinite' }} />}
         </Link>

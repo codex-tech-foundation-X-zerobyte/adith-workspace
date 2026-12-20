@@ -1,7 +1,7 @@
 /* ADITH Workspace service worker: offline shell, network-first pages.
    Authenticated workspace data is never cached: only static assets and the
    public offline page are stored. */
-const CACHE = 'adith-shell-v2';
+const CACHE = 'adith-shell-v3';
 const SHELL = ['/offline', '/icons/192', '/icons/512', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -44,4 +44,47 @@ self.addEventListener('fetch', (event) => {
       }))
     );
   }
+});
+
+/* Web Push: payload { title, body, url, tag, kind } from the push-dispatch edge function.
+   Not shown when a focused tab is already looking at the app (the in-app list/badge covers it),
+   except test notifications. Tap opens the right place, reusing an open tab. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'ADITH Workspace', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const watching = windows.some((w) => w.visibilityState === 'visible' && w.focused);
+    if (watching && data.kind !== 'test') return;
+    await self.registration.showNotification(data.title || 'ADITH Workspace', {
+      body: data.body || '',
+      icon: '/icons/192',
+      badge: '/icons/192',
+      tag: data.tag || 'adith',
+      renotify: true,
+      data: { url: typeof data.url === 'string' && /^\/(?![/\\])/.test(data.url) ? data.url : '/hq/notifications' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/hq/notifications', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of windows) {
+      if (new URL(w.url).origin === self.location.origin) {
+        await w.focus();
+        if ('navigate' in w) { try { await w.navigate(target); } catch { /* focus is enough */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+
+// The browser rotated this device's push credentials: tell any open page to register the new ones.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((windows) => windows.forEach((w) => w.postMessage({ type: 'push-subscription-changed' }))));
 });

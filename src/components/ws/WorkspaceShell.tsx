@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import SideNav, { type NavGroup, type NavItem } from './SideNav';
 import TopBar from './TopBar';
+import PushBanner from './PushBanner';
 import BottomNav from './BottomNav';
 
 export type ShellUser = { name: string; role: string };
@@ -39,7 +40,7 @@ export default function WorkspaceShell({ scope, base, groups, user, progress, ne
         </aside>
         <div className="main">
           <TopBar scope={scope} base={base} jump={jump} newHref={newHref} newLabel={newLabel} bellHref={bellHref} bellDot={bellDot} />
-          <div className="vw">{children}</div>
+          <div className="vw"><PushBanner />{children}</div>
         </div>
       </div>
       <BottomNav groups={groups} user={user} />

@@ -10,6 +10,7 @@ export default async function HqLayout({ children }: { children: React.ReactNode
   if (!a) redirect('/login');
   if (!a.isHq) redirect('/workspace'); // only authorised HQ people may see anything under /hq
   const unread = (((await (await createClient()).rpc('my_conversations')).data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
+  const notifUnread = (await (await createClient()).from('office_notifications').select('*', { count: 'exact', head: true }).eq('recipient_id', a.user.id).is('read_at', null)).count ?? 0;
   const aiAlerts = (await (await createClient()).from('ai_alerts').select('*', { count: 'exact', head: true }).is('read_at', null)).count ?? 0;
   const d = await hqShellData(a.user.id, a.user.email);
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
@@ -28,6 +29,6 @@ export default async function HqLayout({ children }: { children: React.ReactNode
   ];
   return (
     <WorkspaceShell scope="Group" base="/hq" groups={groups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} done, ${d.open} open across the group` }}
-      newHref="/hq/projects" newLabel="New project" bellHref="/hq/approvals" bellDot={d.pending > 0}>{children}</WorkspaceShell>
+      newHref="/hq/projects" newLabel="New project" bellHref="/hq/notifications" bellDot={notifUnread > 0}>{children}</WorkspaceShell>
   );
 }
