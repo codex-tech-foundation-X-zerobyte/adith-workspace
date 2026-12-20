@@ -13,11 +13,11 @@ export default function PeopleView({ title, sub, rows, openRoles, children }: { 
     <>
       <PageHead title={title} sub={sub} right={children} />
       <StatRow stats={[{ label: 'People', value: rows.length }, { label: 'Admins and managers', value: rows.filter((r) => /admin|owner|manager/.test(r.role)).length }, { label: 'Avg workload', value: `${avg}%` }, { label: 'Open roles', value: openRoles }]} />
-      <div className="gl stg" style={{ padding: '6px 0', overflow: 'hidden', overflowX: 'auto' }}>
+      <div className="gl stg" style={{ padding: '6px 0', overflow: 'hidden' }}>
         <div className="tr mono mut" style={{ borderTop: 0, fontSize: 11}}><span>Person</span><span className="hm">Company</span><span className="hm">Department</span><span>Workload</span><span className="hm">Status</span><span></span></div>
         {rows.length === 0 && <div className="mut" style={{ padding: '18px 22px' }}>No one here yet.</div>}
         {rows.map((p) => { const l = load(p); return (
-          <div key={p.id} className="tr" style={{ minWidth: 720 }}>
+          <div key={p.id} className="tr">
             <Link href={`${p.slug ? `/c/${p.slug}` : '/hq'}/people/${p.id}`} aria-label={`${p.name}, open profile`} style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0, color: 'inherit', textDecoration: 'none' }}><span className="av">{initials(p.name)}</span><span style={{ minWidth: 0 }}><div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div><div className="mut" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.email}</div></span></Link>
             <span className="hm"><span className="chip" style={{ color: p.accent }}>{p.company}</span></span>
             <span className="hm mut">{p.dept || 'None'}</span>

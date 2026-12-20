@@ -17,24 +17,26 @@ const one = <T,>(x: T | T[] | null): T | null => (Array.isArray(x) ? x[0] : x) ?
 export async function staffProfile(membershipId: string, companyId?: string): Promise<StaffProfile | null> {
   if (!/^[0-9a-f-]{36}$/i.test(membershipId)) return null;
   const supabase = await createClient();
-  let q = supabase.from('memberships').select('id, user_id, role, company_id, created_at, companies(name, accent, slug), departments(name)').eq('id', membershipId);
+  let q = supabase.from('memberships').select('id, user_id, role, company_id, department_id, created_at').eq('id', membershipId);
   if (companyId) q = q.eq('company_id', companyId);
   const { data: m } = await q.maybeSingle();
   if (!m) return null;
   const since30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  const [prof, ts, as, md, pres, reps, ach] = await Promise.all([
+  const [prof, ts, as, md, comp, depts, pres, reps, ach] = await Promise.all([
     supabase.from('profiles').select('full_name, email, job_title, phone, location, bio, skills').eq('id', m.user_id).maybeSingle(),
     supabase.from('tasks').select('id, title, status, due_date, completed_at, project_id, projects(name)').eq('assignee_id', m.user_id).order('due_date', { ascending: true }).limit(300),
     supabase.from('meeting_actions').select('id, title, due_date, meeting_id').eq('assignee_id', m.user_id).eq('done', false).limit(100),
-    supabase.from('membership_departments').select('is_primary, departments(name)').eq('membership_id', m.id),
+    supabase.from('membership_departments').select('is_primary, department_id').eq('membership_id', m.id),
+    m.company_id ? supabase.from('companies').select('name, accent, slug').eq('id', m.company_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('departments').select('id, name'),
     supabase.from('office_presence').select('status, focus').eq('user_id', m.user_id).maybeSingle(),
     supabase.from('daily_reports').select('report_date, checked_in_at, checked_out_at').eq('user_id', m.user_id).gte('report_date', since30).order('report_date', { ascending: false }).limit(60),
     supabase.from('achievements').select('id, title, description, awarded_at').eq('user_id', m.user_id).order('awarded_at', { ascending: false }).limit(50),
   ]);
   const p = prof.data, all = ts.data ?? [], reports = reps.data ?? [];
-  const co = one(m.companies as { name: string; accent: string; slug: string } | { name: string; accent: string; slug: string }[] | null), d = one(m.departments as { name: string } | { name: string }[] | null);
+  const co = comp.data, deptName = new Map((depts.data ?? []).map((x) => [x.id, x.name])), d = m.department_id ? { name: deptName.get(m.department_id) ?? '' } : null;
   const departments = (md.data ?? [])
-    .map((r) => ({ name: one(r.departments as { name: string } | { name: string }[] | null)?.name ?? '', primary: !!r.is_primary }))
+    .map((r) => ({ name: deptName.get(r.department_id) ?? '', primary: !!r.is_primary }))
     .filter((x) => x.name)
     .sort((a, b) => Number(b.primary) - Number(a.primary))
     .map((x) => x.name);
