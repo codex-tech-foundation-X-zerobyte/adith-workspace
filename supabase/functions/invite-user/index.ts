@@ -1,7 +1,8 @@
-// Invite a person into a company — CodexTech platform method, forgot-password link.
+// Invite a person into a company — exact CodexTech platform method.
 // Admin creates the account (confirmed, random password nobody knows), membership
-// and profile are set up, then Supabase emails a recovery link: the person clicks,
-// sets their own password, and lands in the workspace with their access ready.
+// and profile are set up first, then a direct set-password link is generated and
+// returned to the admin immediately to copy and send themselves. No email is
+// sent or waited for. The link is a single-use Supabase recovery token.
 // Only HQ or that company's admin may call it. Existing account: access is added
 // and they sign in as usual (Forgot password if they need a new one).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
@@ -76,11 +77,12 @@ Deno.serve(async (req) => {
   if (Object.keys(profile).length) await admin.from('profiles').update(profile).eq('id', userId);
   if (department_id && mem?.id) await admin.from('membership_departments').insert({ membership_id: mem.id, department_id, is_primary: true });
 
-  // Same link as Forgot password: click, set own password, access is ready.
-  // Sent for new accounts and as a resend for existing ones who never set one.
-  const mailer = createClient(url, anon);
-  const { error: mailError } = await mailer.auth.resetPasswordForEmail(email, { redirectTo });
-  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, existing, link_sent: !mailError } });
-  if (mailError) return json({ ok: true, existing, warning: `Access is ready, but the set-password email could not be sent (${mailError.message}). Ask them to use Forgot password on the sign in page.` });
-  return json({ ok: true, existing });
+  // Direct set-password link, generated now and shown to the admin to copy.
+  // generateLink does NOT send any email. Single-use recovery token; expiry is
+  // the project's auth email-link expiry. Never log the link.
+  const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
+  const setPasswordLink = linkData?.properties?.action_link;
+  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, existing, link_generated: !!setPasswordLink } });
+  if (linkError || !setPasswordLink) return json({ ok: true, existing, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
+  return json({ ok: true, existing, email, set_password_link: setPasswordLink });
 });

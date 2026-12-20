@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import InviteLinkBanner from '@/components/InviteLinkBanner';
 import { getAccess } from '@/lib/access';
 import { createClient } from '@/lib/supabase/server';
 import InviteForm from '@/components/InviteForm';
@@ -27,8 +28,8 @@ export default async function Access({ searchParams }: { searchParams: Promise<{
       <PageHead title="Users and access" sub="Invitations, roles and memberships across companies."
         right={<details className="npd" open={!!sp.invited || (!!sp.error && !sp.u)}><summary className="pb pri">Invite user</summary>
           <div className="npf"><InviteForm companies={a?.companies ?? []} back="/hq/access" /></div>
-          {sp.invited && <p role="status" style={{ color: 'var(--ac)' }}>{sp.invited === 'existing' ? 'This person already has an account, so they now have access.' : 'Invite sent. They get an email with a link to set a password.'}</p>}
-          {sp.error && !sp.u && <p role="alert" style={{ color: 'var(--no)' }}>{sp.msg || 'The invite could not be sent.'}</p>}</details>} />
+          {sp.invited && <p role="status" style={{ color: 'var(--ac)' }}>{sp.invited === 'existing' ? 'This person already has an account, so they now have access.' : 'Invite ready. Copy the set-password link below and send it to them.'}</p>}
+          {sp.error && !sp.u && <p role="alert" style={{ color: 'var(--no)' }}>{sp.msg || 'The invite could not be sent.'}</p>}<InviteLinkBanner /></details>} />
       <div className="stg" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 340px', gap: 16, alignItems: 'start' }} >
         <div className="gl" style={{ padding: '6px 0', overflow: 'hidden' }}>
           <div className="tr mono mut" style={{ borderTop: 0, fontSize: 11, gridTemplateColumns: '2fr 3fr' }}><span>Person</span><span>Memberships</span></div>

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import InviteLinkBanner from '@/components/InviteLinkBanner';
 import { createClient } from '@/lib/supabase/server';
 import ClientsView from '@/components/ws/ClientsView';
 import { PageHead } from '@/components/ws/Bits';
@@ -16,7 +17,7 @@ export default async function CompanyClients({ params, searchParams }: { params:
   const sel = rows.find((r) => r.id === sp.c) ?? rows[0];
   const preview = sel ? await clientPreview(sel) : null;
   const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.msg || 'That did not work. Check your access.'}</p>
-    : sp.invited ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.invited === 'existing' ? 'This person already has an account, so they now have client access.' : 'Invite sent. They get an email with a link to set a password.'}</p>
+    : sp.invited ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.invited === 'existing' ? 'This person already has an account, so they now have client access.' : 'Invite ready. Copy the set-password link below and send it to them.'}</p>
     : sp.revoked ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Access revoked.</p> : null;
   return (
     <ClientsView base={base} rows={rows} sel={sel} preview={preview} flash={flash}
@@ -24,6 +25,6 @@ export default async function CompanyClients({ params, searchParams }: { params:
         <form action={invite} className="npf" style={{ display: 'grid', gap: 10 }}>
           <input type="hidden" name="back" value={base} /><input type="hidden" name="role" value="client" /><input type="hidden" name="company_id" value={company.id} />
           <label className="mono mut" htmlFor="ce">Client email</label><input id="ce" name="email" type="email" required maxLength={200} />
-          <button className="pb pri" type="submit">Send invite</button></form></details>} />
+          <button className="pb pri" type="submit">Create invite link</button></form><InviteLinkBanner /></details>} />
   );
 }
