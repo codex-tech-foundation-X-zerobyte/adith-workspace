@@ -19,6 +19,13 @@ export default function SetPasswordForm({ signedIn, error }: { signedIn: boolean
   if (!ready) return <p className="mut" style={{ margin: 0 }}>Checking your link…</p>;
   return (
     <form action={setPassword} style={{ display: 'grid', gap: 18 }}>
+      <label className="lb">Full name<input className="in" name="full_name" required maxLength={120} autoComplete="name" /></label>
+      <label className="lb">Job title<input className="in" name="job_title" maxLength={120} placeholder="Frontend developer" /></label>
+      <label className="lb">Phone (WhatsApp)<input className="in" name="phone" maxLength={40} autoComplete="tel" /></label>
+      <label className="lb">Location<input className="in" name="location" maxLength={120} placeholder="Awka, Anambra" /></label>
+      <label className="lb">Skills (comma separated)<input className="in" name="skills" maxLength={500} placeholder="React, TypeScript, UI design" /></label>
+      <label className="lb">About you (short bio)<input className="in" name="bio" maxLength={1000} placeholder="What you do at ADITH" /></label>
+      <p className="mut" style={{ fontSize: 13, margin: 0 }}>Your role and department were set by the person who invited you. They appear on your profile once you sign in.</p>
       <label className="lb">New password<input className="in" name="password" type="password" required minLength={10} autoComplete="new-password" /></label>
       <label className="lb">Repeat password<input className="in" name="again" type="password" required minLength={10} autoComplete="new-password" /></label>
       {msg && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, margin: 0 }}>{msg}</p>}

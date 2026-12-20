@@ -11,7 +11,7 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
   const cur = d.current, searching = d.q.length >= 2;
   const groups = d.channels.reduce<Record<string, typeof d.channels>>((a, c) => { (a[c.company] ??= []).push(c); return a; }, {});
   const unread = d.convos.reduce((n, c) => n + c.unread, 0);
-  const memberNames = Object.entries(d.names).filter(([id]) => id !== d.uid).slice(0, 12);
+  const memberNames = Object.entries(d.names).sort((a,b)=>a[1].localeCompare(b[1]));
   const grp = cur?.kind === 'dm' ? cur.group : null;
   const addable = grp ? d.directory.filter((p) => !grp.members.some((m) => m.id === p.id)) : [];
   return (
@@ -27,7 +27,7 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
           {d.convos.length === 0 && <p className="mut" style={{ fontSize: 13, margin: '4px 8px 8px' }}>No conversations yet. Start one below.</p>}
         </div>
         <details style={{ margin: '10px 0 14px' }}>
-          <summary className="pb" style={{ height: 38 }}>New message</summary>
+          <summary className="pb pri" style={{ height: 42, width: '100%', justifyContent: 'center', listStyle: 'none', cursor: 'pointer' }}>+ New message</summary>
           <div style={{ display: 'grid', gap: 2, marginTop: 8, maxHeight: 260, overflowY: 'auto' }}>
             {d.directory.map((p) => <form key={p.id} action={startDirect.bind(null, base, p.id)}>
               <button type="submit" className="fo" style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}>
@@ -36,7 +36,7 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
           </div>
         </details>
         <details style={{ margin: '0 0 14px' }}>
-          <summary className="pb" style={{ height: 38 }}>New group</summary>
+          <summary className="pb" style={{ height: 42, width: '100%', justifyContent: 'center', listStyle: 'none', cursor: 'pointer' }}>+ New group</summary>
           <form action={createGroup.bind(null, base)} style={{ display: 'grid', gap: 8, marginTop: 8 }}>
             <label htmlFor="gtitle" className="sr">Group name</label>
             <input id="gtitle" name="title" className="in" style={{ height: 38, fontSize: 13 }} placeholder="Group name" required minLength={2} maxLength={60} />
@@ -95,8 +95,8 @@ export default async function Messenger({ base, companyId, slug, canCreate, sp }
             <button className="pb" style={{ height: 38, padding: '0 14px' }} type="submit">Add</button></form>}
           <form action={leaveGroup.bind(null, base, cur.id)} style={{ marginTop: 18 }}><button className="pb" type="submit" style={{ height: 38, color: 'var(--no)' }}>Leave group</button></form></>}
         {cur?.kind === 'ch' && <>
-          <div className="mono mut" style={{ margin: '24px 0 10px' }}>Members</div>
-          <div style={{ display: 'grid', gap: 10 }}>{memberNames.map(([id, n]) => <div key={id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><span className="av">{initials(n)}</span>{n}</div>)}</div></>}
+          <div className="mono mut" style={{ margin: '24px 0 10px' }}>Members ({memberNames.length})</div>
+          <div style={{ display: 'grid', gap: 10 }}>{memberNames.map(([id, n]) => <div key={id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, minWidth: 0 }}><span className="av">{initials(n)}</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n}{id === d.uid ? <span className="mut" style={{ fontSize: 12 }}> (you)</span> : null}</span></div>)}</div></>}
         <div className="mono mut" style={{ margin: '24px 0 10px' }}>Calls</div>
         <div className="mut" style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--gh)', border: '1px solid var(--gb)', fontSize: 13, lineHeight: 1.5 }}>Start call opens a voice or video meeting and posts its link here, so the others can join with one tap.</div>
       </div>

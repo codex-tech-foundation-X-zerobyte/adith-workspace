@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import { companies } from '@/lib/site';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params, c = companies.find((x) => x.slug === slug);
   return c ? { title: c.name } : {};
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Company({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params, c = companies.find((x) => x.slug === slug);
   if (!c) notFound();
-  const supabase = await createClient();
+  const supabase = createClient();
   const { data: row } = await supabase.from('companies').select('id, public_description, public_image').eq('slug', slug).maybeSingle();
   const { data: sv } = row ? await supabase.from('site_services').select('id, name, summary').eq('published', true).contains('company_ids', [row.id]).order('sort') : { data: [] };
   const { data: work } = row ? await supabase.from('case_studies').select('slug, title, client').eq('published', true).eq('company_id', row.id).order('created_at', { ascending: false }).limit(6) : { data: [] };

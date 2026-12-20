@@ -1,15 +1,30 @@
 import { invite } from '@/lib/invite';
 import type { CompanyLite } from '@/lib/access';
+import { createClient } from '@/lib/supabase/server';
 
-// Invite someone into a company. Server action calls the invite-user Edge Function as the signed-in person.
-export default function InviteForm({ companies, back, fixedCompany }: { companies: CompanyLite[]; back: string; fixedCompany?: string }) {
+// Invite someone into a company, collecting their profile up front: full name,
+// job title and department, so their person page is real from day one.
+// Server action calls the invite-user Edge Function as the signed-in person.
+export default async function InviteForm({ companies, back, fixedCompany }: { companies: CompanyLite[]; back: string; fixedCompany?: string }) {
+  const supabase = await createClient();
+  let dq = supabase.from('departments').select('id, name, company_id, companies(name)').order('name');
+  if (fixedCompany) dq = dq.eq('company_id', fixedCompany);
+  const { data: depts } = await dq;
+  const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x) ?? null;
   return (
     <form action={invite} className="row2" style={{ marginTop: 16 }}>
       <input type="hidden" name="back" value={back} />
+      <div><label htmlFor="full_name" className="mut" style={{ fontSize: 13 }}>Full name</label><input id="full_name" name="full_name" required maxLength={120} autoComplete="name" style={{ marginBottom: 0 }} /></div>
       <div><label htmlFor="email" className="mut" style={{ fontSize: 13 }}>Email</label><input id="email" name="email" type="email" required maxLength={200} style={{ marginBottom: 0 }} /></div>
+      <div><label htmlFor="job_title" className="mut" style={{ fontSize: 13 }}>Job title</label><input id="job_title" name="job_title" maxLength={120} placeholder="Frontend developer" style={{ marginBottom: 0 }} /></div>
       {fixedCompany ? <input type="hidden" name="company_id" value={fixedCompany} /> : (
         <div><label htmlFor="company_id" className="mut" style={{ fontSize: 13 }}>Company</label><br />
           <select id="company_id" name="company_id" required style={{ width: '100%' }}>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select></div>)}
+      <div><label htmlFor="department_id" className="mut" style={{ fontSize: 13 }}>Department</label><br />
+        <select id="department_id" name="department_id" style={{ width: '100%' }}>
+          <option value="">No department yet</option>
+          {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{fixedCompany ? d.name : `${one(d.companies as { name: string } | { name: string }[] | null)?.name ?? ''} · ${d.name}`}</option>)}
+        </select></div>
       <div><label htmlFor="role" className="mut" style={{ fontSize: 13 }}>Role</label><br />
         <select id="role" name="role" style={{ width: '100%' }}>
           <option value="member">Member</option><option value="manager">Manager</option><option value="company_admin">Company admin</option>

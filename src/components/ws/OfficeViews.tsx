@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHead, StatRow, initials } from './Bits';
 import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent } from '@/app/office-actions';
 import { personName, companyName, type Company, type Person } from '@/lib/officeData';
+import ReadingModal from './ReadingModal';
 
 type D=Awaited<ReturnType<typeof import('@/lib/officeData').officeData>>;
 const grid={display:'grid',gap:12} as const;
@@ -99,9 +100,9 @@ export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;err
  <CompanySelect companies={d.companies}/><input name="title" required maxLength={200} placeholder="Decision title" aria-label="Title"/>
  <textarea name="body" required rows={6} placeholder="What was decided, why, who owns it, deadline, and what happens next." aria-label="Decision body"/>
  <button className="pb pri" style={{justifySelf:'start'}}>Save decision</button></form>
- <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><h3 style={{fontSize:20,flex:1}}>{x.title}</h3><span className="chip">{x.status}</span></div>
+ <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><ReadingModal title={x.title} status={x.status} meta={`${companyName(d.companies,x.company_id)} · ${personName(d.people,x.created_by)} · ${new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}`} body={x.body}/><span className="chip">{x.status}</span></div>
  <p className="mut" style={{fontSize:12}}>{companyName(d.companies,x.company_id)} · {personName(d.people,x.created_by)} · {new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
- <p style={{whiteSpace:'pre-wrap',lineHeight:1.7,fontSize:14}}>{x.body}</p></article>)}
+ <p className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{x.body}</p></article>)}
  {d.decisions.length===0&&<div className="gl cd mut">No decisions documented yet.</div>}</div></>;
 }
 

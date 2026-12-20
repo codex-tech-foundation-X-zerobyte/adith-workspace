@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import Markdown from '@/components/Markdown';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 type Co = { name: string; accent: string };
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
-const get = async (id: string) => /^[0-9a-f-]{36}$/i.test(id) ? (await (await createClient()).from('job_openings').select('id, title, department, location, description, created_at, companies(name, accent)').eq('id', id).maybeSingle()).data : null;
+const get = async (id: string) => /^[0-9a-f-]{36}$/i.test(id) ? (await createClient().from('job_openings').select('id, title, department, location, description, created_at, companies(name, accent)').eq('id', id).maybeSingle()).data : null;
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> { const j = await get((await params).id); return j ? { title: j.title } : {}; }
 
 // Job board: back link, company, title, the role text, and a sticky Apply card. More roles sit underneath.
@@ -16,7 +16,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   const j = await get((await params).id);
   if (!j) notFound();
   const co = one(j.companies as Co | Co[] | null);
-  const { data: more } = await (await createClient()).from('job_openings').select('id, title, department, location').neq('id', j.id).order('created_at', { ascending: false }).limit(3);
+  const { data: more } = await createClient().from('job_openings').select('id, title, department, location').neq('id', j.id).order('created_at', { ascending: false }).limit(3);
   return (
     <div className="w">
       <div style={{ padding: '56px 0 0' }}><Link href="/careers" className="mut hd" style={{ fontSize: 14 }}>&larr; All roles</Link></div>

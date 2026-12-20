@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
   const { data: u } = await caller.auth.getUser();
   if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
 
-  const { email: rawEmail, company_id, department_id = null, role, redirect_to } = await req.json().catch(() => ({}));
+  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '' } = await req.json().catch(() => ({}));
   const email = String(rawEmail ?? '').trim().toLowerCase();
   if (!email || !company_id || !ROLES.includes(role)) return json({ error: 'An email, a company and a valid role are required.', code: 'input' }, 400);
 
@@ -22,6 +22,11 @@ Deno.serve(async (req) => {
   if (!ok) return json({ error: 'You are not allowed to invite people to this company.', code: 'forbidden' }, 403);
 
   const admin = createClient(url, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  // a department must belong to the company being invited into
+  if (department_id) {
+    const { data: dept } = await admin.from('departments').select('id').eq('id', department_id).eq('company_id', company_id).maybeSingle();
+    if (!dept) return json({ error: 'That department is not in this company.', code: 'department' }, 400);
+  }
   // where the invite link lands; must also be listed under Authentication > URL Configuration > Redirect URLs
   const redirectTo = typeof redirect_to === 'string' && /^https?:\/\//.test(redirect_to) ? redirect_to : undefined;
 
@@ -41,8 +46,14 @@ Deno.serve(async (req) => {
   } else userId = invited.data.user?.id;
   if (!userId) return json({ error: 'The invite did not return a person.', code: 'invite' }, 400);
 
-  const { error } = await admin.from('memberships').insert({ user_id: userId, company_id, department_id, role });
+  const { data: mem, error } = await admin.from('memberships').insert({ user_id: userId, company_id, department_id, role }).select('id').single();
   if (error) return json({ error: error.code === '23505' ? 'That person already has access to this company.' : error.message, code: error.code === '23505' ? 'member' : 'db' }, 400);
+  // profile collected at invite time, so the person page is complete from day one
+  const profile: Record<string, string> = {};
+  if (String(full_name).trim()) profile.full_name = String(full_name).trim().slice(0, 120);
+  if (String(job_title).trim()) profile.job_title = String(job_title).trim().slice(0, 120);
+  if (Object.keys(profile).length) await admin.from('profiles').update(profile).eq('id', userId);
+  if (department_id && mem?.id) await admin.from('membership_departments').insert({ membership_id: mem.id, department_id, is_primary: true });
   await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, existing } });
   return json({ ok: true, existing });
 });

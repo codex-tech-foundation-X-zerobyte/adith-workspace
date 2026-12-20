@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { PageHead, Ring, initials } from './Bits';
 import type { DeptGroup } from '@/lib/departmentsData';
 
@@ -22,7 +23,9 @@ export default function DepartmentsView({ scopeLabel, groups, shared, children }
                   <span className="av">{d.head ? initials(d.head) : '–'}</span>
                   <div><div style={{ fontSize: 14 }}>{d.head || 'No head assigned'}</div><div className="mut" style={{ fontSize: 12 }}>Head of department</div></div>
                 </div>
+                {d.description && <p className="mut" style={{ fontSize: 13, lineHeight: 1.55, margin: '14px 0 0' }}>{d.description}</p>}
                 <div className="mut" style={{ fontSize: 13, marginTop: 18 }}>{d.people} {d.people === 1 ? 'person' : 'people'} · {d.workload}% workload</div>
+                {d.members.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>{d.members.map((m) => <Link key={m.membershipId} href={`${m.slug ? `/c/${m.slug}` : '/hq'}/people/${m.membershipId}`} className="chip" style={{ textDecoration: 'none' }}>{m.name}</Link>)}</div>}
               </div>))}
           </div>
         </div>))}

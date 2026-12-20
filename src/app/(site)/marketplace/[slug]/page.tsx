@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import Markdown from '@/components/Markdown';
 import ItemView from '@/components/ItemView';
 import { CATEGORIES, price } from '@/lib/market';
@@ -9,8 +9,8 @@ import { adminClient } from '@/lib/supabase/admin';
 import { sendInquiry } from '../actions';
 import { addToCart } from '../cart-actions';
 
-export const dynamic = 'force-dynamic';
-const get = async (slug: string) => (await (await createClient()).from('templates')
+export const revalidate = 120;
+const get = async (slug: string) => (await createClient().from('templates')
   .select('id, title, summary, description, category, price_cents, extended_price_cents, demo_url, vendors(id, display_name, bio, website)').eq('slug', slug).eq('status', 'approved').maybeSingle()).data;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -24,7 +24,7 @@ export default async function Template({ params, searchParams }: { params: Promi
   if (!t) notFound();
   const v = (Array.isArray(t.vendors) ? t.vendors[0] : t.vendors) as { id: string; display_name: string; bio: string | null; website: string | null } | null;
   // Buying opens once HQ switches payments on AND this seller has set up their payout account.
-  const { data: st } = await (await createClient()).from('market_settings').select('payments_enabled').maybeSingle();
+  const { data: st } = await createClient().from('market_settings').select('payments_enabled').maybeSingle();
   let canBuy = false;
   if (st?.payments_enabled && v) { try { canBuy = !!(await adminClient().from('vendor_payouts').select('vendor_id').eq('vendor_id', v.id).maybeSingle()).data; } catch { canBuy = false; } }
   const ini = (v?.display_name ?? 'A').split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');

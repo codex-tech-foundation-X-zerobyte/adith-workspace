@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Our work' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 type Co = { name: string; accent: string };
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
 
 // Work board. Case studies are managed in the HQ workspace under Website, Work.
 export default async function Work() {
-  const { data } = await (await createClient()).from('case_studies').select('slug, title, client, year, summary, image_path, companies(name, accent)').eq('published', true).order('created_at', { ascending: false });
+  const { data } = await createClient().from('case_studies').select('slug, title, client, year, summary, image_path, companies(name, accent)').eq('published', true).order('created_at', { ascending: false });
   const items = data ?? [];
   return (
     <div className="w">

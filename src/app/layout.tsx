@@ -1,11 +1,24 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Feedback from '@/components/Feedback';
 import AuthHashRescue from '@/components/AuthHashRescue';
+import PwaRegister from '@/components/PwaRegister';
 
 export const metadata: Metadata = {
   title: { default: 'ADITH', template: '%s | ADITH' },
   description: 'Advancing Digital Innovation Through Humanity.',
+  applicationName: 'ADITH Workspace',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'ADITH', statusBarStyle: 'black-translucent' },
+  icons: {
+    icon: [{ url: '/icons/192', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/icons/180', sizes: '180x180', type: 'image/png' }],
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover',
+  themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#0F0F10' }, { media: '(prefers-color-scheme: light)', color: '#FFFFFF' }],
 };
 
 const themeScript = `try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`;
@@ -15,9 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" /><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
       </head>
-      <body><AuthHashRescue />{children}<Feedback /></body>
+      <body><AuthHashRescue /><PwaRegister />{children}<Feedback /></body>
     </html>
   );
 }

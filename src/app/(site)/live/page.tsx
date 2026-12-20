@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import AutoRefresh from '@/components/AutoRefresh';
 import LiveBoard, { type Stream, type Question } from '@/components/LiveBoard';
 
 export const metadata: Metadata = { title: 'Live' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 // Live board: what is on now, what is coming and replays, with viewer questions the team has approved.
 export default async function Live() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const [{ data }, { data: qs }] = await Promise.all([
     supabase.from('live_streams').select('id, title, description, status, scheduled_at, playback_url, scene').order('scheduled_at', { ascending: false, nullsFirst: false }).limit(30),
     supabase.from('live_questions').select('id, stream_id, name, body').eq('approved', true).order('created_at').limit(300),

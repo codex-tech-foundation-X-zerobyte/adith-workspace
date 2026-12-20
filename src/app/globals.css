@@ -57,9 +57,9 @@ select{height:44px;border-radius:10px;border:1px solid var(--bd2);background:var
 
 @media (max-width:820px){
   .w{padding-left:20px;padding-right:20px}
-  .nav{flex-wrap:wrap;height:auto;gap:10px 12px;padding:12px 0}
-  .nav .links{display:flex;order:5;width:100%;margin:0;gap:20px;overflow-x:auto;padding-bottom:4px;white-space:nowrap}
-  .nav .btn{white-space:nowrap;padding:8px 14px}
+  .nav{flex-wrap:nowrap;height:64px;gap:10px;padding:0}
+  .nav .links{display:none}
+  .nav .btn{white-space:nowrap;padding:0 16px;height:40px}
   .hero{padding:56px 20px 24px}
   .sec{padding-left:20px;padding-right:20px}
   main{padding-left:20px;padding-right:20px}
@@ -150,8 +150,8 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 @keyframes dr0{to{stroke-dashoffset:0}}@keyframes gw0{from{transform:scaleX(0)}}@keyframes rg0{from{stroke-dasharray:0 100}}@keyframes ar0{from{opacity:0}}@keyframes gv0{from{transform:scaleY(0)}}
 @keyframes bnc{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 .ws .gl{background:var(--gl);border:1px solid var(--gb);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 28px 60px -34px var(--sh)}
-.ws .shell{display:flex;gap:16px;padding:16px;min-height:100vh}
-.ws .side{flex:0 0 268px;position:sticky;top:16px;height:calc(100vh - 32px);border-radius:28px;padding:22px 16px;display:flex;flex-direction:column;overflow:hidden}
+.ws .shell{display:flex;gap:16px;padding:16px;min-height:100dvh;align-items:flex-start}
+.ws .side{flex:0 0 268px;position:sticky;top:16px;height:calc(100dvh - 32px);border-radius:28px;padding:22px 16px;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
 .ws .main{flex:1;min-width:0;display:grid;gap:16px;align-content:start}
 .ws .top{height:66px;border-radius:9999px;display:flex;align-items:center;gap:12px;padding:0 12px 0 26px;position:sticky;top:16px;z-index:5}
 .ws .vw{display:grid;gap:16px;animation:vin .75s cubic-bezier(.2,.7,.2,1) both;align-content:start}
@@ -165,7 +165,7 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 .ws .seg{display:flex;padding:4px;border-radius:9999px;background:var(--tx);border:1px solid var(--gb)}.ws .seg button,.ws .seg a{height:32px;padding:0 14px;border-radius:9999px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:13px;cursor:pointer;transition:all .25s;display:inline-flex;align-items:center}.ws .seg .on{background:var(--hv);color:var(--ink)}
 .ws .nv{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;border-radius:14px;border:1px solid transparent;background:transparent;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;transition:all .25s}.ws .nv:hover{color:var(--ink);background:var(--tx)}.ws .nv.on{background:var(--gh);color:var(--ink);border-color:var(--gb)}
 .ws .bd{min-width:20px;height:20px;border-radius:10px;background:var(--ac);color:var(--acink);font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 6px}
-.ws .sn{flex:1;min-height:0;overflow-y:auto;margin:0 -8px;padding:0 8px;scrollbar-width:thin;scrollbar-color:var(--gb) transparent}
+.ws .sn{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -8px;padding:0 8px;scrollbar-width:thin;scrollbar-color:var(--gb) transparent}
 .ws .gh{display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 12px;margin:12px 0 4px;background:transparent;border:0;color:var(--mut);cursor:pointer;height:28px}.ws .gh:hover{color:var(--ink)}.ws .gh svg{transition:transform .25s}
 .ws .chip{font-family:'Geist Mono',monospace;font-size:11px;padding:3px 9px;border-radius:9999px;border:1px solid currentColor;white-space:nowrap;background:transparent;display:inline-block}
 .ws .dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}.ws .av{width:30px;height:30px;border-radius:50%;background:var(--gh);border:1px solid var(--gb);display:grid;place-items:center;font-size:11px;font-weight:500;flex:none}
@@ -407,7 +407,7 @@ button:not(:disabled):active,.btn:active,.pb:active{transform:scale(.97)}
   .ws .mbn a,.ws .mbn button{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border-radius:9999px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:11px;cursor:pointer;position:relative;text-decoration:none}
   .ws .mbn .on{color:var(--ink);background:var(--hv)}
   .ws .mbn .bd{position:absolute;top:2px;right:calc(50% - 22px)}
-  .ws .msheet{display:flex;flex-direction:column;position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+  .ws .msheet{display:flex;flex-direction:column;position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:max(16px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
   .ws .vw h1{font-size:28px!important}
   .ws .g4,.ws .g4k{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ws .vw table{display:block;overflow-x:auto}
@@ -714,3 +714,31 @@ button.ga-stat{cursor:pointer}button.ga-stat:hover{border-color:var(--ac)}
 .ws textarea{width:100%;resize:vertical}
 .ws select{max-width:100%}
 html,body{overflow-x:hidden}
+
+/* Public mobile menu: hamburger + pull-down sheet (no sideways link row) */
+.mnav-btn{display:none;flex:none}
+.mnav-ico{display:grid;gap:5px;width:16px}
+.mnav-ico i{display:block;height:1.5px;background:currentColor;border-radius:2px;transition:transform .25s}
+.mnav-ico.x i:first-child{transform:translateY(3.25px) rotate(45deg)}
+.mnav-ico.x i:last-child{transform:translateY(-3.25px) rotate(-45deg)}
+.mnav-sheet{display:none}
+@media (max-width:820px){
+  .mnav-btn{display:grid}
+  .nav .logo{font-size:15px}
+  .mnav-sheet{display:grid;gap:2px;padding:10px 0 16px;border-bottom:1px solid var(--bd);animation:pop .35s cubic-bezier(.2,.7,.2,1) both}
+  .mnav-sheet a{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-radius:12px;font-size:16px;color:var(--mut)}
+  .mnav-sheet a:hover,.mnav-sheet a.on{background:var(--bg2);color:var(--ink)}
+  .mnav-sheet a.mnav-cta{margin-top:8px;background:var(--ac);color:var(--acink);font-weight:500}
+}
+@media (max-width:380px){.nav .btn{padding:0 12px;font-size:13px}.nav{gap:8px}}
+
+/* Sidebar/menu scrolls on its own, never dragging the page with it */
+.mnav-sheet{overscroll-behavior:contain}
+
+input[type=checkbox],input[type=radio]{width:18px;height:18px;min-width:18px;margin:0;padding:0;accent-color:var(--ac);flex:none;cursor:pointer}
+.ws input[type=checkbox],.ws input[type=radio]{width:18px;height:18px;padding:0}
+/* Chat fits the viewport: panes scroll inside, composer always visible */
+.ws .cb{height:calc(100dvh - 114px);min-height:520px;grid-template-columns:minmax(230px,268px) minmax(0,1fr) minmax(240px,288px)}
+.ws .cb>.gl{min-width:0}
+@media (max-width:1180px){.ws .cb{grid-template-columns:minmax(210px,250px) minmax(0,1fr)}.ws .cb>.gl:last-child{display:none}}
+@media (max-width:860px){.ws .cb{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 190px);min-height:420px}.ws .cb>.gl:first-child{display:none}}

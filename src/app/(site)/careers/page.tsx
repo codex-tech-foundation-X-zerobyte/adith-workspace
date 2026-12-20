@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import CareersBoard, { type Role } from '@/components/CareersBoard';
 import { companies } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Careers' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 const STEPS = [
   { n: '01', t: 'Apply', p: 'Send your details and CV, then take a short interview with our AI interviewer. It takes about 15 minutes.' },
   { n: '02', t: 'Review', p: 'Reach the pass mark and your application goes to the hiring team of that company, who read it.' },
@@ -15,7 +15,7 @@ const STEPS = [
 // Careers board: hero, company filter and search, role list with the application panel, and how hiring works.
 export default async function Careers({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   const { role } = await searchParams;
-  const supabase = await createClient();
+  const supabase = createClient();
   const { data } = await supabase.from('job_openings').select('id, title, department, location, companies(name, accent)').order('created_at', { ascending: false });
   type Row = { id: string; title: string; department: string | null; location: string | null; companies: { name: string; accent: string } | { name: string; accent: string }[] | null };
   const roles: Role[] = ((data ?? []) as Row[]).map((j) => {

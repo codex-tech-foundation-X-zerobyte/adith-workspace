@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import NewsBoard, { type Post } from '@/components/NewsBoard';
 import { companies } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'News' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 const date = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
 
 // News board: hero, category pills, featured story and the grid of stories.
 export default async function News() {
-  const { data } = await (await createClient()).from('posts').select('slug, title, excerpt, body, published_at, companies(name, accent)')
+  const { data } = await createClient().from('posts').select('slug, title, excerpt, body, published_at, companies(name, accent)')
     .eq('status', 'published').lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(50);
   type Row = { slug: string; title: string; excerpt: string | null; body: string; published_at: string | null; companies: { name: string; accent: string } | { name: string; accent: string }[] | null };
   const posts: Post[] = ((data ?? []) as Row[]).map((p) => {

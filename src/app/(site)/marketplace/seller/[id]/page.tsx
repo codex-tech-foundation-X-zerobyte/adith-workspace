@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import { CATEGORIES, price } from '@/lib/market';
 
-export const dynamic = 'force-dynamic';
-const get = async (id: string) => /^[0-9a-f-]{36}$/i.test(id) ? (await (await createClient()).from('vendors').select('id, display_name, bio, website').eq('id', id).maybeSingle()).data : null;
+export const revalidate = 120;
+const get = async (id: string) => /^[0-9a-f-]{36}$/i.test(id) ? (await createClient().from('vendors').select('id, display_name, bio, website').eq('id', id).maybeSingle()).data : null;
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> { const v = await get((await params).id); return v ? { title: v.display_name } : {}; }
 
 // Seller profile board: name, bio and the seller's approved templates.
 export default async function Seller({ params }: { params: Promise<{ id: string }> }) {
   const v = await get((await params).id);
   if (!v) notFound();
-  const { data: items } = await (await createClient()).from('templates').select('slug, title, category, price_cents').eq('vendor_id', v.id).eq('status', 'approved').order('created_at', { ascending: false });
+  const { data: items } = await createClient().from('templates').select('slug, title, category, price_cents').eq('vendor_id', v.id).eq('status', 'approved').order('created_at', { ascending: false });
   const ini = v.display_name.split(/\s+/).slice(0, 2).map((w: string) => w[0]?.toUpperCase()).join('');
   return (
     <div className="w">

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { companies } from '@/lib/site';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Companies' };
 const SHARED = ['Human resources', 'Finance', 'Legal', 'IT and security', 'Communications'];
@@ -9,9 +9,9 @@ const VARS = ['--ca', '--cb', '--cc'];
 const bar = (w: number, c: string) => ({ height: 10, borderRadius: 6, width: `${w}%`, background: c });
 
 // Companies board: hero, one row per company, shared services band, closing call to action.
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 export default async function Companies() {
-  const { data: rows } = await (await createClient()).from('companies').select('slug, public_description, public_image');
+  const { data: rows } = await createClient().from('companies').select('slug, public_description, public_image');
   const db = new Map((rows ?? []).map((r) => [r.slug, r]));
   return (
     <>

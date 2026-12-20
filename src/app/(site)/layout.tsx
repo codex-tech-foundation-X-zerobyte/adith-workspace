@@ -1,24 +1,15 @@
 import Link from 'next/link';
 import Logo from '@/components/Logo';
-import ThemeToggle from '@/components/ThemeToggle';
+import SiteNav from '@/components/SiteNav';
 import CookieBanner from '@/components/CookieBanner';
-import { navLinks, footerGroup, footerConnect } from '@/lib/site';
+import { footerGroup, footerConnect } from '@/lib/site';
 
 const Mark = () => <Logo size={22} />;
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <div className="w">
-        <nav className="nav" aria-label="Main">
-          <Link className="logo" href="/"><Mark />ADITH</Link>
-          <div className="links">{navLinks.map(([l, h]) => (<Link key={h} href={h}>{l}</Link>))}</div>
-          <div style={{ flex: 1 }} />
-          <ThemeToggle />
-          <Link className="btn" href="/login">Sign in</Link>
-          <Link className="btn pri" href="/contact">Contact us</Link>
-        </nav>
-      </div>
+      <SiteNav />
       {children}
       <footer className="fbar">
         <div className="w" style={{ paddingTop: 44, paddingBottom: 26 }}>

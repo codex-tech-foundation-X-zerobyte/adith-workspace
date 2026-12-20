@@ -127,7 +127,7 @@ export default function LiveThread({ table, column, threadId, meId, names, initi
 
   return (
     <>
-      <section aria-label={`Messages in ${label}`} aria-live="polite" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 22, display: 'grid', gap: 16, alignContent: 'start' }}>
+      <section aria-label={`Messages in ${label}`} aria-live="polite" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: 22, display: 'grid', gap: 16, alignContent: 'start' }}>
         {msgs.length === 0 && <div className="mut" style={{ textAlign: 'center' }}>{live ? 'No messages yet. Say hello.' : 'No messages match.'}</div>}
         {msgs.map((m) => {
           const mine = m.author_id === meId, who = mine ? 'You' : names[m.author_id] ?? 'Colleague';
@@ -144,7 +144,7 @@ export default function LiveThread({ table, column, threadId, meId, names, initi
         <div ref={end} />
       </section>
       {live && (
-        <form onSubmit={send} style={{ borderTop: '1px solid var(--gb)', padding: '14px 18px', display: 'grid', gap: 10 }}>
+        <form onSubmit={send} style={{ borderTop: '1px solid var(--gb)', padding: '14px 18px', display: 'grid', gap: 10, flex: 'none', background: 'var(--gl)' }}>
           {files.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{files.map((f, i) => <span key={`${f.name}${i}`} className="chip" style={{ maxWidth: 220 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span><button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, k) => k !== i))} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: '0 0 0 8px' }}>&times;</button></span>)}</div>}
           <div style={{ display: 'flex', gap: 10 }}>
             <input ref={pick} type="file" multiple accept={ACCEPT} onChange={choose} className="sr" tabIndex={-1} aria-hidden="true" />

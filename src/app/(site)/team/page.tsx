@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Team' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 type Co = { name: string; accent: string };
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
 const ini = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
 // Team board. People, roles, pictures and bios are managed in the HQ workspace under Website, Team.
 export default async function Team() {
-  const { data } = await (await createClient()).from('team_members').select('id, name, role_title, bio, photo_path, companies(name, accent)').eq('published', true).order('sort').order('name');
+  const { data } = await createClient().from('team_members').select('id, name, role_title, bio, photo_path, companies(name, accent)').eq('published', true).order('sort').order('name');
   const people = data ?? [];
   return (
     <div className="w">

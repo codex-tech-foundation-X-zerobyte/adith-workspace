@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import HeroWindow from '@/components/landing/HeroWindow';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import { companies, nameMeaning } from '@/lib/site';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 const H2 = { fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 } as const;
 
 export default async function Home() {
-  const { data } = await (await createClient()).from('job_openings').select('id, title, department, location, companies(name)').order('created_at', { ascending: false }).limit(4);
+  const { data } = await createClient().from('job_openings').select('id, title, department, location, companies(name)').order('created_at', { ascending: false }).limit(4);
   const roles = data ?? [];
   const coName = (c: unknown) => ((Array.isArray(c) ? c[0] : c) as { name: string } | null)?.name ?? '';
   return (

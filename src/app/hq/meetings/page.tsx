@@ -18,11 +18,16 @@ export default async function HqMeetings({ searchParams }: { searchParams: Promi
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <PageHead title="Meetings" sub="Every meeting across the group, with its voice and video link." />
-      <form action={startHqMeeting} className="gl cd stg" style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 200px' }}><label className="mono mut" htmlFor="mt">Title (optional)</label><input id="mt" name="title" className="in" maxLength={160} placeholder="Quick meeting" /></div>
-        <div><label className="mono mut" htmlFor="mc">Company</label><select id="mc" name="company_id" required>{(cos ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="open" value="yes" /> Anyone signed in with the link</label>
-        <button className="pb pri" type="submit">Start meeting now</button>
+      <form action={startHqMeeting} className="gl cd stg" style={{ display: 'grid', gap: 14 }}>
+        <div><h3 style={{ fontSize: 19 }}>Start a meeting</h3><p className="mut" style={{ fontSize: 13, margin: '6px 0 0' }}>Give it a clear title, pick the company, then start. The join link appears below.</p></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(180px,260px)', gap: 12 }}>
+          <div><label className="mono mut" htmlFor="mt">Meeting title</label><input id="mt" name="title" className="in" maxLength={160} placeholder="e.g. ADITH weekly standup" style={{ marginTop: 6 }} /></div>
+          <div><label className="mono mut" htmlFor="mc">Company</label><select id="mc" name="company_id" required style={{ width: '100%', marginTop: 6 }}>{(cos ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        </div>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, cursor: 'pointer' }}><input type="checkbox" name="open" value="yes" /> Anyone signed in with the link can join</label>
+          <button className="pb pri" type="submit" style={{ height: 44, padding: '0 24px' }}>Start meeting now</button>
+        </div>
       </form>
       {sp.error && <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>That did not work. Check your access and try again.</p>}
       <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Upcoming and in progress</h3>

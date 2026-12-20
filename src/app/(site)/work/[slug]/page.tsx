@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import Markdown from '@/components/Markdown';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 type Co = { name: string; accent: string };
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
-const get = async (slug: string) => (await (await createClient()).from('case_studies').select('title, client, year, summary, body, image_path, published, companies(name, accent)').eq('slug', slug).maybeSingle()).data;
+const get = async (slug: string) => (await createClient().from('case_studies').select('title, client, year, summary, body, image_path, published, companies(name, accent)').eq('slug', slug).maybeSingle()).data;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> { const w = await get((await params).slug); return w ? { title: w.title, description: w.summary ?? undefined } : {}; }
 
 // Case study board: title, client and year, cover picture, the full story, and a call to action.

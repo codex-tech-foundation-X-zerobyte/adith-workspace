@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import { price } from '@/lib/market';
 import MarketBoard, { type Item } from '@/components/MarketBoard';
 
 export const metadata: Metadata = { title: 'Marketplace' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 120;
 const WHY = [
   { n: '01', t: 'Reviewed sellers', p: 'Every seller is checked by our team before they can list.' },
   { n: '02', t: 'Reviewed listings', p: 'Each template is checked before it goes live.' },
@@ -14,7 +14,7 @@ const WHY = [
 
 // Marketplace board: header, search and categories, featured template and grid, why buy here, and the sell call to action.
 export default async function Marketplace() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { data } = await supabase.from('templates').select('slug, title, category, price_cents, vendors(display_name)').eq('status', 'approved').order('created_at', { ascending: false }).limit(60);
   const vendor = (v: unknown) => ((Array.isArray(v) ? v[0] : v) as { display_name: string } | null)?.display_name ?? 'ADITH';
   const items: Item[] = (data ?? []).map((t) => ({ slug: t.slug, title: t.title, category: t.category, price: price(t.price_cents), seller: vendor(t.vendors) }));

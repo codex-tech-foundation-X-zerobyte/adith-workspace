@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Services' };
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 const STEPS = [
   { n: '01', t: 'Discover', p: 'We listen and define the real problem.' }, { n: '02', t: 'Design', p: 'Clear concepts, tested early with your team.' },
   { n: '03', t: 'Build', p: 'Secure, modern engineering in short cycles.' }, { n: '04', t: 'Launch', p: 'A smooth release with training and handover.' }, { n: '05', t: 'Support', p: 'Ongoing care so it keeps working.' },
@@ -11,7 +11,7 @@ const STEPS = [
 
 // Services board. The services and who delivers each are managed in the HQ workspace under Website, Services.
 export default async function Services() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const [{ data: sv }, { data: cos }] = await Promise.all([supabase.from('site_services').select('id, name, summary, company_ids').eq('published', true).order('sort').order('name'), supabase.from('companies').select('id, name, accent').order('name')]);
   const services = sv ?? [], companies = cos ?? [];
   return (

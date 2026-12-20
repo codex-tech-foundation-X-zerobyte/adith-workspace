@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { publicClient as createClient } from '@/lib/supabase/server';
 import Markdown, { slugify } from '@/components/Markdown';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 const get = async (slug: string) =>
-  (await (await createClient()).from('posts').select('id, title, excerpt, body, status, published_at, companies(name, accent)').eq('slug', slug).maybeSingle()).data;
+  (await createClient().from('posts').select('id, title, excerpt, body, status, published_at, companies(name, accent)').eq('slug', slug).maybeSingle()).data;
 const date = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 type Co = { name: string; accent: string } | { name: string; accent: string }[] | null;
 const co = (c: Co) => (Array.isArray(c) ? c[0] : c);
@@ -24,7 +24,7 @@ export default async function Post({ params }: { params: Promise<{ slug: string 
   const isDraft = p.status !== 'published'; // only HQ can read a draft, so this is a preview
   const c = co(p.companies as Co), mins = Math.max(1, Math.round(p.body.split(/\s+/).filter(Boolean).length / 200));
   const toc = p.body.split('\n').map((l: string) => /^#{1,2}\s+(.+)$/.exec(l)?.[1]).filter(Boolean) as string[];
-  const { data: more } = await (await createClient()).from('posts').select('slug, title, companies(name, accent)').eq('status', 'published').neq('id', p.id).order('published_at', { ascending: false }).limit(3);
+  const { data: more } = await createClient().from('posts').select('slug, title, companies(name, accent)').eq('status', 'published').neq('id', p.id).order('published_at', { ascending: false }).limit(3);
   return (
     <div className="w">
       <div style={{ padding: '56px 0 0' }}><Link href="/blog" className="mut hd" style={{ fontSize: 14 }}>&larr; All news</Link>{isDraft && <span role="status" className="chip" style={{ marginLeft: 14, color: 'var(--warn)' }}>Draft preview, not public</span>}</div>

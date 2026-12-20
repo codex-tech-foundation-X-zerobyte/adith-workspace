@@ -2,8 +2,14 @@ import { createClient } from '@/lib/supabase/server';
 
 export type StaffProfile = {
   id: string; name: string; email: string; role: string; company: string; accent: string; slug: string; dept: string; since: string;
+  departments: string[]; jobTitle: string; phone: string; location: string; bio: string; skills: string;
+  presence: string; focus: string;
   tasks: { id: string; title: string; status: string; due: string | null; project: string; projectId: string }[];
+  completed: { id: string; title: string; project: string; completedAt: string | null }[];
   done: number; actions: { id: string; title: string; due: string | null; meetingId: string }[];
+  projects: string[];
+  attendance: { checkins30: number; reports30: number; lastReport: string | null };
+  achievements: { id: string; title: string; description: string; awardedAt: string }[];
 };
 const one = <T,>(x: T | T[] | null): T | null => (Array.isArray(x) ? x[0] : x) ?? null;
 
@@ -15,17 +21,39 @@ export async function staffProfile(membershipId: string, companyId?: string): Pr
   if (companyId) q = q.eq('company_id', companyId);
   const { data: m } = await q.maybeSingle();
   if (!m) return null;
-  const [{ data: p }, { data: ts }, { data: as }] = await Promise.all([
-    supabase.from('profiles').select('full_name, email').eq('id', m.user_id).maybeSingle(),
-    supabase.from('tasks').select('id, title, status, due_date, project_id, projects(name)').eq('assignee_id', m.user_id).order('due_date', { ascending: true }).limit(300),
+  const since30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const [prof, ts, as, md, pres, reps, ach] = await Promise.all([
+    supabase.from('profiles').select('full_name, email, job_title, phone, location, bio, skills').eq('id', m.user_id).maybeSingle(),
+    supabase.from('tasks').select('id, title, status, due_date, completed_at, project_id, projects(name)').eq('assignee_id', m.user_id).order('due_date', { ascending: true }).limit(300),
     supabase.from('meeting_actions').select('id, title, due_date, meeting_id').eq('assignee_id', m.user_id).eq('done', false).limit(100),
+    supabase.from('membership_departments').select('is_primary, departments(name)').eq('membership_id', m.id),
+    supabase.from('office_presence').select('status, focus').eq('user_id', m.user_id).maybeSingle(),
+    supabase.from('daily_reports').select('report_date, checked_in_at, checked_out_at').eq('user_id', m.user_id).gte('report_date', since30).order('report_date', { ascending: false }).limit(60),
+    supabase.from('achievements').select('id, title, description, awarded_at').eq('user_id', m.user_id).order('awarded_at', { ascending: false }).limit(50),
   ]);
+  const p = prof.data, all = ts.data ?? [], reports = reps.data ?? [];
   const co = one(m.companies as { name: string; accent: string; slug: string } | { name: string; accent: string; slug: string }[] | null), d = one(m.departments as { name: string } | { name: string }[] | null);
-  const all = ts ?? [];
+  const departments = (md.data ?? [])
+    .map((r) => ({ name: one(r.departments as { name: string } | { name: string }[] | null)?.name ?? '', primary: !!r.is_primary }))
+    .filter((x) => x.name)
+    .sort((a, b) => Number(b.primary) - Number(a.primary))
+    .map((x) => x.name);
+  if (!departments.length && d?.name) departments.push(d.name);
+  const projectOf = (t: (typeof all)[number]) => one(t.projects as { name: string } | { name: string }[] | null)?.name ?? '';
   return {
-    id: m.id, name: p?.full_name || p?.email || 'Colleague', email: p?.email ?? '', role: m.role, company: co?.name ?? 'Group (HQ)', accent: co?.accent ?? 'var(--ac)', slug: co?.slug ?? '', dept: d?.name ?? '', since: m.created_at,
-    tasks: all.filter((t) => t.status !== 'done').map((t) => ({ id: t.id, title: t.title, status: t.status, due: t.due_date ?? null, project: one(t.projects as { name: string } | { name: string }[] | null)?.name ?? '', projectId: t.project_id })),
+    id: m.id, name: p?.full_name || p?.email || 'Colleague', email: p?.email ?? '', role: m.role, company: co?.name ?? 'Group (HQ)', accent: co?.accent ?? 'var(--ac)', slug: co?.slug ?? '', dept: departments[0] ?? '', since: m.created_at,
+    departments, jobTitle: p?.job_title ?? '', phone: p?.phone ?? '', location: p?.location ?? '', bio: p?.bio ?? '', skills: p?.skills ?? '',
+    presence: pres.data?.status ?? 'offline', focus: pres.data?.focus ?? '',
+    tasks: all.filter((t) => t.status !== 'done').map((t) => ({ id: t.id, title: t.title, status: t.status, due: t.due_date ?? null, project: projectOf(t), projectId: t.project_id })),
+    completed: all.filter((t) => t.status === 'done').slice(0, 20).map((t) => ({ id: t.id, title: t.title, project: projectOf(t), completedAt: t.completed_at ?? null })),
     done: all.filter((t) => t.status === 'done').length,
-    actions: (as ?? []).map((a) => ({ id: a.id, title: a.title, due: a.due_date ?? null, meetingId: a.meeting_id })),
+    actions: (as.data ?? []).map((a) => ({ id: a.id, title: a.title, due: a.due_date ?? null, meetingId: a.meeting_id })),
+    projects: Array.from(new Set(all.map(projectOf).filter(Boolean))),
+    attendance: {
+      checkins30: reports.filter((r) => r.checked_in_at).length,
+      reports30: reports.filter((r) => r.checked_out_at).length,
+      lastReport: reports[0]?.report_date ?? null,
+    },
+    achievements: (ach.data ?? []).map((a) => ({ id: a.id, title: a.title, description: a.description ?? '', awardedAt: a.awarded_at })),
   };
 }
