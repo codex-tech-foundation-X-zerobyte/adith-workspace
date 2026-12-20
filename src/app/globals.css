@@ -706,3 +706,11 @@ button.ga-stat{cursor:pointer}button.ga-stat:hover{border-color:var(--ac)}
  .dc-card{padding:18px}
  .dc-actions .btn{flex:1}
 }
+
+/* Office upgrade: keep existing glass UI, prevent scroll/overlay breakage */
+.ws .vw{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+@media(min-width:861px){.ws .vw{padding-bottom:24px}}
+.ws .msheet{overscroll-behavior:contain}
+.ws textarea{width:100%;resize:vertical}
+.ws select{max-width:100%}
+html,body{overflow-x:hidden}

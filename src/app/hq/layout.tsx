@@ -15,9 +15,9 @@ export default async function HqLayout({ children }: { children: React.ReactNode
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [
     { label: 'Companies', items: a.companies.map((c) => ({ href: `/c/${c.slug}`, label: c.name, icon: 'overview', dot: c.accent })) },
-    { label: 'Workspace', items: [{ href: '/hq', label: 'Overview', icon: 'overview', exact: true }, { href: '/hq/messages', label: 'Inbox', icon: 'messages' }, { href: '/hq/chat', label: 'Chat', icon: 'chat', badge: unread }, { href: '/hq/meetings', label: 'Meetings', icon: 'meetings' }, { href: '/hq/calendar', label: 'Calendar', icon: 'calendar' }] },
+    { label: 'Workspace', items: [{ href: '/hq', label: 'Overview', icon: 'overview', exact: true }, { href: '/hq/messages', label: 'Inbox', icon: 'messages' }, { href: '/hq/chat', label: 'Chat', icon: 'chat', badge: unread }, { href: '/hq/meetings', label: 'Meetings', icon: 'meetings' }, { href: '/hq/office', label: 'Office', icon: 'people' }, { href: '/hq/calendar', label: 'Calendar', icon: 'calendar' }] },
     { label: 'Work', items: [
-      { href: '/hq/projects', label: 'Projects', icon: 'projects' }, { href: '/hq/departments', label: 'Departments', icon: 'departments' }, { href: '/hq/people', label: 'People', icon: 'people' },
+      { href: '/hq/tasks', label: 'Tasks', icon: 'approvals' }, { href: '/hq/projects', label: 'Projects', icon: 'projects' }, { href: '/hq/decisions', label: 'Decisions', icon: 'documents' }, { href: '/hq/departments', label: 'Departments', icon: 'departments' }, { href: '/hq/people', label: 'People', icon: 'people' },
       { href: '/hq/documents', label: 'Documents', icon: 'documents' }, { href: '/hq/approvals', label: 'Approvals', icon: 'approvals', badge: d.pending }] },
     { label: 'Publishing', items: [{ href: '/hq/live', label: 'Live studio', icon: 'live' }, { href: '/hq/blog', label: 'Blog', icon: 'blog' }] },
     { label: 'Website', items: [{ href: '/hq/site/team', label: 'Team', icon: 'people' }, { href: '/hq/site/services', label: 'Services', icon: 'engineering' }, { href: '/hq/site/work', label: 'Work', icon: 'projects' }, { href: '/hq/site/companies', label: 'Companies', icon: 'overview' }] },

@@ -20,9 +20,9 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const base = `/c/${slug}`;
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [
-    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, { href: `${base}/chat`, label: 'Chat', icon: 'chat', badge: unread }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
+    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, { href: `${base}/chat`, label: 'Chat', icon: 'chat', badge: unread }, { href: `${base}/office`, label: 'Office', icon: 'people' }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
     { label: 'Work', items: [
-      { href: `${base}/projects`, label: 'Projects', icon: 'projects' }, { href: `${base}/departments`, label: 'Departments', icon: 'departments' }, { href: `${base}/people`, label: 'People', icon: 'people' },
+      { href: `${base}/tasks`, label: 'Tasks', icon: 'approvals' }, { href: `${base}/projects`, label: 'Projects', icon: 'projects' }, { href: `${base}/decisions`, label: 'Decisions', icon: 'documents' }, { href: `${base}/departments`, label: 'Departments', icon: 'departments' }, { href: `${base}/people`, label: 'People', icon: 'people' },
       { href: `${base}/documents`, label: 'Documents', icon: 'documents' }, { href: `${base}/meetings`, label: 'Meetings', icon: 'meetings' },
       { href: `${base}/approvals`, label: 'Approvals', icon: 'approvals', badge: d.pending }] },
     { label: 'Services', open: false, items: [

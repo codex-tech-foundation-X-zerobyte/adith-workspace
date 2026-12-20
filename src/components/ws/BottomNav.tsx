@@ -7,7 +7,7 @@ import type { NavGroup, NavItem } from './SideNav';
 
 // Phone navigation: no sidebar below 860px. A bar at the bottom with the four things people reach for most, and a Menu sheet with everything else
 // (and the person's name and sign out, which live in the sidebar on larger screens).
-const PRIMARY = ['Overview', 'Chat', 'Meetings', 'Projects', 'Inbox', 'Calendar', 'Approvals'];
+const PRIMARY = ['Overview', 'Office', 'Tasks', 'Chat', 'Calendar', 'Meetings', 'Projects', 'Inbox', 'Approvals'];
 const Ico = ({ name }: { name: string }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[name] ?? ICON.overview} /></svg>;
 
 export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: { name: string; role: string } }) {
@@ -40,7 +40,7 @@ export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: 
         </button>
       </nav>
       {open && (
-        <div className="msheet" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="msheet" role="dialog" aria-modal="true" aria-label="Menu"><div aria-hidden="true" style={{width:44,height:5,borderRadius:99,background:"var(--bh)",margin:"0 auto 14px"}} />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}><span className="av" style={{ width: 40, height: 40 }}>{initials}</span>
               <div style={{ minWidth: 0 }}><div style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div><div className="mut" style={{ fontSize: 12 }}>{user.role}</div></div></div>

@@ -1,0 +1,121 @@
+import Link from 'next/link';
+import { PageHead, StatRow, initials } from './Bits';
+import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent } from '@/app/office-actions';
+import { personName, companyName, type Company, type Person } from '@/lib/officeData';
+
+type D=Awaited<ReturnType<typeof import('@/lib/officeData').officeData>>;
+const grid={display:'grid',gap:12} as const;
+const row={display:'flex',gap:10,flexWrap:'wrap',alignItems:'center'} as const;
+const statusColor=(s:string)=>s==='online'?'#22C55E':s==='break'||s==='busy'?'#EAB308':'#EF4444';
+const statusLabel=(s:string)=>s==='online'?'Online':s==='break'?'On break':s==='busy'?'Busy':'Offline';
+function Notice({sp}:{sp:{saved?:string;error?:string}}){return <>{sp.saved&&<p role="status" style={{color:'var(--cb)',margin:'0 8px 14px'}}>{sp.saved}</p>}{sp.error&&<p role="alert" style={{color:'var(--no)',margin:'0 8px 14px'}}>{sp.error}</p>}</>}
+function CompanySelect({companies,name='company_id'}:{companies:Company[];name?:string}){return <select name={name} required aria-label="Company" style={{width:'100%'}}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+function PeopleSelect({people,required=false}:{people:Person[];required?:boolean}){const seen=new Map<string,Person>();people.forEach(p=>{if(!seen.has(p.id))seen.set(p.id,p)});return <select name="assignee_id" required={required} aria-label="Assignee" style={{width:'100%'}}><option value="">Unassigned</option>{[...seen.values()].map(p=><option key={p.id} value={p.id}>{p.name}{p.company_name?` · ${p.company_name}`:' · HQ'}</option>)}</select>}
+
+export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
+ const pres=new Map(d.presence.map((p:any)=>[p.user_id,p]));
+ const seen=new Map<string,Person>();d.people.forEach(p=>{if(!seen.has(p.id)||p.company_id)seen.set(p.id,p)});
+ const people=[...seen.values()];
+ const online=people.filter(p=>pres.get(p.id)?.status==='online').length;
+ const breakCount=people.filter(p=>['break','busy'].includes(pres.get(p.id)?.status)).length;
+ const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
+ const reportsToday=d.reports.filter((r:any)=>r.report_date===today);
+ return <><PageHead title="Office floor" sub="Check in when you come online. Green is online, yellow is break or busy, red is offline."/>
+ <Notice sp={sp}/><StatRow stats={[{label:'People',value:people.length},{label:'Online now',value:online,color:'#22C55E'},{label:'Break / busy',value:breakCount,color:'#EAB308'},{label:'Reports today',value:reportsToday.length}]}/>
+ <div className="g2 stg" style={{alignItems:'start'}}>
+  <form action={setPresence.bind(null,path)} className="gl cd" style={grid}>
+   <h3 style={{fontSize:20}}>Check in</h3><CompanySelect companies={d.companies}/>
+   <input name="focus" maxLength={300} placeholder="What are you working on today?" aria-label="Today focus"/>
+   <div style={row}><button className="pb pri" name="status" value="online">Check in online</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button><button className="pb" name="status" value="offline">Offline</button></div>
+  </form>
+  <form action={submitDailyReport.bind(null,path)} className="gl cd" style={grid}>
+   <h3 style={{fontSize:20}}>Check out + daily report</h3><CompanySelect companies={d.companies}/>
+   <textarea name="accomplished" rows={3} placeholder="What did you accomplish today?" aria-label="Accomplished"/>
+   <textarea name="unfinished" rows={2} placeholder="What is unfinished?" aria-label="Unfinished"/>
+   <textarea name="blockers" rows={2} placeholder="Blockers" aria-label="Blockers"/>
+   <textarea name="tomorrow" rows={2} placeholder="Tomorrow plan" aria-label="Tomorrow"/>
+   <button className="pb pri">Submit report and check out</button>
+  </form>
+ </div>
+ <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:16}}>Desks</h3>
+  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(240px,100%),1fr))',gap:12}}>
+  {people.map(p=>{const pr:any=pres.get(p.id);const st=pr?.status??'offline';const open=d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status!=='done').length;return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
+   <div style={row}><span className="av" style={{width:42,height:42}}>{initials(p.name)}</span><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
+   <p className="mut" style={{fontSize:13,lineHeight:1.5}}>{pr?.focus||'No focus written yet.'}</p><div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}{pr?.checked_in_at?` · checked in ${new Date(pr.checked_in_at).toLocaleTimeString('en-NG',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'})}`:''}</div>
+  </div>})}
+  {people.length===0&&<p className="mut">No staff found yet. Add people in Users and access.</p>}
+  </div></div>
+ <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
+  {d.reports.slice(0,30).map((r:any)=><article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}><b>{personName(d.people,r.user_id)}</b> <span className="mut">· {companyName(d.companies,r.company_id)} · {r.report_date}{r.checked_out_at?' · checked out':''}</span>
+  {r.focus&&<p><span className="mut">Focus:</span> {r.focus}</p>}{r.accomplished&&<p><span className="mut">Done:</span> {r.accomplished}</p>}{r.unfinished&&<p><span className="mut">Unfinished:</span> {r.unfinished}</p>}{r.blockers&&<p><span className="mut">Blockers:</span> {r.blockers}</p>}{r.tomorrow&&<p><span className="mut">Tomorrow:</span> {r.tomorrow}</p>}</article>)}
+  {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
+ </>;
+}
+
+export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
+ const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
+ const open=d.tasks.filter((t:any)=>t.status!=='done'),overdue=open.filter((t:any)=>t.due_date&&t.due_date<today);
+ const seen=new Map<string,Person>();d.people.forEach(p=>{if(!seen.has(p.id))seen.set(p.id,p)});
+ const workload=[...seen.values()].map(p=>({p,open:open.filter((t:any)=>t.assignee_id===p.id).length,over:overdue.filter((t:any)=>t.assignee_id===p.id).length,done:d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status==='done').length})).sort((a,b)=>b.open-a.open);
+ return <><PageHead title="Tasks and workload" sub="Every task gets an owner, company, priority and deadline. No owner, no deadline, no record means it does not exist."/>
+ <Notice sp={sp}/><StatRow stats={[{label:'Open tasks',value:open.length},{label:'Overdue',value:overdue.length,color:overdue.length?'var(--no)':undefined},{label:'Doing',value:d.tasks.filter((t:any)=>t.status==='doing').length},{label:'Done',value:d.tasks.filter((t:any)=>t.status==='done').length}]}/>
+ {d.notifications.length>0&&<div className="gl cd stg"><h3 style={{fontSize:18}}>Notifications</h3>{d.notifications.slice(0,5).map((n:any)=><p key={n.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{n.title}</b> — {n.body}</p>)}</div>}
+ <form action={createTask.bind(null,path)} className="gl cd stg" style={grid}>
+  <h3 style={{fontSize:20}}>Assign task</h3>
+  <input name="title" required maxLength={200} placeholder="Task title" aria-label="Task title"/>
+  <textarea name="description" rows={2} placeholder="Full instruction / deliverable" aria-label="Description"/>
+  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(200px,100%),1fr))',gap:10}}>
+   <CompanySelect companies={d.companies}/><PeopleSelect people={d.people}/>
+   <select name="project_id" aria-label="Project" style={{width:'100%'}}><option value="">No project</option>{d.projects.map((p:any)=><option key={p.id} value={p.id}>{p.name} · {companyName(d.companies,p.company_id)}</option>)}</select>
+   <select name="department_id" aria-label="Department" style={{width:'100%'}}><option value="">No department</option>{d.departments.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {companyName(d.companies,x.company_id)}</option>)}</select>
+   <select name="priority" aria-label="Priority" style={{width:'100%'}}><option value="normal">Normal priority</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+   <input name="due_date" type="date" aria-label="Due date"/>
+  </div><button className="pb pri" style={{justifySelf:'start'}}>Create and assign</button>
+ </form>
+ <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Workload</h3><div style={grid}>
+  {workload.map(({p,open:o,over,done})=><div key={p.id} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:12,alignItems:'center'}}><div style={{minWidth:0}}><b>{p.name}</b><div className="pg" style={{marginTop:7}}><i style={{width:`${Math.min(100,o*12)}%`,background:over?'var(--no)':undefined}}/></div></div><span className="mut" style={{fontSize:12}}>{o} open · {over} overdue · {done} done</span></div>)}
+ </div></div>
+ {(['todo','doing','done'] as const).map(status=><section key={status} className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>{status==='todo'?'To do':status==='doing'?'Doing':'Done'} ({d.tasks.filter((t:any)=>t.status===status).length})</h3><div style={grid}>
+  {d.tasks.filter((t:any)=>t.status===status).slice(0,100).map((t:any)=><article key={t.id} style={{borderTop:'1px solid var(--gb)',paddingTop:14,minWidth:0}}>
+   <div style={row}><b style={{flex:1,minWidth:180}}>{t.title}</b><span className="chip" style={{color:t.priority==='urgent'||t.priority==='high'?'var(--no)':'var(--mut)'}}>{t.priority}</span>{t.due_date&&<span className="chip" style={{color:t.due_date<today&&t.status!=='done'?'var(--no)':'var(--mut)'}}>Due {t.due_date}</span>}</div>
+   <p className="mut" style={{fontSize:13}}>{companyName(d.companies,t.company_id)} · Owner: {personName(d.people,t.assignee_id)}</p>
+   {t.description&&<p style={{fontSize:14,lineHeight:1.6}}>{t.description}</p>}
+   <form action={updateTask.bind(null,path,t.id)} style={{...row,marginTop:10}}>
+    <select name="status" defaultValue={t.status} aria-label="Status"><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></select>
+    <input name="due_date" type="date" defaultValue={t.due_date??''} aria-label="Due date" style={{width:170}}/>
+    <button className="pb">Update</button></form>
+   {d.comments.filter((c:any)=>c.task_id===t.id).slice(0,5).map((c:any)=><p key={c.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b> {c.body}</p>)}
+   <form action={commentTask.bind(null,path,t.id)} style={{...row,marginTop:8}}><input name="body" required placeholder="Add documented update" aria-label="Comment" style={{flex:1,minWidth:180}}/><button className="pb">Comment</button></form>
+  </article>)}
+  {d.tasks.filter((t:any)=>t.status===status).length===0&&<p className="mut">Nothing here.</p>}
+ </div></section>)}
+ </>;
+}
+
+export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
+ return <><PageHead title="Decisions and documentation" sub="Voice-note decisions become written records here, searchable by the team." right={<Link className="pb" href={path.replace('/decisions','/documents')}>Files and documents</Link>}/>
+ <Notice sp={sp}/>
+ <form action={createDecision.bind(null,path)} className="gl cd stg" style={grid}><h3 style={{fontSize:20}}>Document a decision</h3>
+ <CompanySelect companies={d.companies}/><input name="title" required maxLength={200} placeholder="Decision title" aria-label="Title"/>
+ <textarea name="body" required rows={6} placeholder="What was decided, why, who owns it, deadline, and what happens next." aria-label="Decision body"/>
+ <button className="pb pri" style={{justifySelf:'start'}}>Save decision</button></form>
+ <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><h3 style={{fontSize:20,flex:1}}>{x.title}</h3><span className="chip">{x.status}</span></div>
+ <p className="mut" style={{fontSize:12}}>{companyName(d.companies,x.company_id)} · {personName(d.people,x.created_by)} · {new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
+ <p style={{whiteSpace:'pre-wrap',lineHeight:1.7,fontSize:14}}>{x.body}</p></article>)}
+ {d.decisions.length===0&&<div className="gl cd mut">No decisions documented yet.</div>}</div></>;
+}
+
+export function ScheduleForm({d,path,day}:{d:D;path:string;day:string}){
+ return <form action={scheduleEvent.bind(null,path)} className="gl cd stg" style={grid}><h3 style={{fontSize:20}}>Add schedule</h3>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(190px,100%),1fr))',gap:10}}>
+ <input name="title" required maxLength={200} placeholder="Meeting or deadline title" aria-label="Title"/>
+ <CompanySelect companies={d.companies}/>
+ <select name="kind" aria-label="Type" style={{width:'100%'}}><option value="meeting">Meeting</option><option value="task">Task deadline</option></select>
+ <input name="date" type="date" required defaultValue={day} aria-label="Date"/>
+ <input name="time" type="time" defaultValue="09:00" aria-label="Time"/>
+ <input name="duration" type="number" min="5" max="720" defaultValue="30" aria-label="Duration minutes"/>
+ <PeopleSelect people={d.people}/>
+ <input name="location" placeholder="Location / meeting link" aria-label="Location"/>
+ </div><textarea name="agenda" rows={2} placeholder="Agenda / instruction" aria-label="Agenda"/>
+ <button className="pb pri" style={{justifySelf:'start'}}>Add to calendar</button></form>;
+}

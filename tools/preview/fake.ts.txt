@@ -41,6 +41,11 @@ const T: Record<string, Row[]> = {
     { id: id(408), company_id: C[2], name: 'Storefront', description: 'Online store.', status: 'on_hold', client_visible: false, github_repo: null, created_at: ago(90) },
   ],
   tasks: [] as Row[],
+  office_presence:[{user_id:U.amara,company_id:C[0],status:'online',focus:'Office upgrade review',checked_in_at:ago(2),last_seen_at:ago(0)},{user_id:U.kunle,company_id:C[0],status:'break',focus:'Security audit',checked_in_at:ago(3),last_seen_at:ago(0.2)},{user_id:U.maya,company_id:C[2],status:'busy',focus:'Dex Vault documentation',checked_in_at:ago(4),last_seen_at:ago(0.1)}],
+  daily_reports:[{id:id(3001),user_id:U.kunle,company_id:C[0],report_date:day(0),focus:'Security audit',accomplished:'Checked RLS policies',unfinished:'Attack tests',blockers:'None',tomorrow:'Finish report',checked_in_at:ago(3),checked_out_at:null}],
+  office_decisions:[{id:id(3101),company_id:C[0],title:'Move team work into ADITH workspace',body:'WhatsApp is for alerts. Tasks, decisions and daily reports live in the workspace with owner and deadline.',status:'active',created_by:U.amara,created_at:ago(5)}],
+  task_comments:[],office_notifications:[{id:id(3201),recipient_id:U.amara,company_id:C[0],title:'Task assigned to you',body:'Review office upgrade',href:'/hq/tasks',read_at:null,created_at:ago(1)}],
+  github_repositories:[{id:id(3301),company_id:C[0],repo:'codex-tech-foundation-X-zerobyte/adith-workspace',branch:'main',access_level:'write',connected_by:U.amara,last_synced_at:ago(1),last_commit_sha:'6bb8465',created_at:ago(10)}],
   approvals: [
     { id: id(501), company_id: C[0], title: 'Buy laptops for the design team', details: 'Four laptops, budget approved in Q4 plan.', status: 'pending', requested_by: U.tade, decided_by: null, decided_at: null, decision_note: null, created_at: ago(6) },
     { id: id(502), company_id: C[0], title: 'Conference travel budget', details: null, status: 'pending', requested_by: U.maya, decided_by: null, decided_at: null, decision_note: null, created_at: ago(30) },
@@ -222,7 +227,7 @@ const T: Record<string, Row[]> = {
 // tasks: spread across projects
 const st = ['done', 'done', 'doing', 'todo', 'todo', 'doing'];
 let n = 0;
-for (const p of T.projects) for (let i = 0; i < 6; i++) { n++; T.tasks.push({ id: id(1000 + n), project_id: p.id, company_id: p.company_id, title: ['Draft the brief', 'Review with legal', 'Build the first screen', 'Write the API', 'Test on mobile', 'Prepare launch notes'][i], status: p.status === 'done' ? 'done' : st[i], due_date: i === 3 ? day(-2) : i === 4 ? day(5) : null, assignee_id: [U.maya, U.kunle, U.tade][i % 3], created_at: ago(24 * (13 - i * 2) - n) }); }
+for (const p of T.projects) for (let i = 0; i < 6; i++) { n++; T.tasks.push({ id: id(1000 + n), project_id: p.id, company_id: p.company_id, title: ['Draft the brief', 'Review with legal', 'Build the first screen', 'Write the API', 'Test on mobile', 'Prepare launch notes'][i], status: p.status === 'done' ? 'done' : st[i], due_date: i === 3 ? day(-2) : i === 4 ? day(5) : null, priority:['normal','high','urgent','normal','low','normal'][i], description:'Documented deliverable with owner and deadline.', department_id:null, assignee_id: [U.maya, U.kunle, U.tade][i % 3], created_at: ago(24 * (13 - i * 2) - n) }); }
 
 const REL: Record<string, string> = { companies: 'company_id', vendors: 'vendor_id', templates: 'template_id', projects: 'project_id', profiles: 'user_id', departments: 'department_id' };
 function split(s: string) { const out: string[] = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; }
@@ -272,6 +277,7 @@ const RPC: Record<string, (a: any) => any> = {
   monitor_sweep: () => 0, monitor_update_incident: () => null,
   is_staff: () => true, can_approve: () => true, is_company_admin: () => true, hq_company_metrics: metrics,
   hq_daily_activity: () => Array.from({ length: 14 }, (_, i) => ({ day: day(i - 13), events: [2, 4, 3, 7, 5, 9, 6, 11, 8, 12, 9, 14, 10, 13][i] })),
+  office_people: (a) => T.memberships.filter(m=>['group_owner','group_admin','company_admin','manager','member'].includes(m.role)&&(!a.cid||m.company_id===a.cid||m.company_id===null)).map(m=>({id:m.user_id,name:T.profiles.find(p=>p.id===m.user_id)?.full_name??'Colleague',company_id:m.company_id,company_name:T.companies.find(c=>c.id===m.company_id)?.name??null,role:m.role})),
   company_staff_names: () => T.profiles.filter((p) => p.id !== U.client && p.id !== U.seller).map((p) => ({ id: p.id, name: p.full_name })),
   client_portal_projects: (a) => T.projects.filter((p) => p.company_id === a.cid && p.client_visible).map((p) => ({ id: p.id, name: p.name, description: p.description, status: p.status, tasks_done: T.tasks.filter((t) => t.project_id === p.id && t.status === 'done').length, tasks_total: T.tasks.filter((t) => t.project_id === p.id).length })),
 };
