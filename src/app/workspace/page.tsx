@@ -16,7 +16,7 @@ export default async function WorkspaceEntry() {
     supabase.from('memberships').select('company_id, role').eq('user_id', a.user.id),
     supabase.from('vendors').select('id').eq('user_id', a.user.id).maybeSingle(),
   ]);
-  const roleOf = (cid: string | null) => ROLE[(mem ?? []).find((m) => m.company_id === cid)?.role ?? ''] ?? 'Member';
+  const roleOf = (cid: string | null) => ROLE[(mem ?? []).find((m) => m.company_id === cid)?.role ?? ''] ?? (cid && a.isHq ? 'HQ access' : 'Member');
   const dests: Dest[] = [
     ...(a.isHq ? [{ href: '/hq', name: 'Group HQ', role: roleOf(null), color: 'var(--ac)' }] : []),
     ...a.staff.map((c) => ({ href: `/c/${c.slug}`, name: c.name, role: roleOf(c.id), color: c.accent })),

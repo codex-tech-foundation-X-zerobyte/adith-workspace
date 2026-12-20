@@ -29,6 +29,11 @@ export default async function InviteForm({ companies, back, fixedCompany }: { co
         <select id="role" name="role" style={{ width: '100%' }}>
           <option value="member">Member</option><option value="manager">Manager</option><option value="company_admin">Company admin</option>
           <option value="client">Client</option><option value="vendor">Vendor</option></select></div>
+      {!fixedCompany && (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13 }}>
+          <input type="checkbox" name="hq_access" value="1" style={{ width: 18, height: 18, marginTop: 2 }} />
+          <span><b>HQ access — co-founder</b><br /><span className="mut">Group HQ plus all three companies (Sephry, Sterling, Rizzbase). Choose their own company above and Company admin role. Only the group owner can grant this; it does not make them group owner.</span></span>
+        </label>)}
       <button className="btn pri" type="submit">Send invite</button>
     </form>
   );

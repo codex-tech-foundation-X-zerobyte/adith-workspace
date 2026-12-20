@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   const { data: u } = await caller.auth.getUser();
   if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
 
-  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '' } = await req.json().catch(() => ({}));
+  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false } = await req.json().catch(() => ({}));
   const email = String(rawEmail ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !company_id || !ROLES.includes(role))
     return json({ error: 'A valid email, a company and a valid role are required.', code: 'input' }, 400);
@@ -27,6 +27,18 @@ Deno.serve(async (req) => {
   if (!ok) return json({ error: 'You are not allowed to invite people to this company.', code: 'forbidden' }, 403);
 
   const admin = createClient(url, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  if (role === 'company_admin') {
+    const { data: hq } = await caller.rpc('is_hq');
+    if (!hq) return json({ error: 'Only HQ can invite a company admin. Invite them as manager or member.', code: 'admin_forbidden' }, 403);
+  }
+  // HQ access = co-founder: group_admin (HQ + every company via is_hq) plus
+  // company_admin of their own main company. Never group_owner, and only the
+  // group owner may grant it — a company/HQ admin cannot escalate anyone.
+  if (hq_access) {
+    if (role !== 'company_admin') return json({ error: 'HQ access is for co-founders: choose their own company and the Company admin role.', code: 'hq_role' }, 400);
+    const { data: owner } = await admin.from('memberships').select('id').eq('user_id', u.user.id).is('company_id', null).eq('role', 'group_owner').maybeSingle();
+    if (!owner) return json({ error: 'Only the group owner can grant HQ access.', code: 'hq_forbidden' }, 403);
+  }
   if (department_id) {
     const { data: dept } = await admin.from('departments').select('id').eq('id', department_id).eq('company_id', company_id).maybeSingle();
     if (!dept) return json({ error: 'That department is not in this company.', code: 'department' }, 400);
@@ -54,6 +66,10 @@ Deno.serve(async (req) => {
 
   const { data: mem, error } = await admin.from('memberships').insert({ user_id: userId, company_id, department_id, role }).select('id').single();
   if (error && error.code !== '23505') return json({ error: error.message, code: 'db' }, 400);
+  if (hq_access) {
+    const { error: hqError } = await admin.from('memberships').insert({ user_id: userId, company_id: null, department_id: null, role: 'group_admin' });
+    if (hqError && hqError.code !== '23505') return json({ error: `Company access is ready, but HQ access failed: ${hqError.message}`, code: 'hq_db' }, 400);
+  }
   const profile: Record<string, string> = {};
   if (String(full_name).trim()) profile.full_name = String(full_name).trim().slice(0, 120);
   if (String(job_title).trim()) profile.job_title = String(job_title).trim().slice(0, 120);
@@ -64,7 +80,7 @@ Deno.serve(async (req) => {
   // Sent for new accounts and as a resend for existing ones who never set one.
   const mailer = createClient(url, anon);
   const { error: mailError } = await mailer.auth.resetPasswordForEmail(email, { redirectTo });
-  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, existing, link_sent: !mailError } });
+  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, existing, link_sent: !mailError } });
   if (mailError) return json({ ok: true, existing, warning: `Access is ready, but the set-password email could not be sent (${mailError.message}). Ask them to use Forgot password on the sign in page.` });
   return json({ ok: true, existing });
 });

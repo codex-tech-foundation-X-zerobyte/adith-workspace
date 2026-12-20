@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import InviteForm from '@/components/InviteForm';
 import { PageHead, initials } from '@/components/ws/Bits';
 import { when } from '@/lib/names';
-import { changeRole, removeMembership } from './actions';
+import { changeRole, removeMembership, grantHq, revokeHq } from './actions';
 
 const LABEL: Record<string, string> = { group_owner: 'Group owner', group_admin: 'Group admin', company_admin: 'Company admin', manager: 'Manager', member: 'Member', client: 'Client', vendor: 'Vendor' };
 const EDITABLE = ['company_admin', 'manager', 'member', 'client', 'vendor'];
@@ -53,10 +53,18 @@ export default async function Access({ searchParams }: { searchParams: Promise<{
                       <select name="role" defaultValue={m.role} aria-label="Role" style={{ flex: 1 }}>{EDITABLE.map((r) => <option key={r} value={r}>{LABEL[r]}</option>)}</select>
                       <button className="pb" type="submit">Save</button>
                     </form>) : <div className="chip" style={{ marginTop: 10 }}>{LABEL[m.role] ?? m.role}</div>}
+                  {m.role === 'group_admin' && !m.company_id && a?.isGroupOwner && (
+                    <details style={{ marginTop: 10 }}><summary className="mut" style={{ fontSize: 13, cursor: 'pointer' }}>Remove HQ access</summary>
+                      <form action={revokeHq.bind(null, sel.id, m.id)} style={{ marginTop: 8 }}><button className="pb" style={{ color: 'var(--no)' }}>Yes, remove HQ access</button></form></details>)}
                   {EDITABLE.includes(m.role) && m.company_id && (
                     <details style={{ marginTop: 10 }}><summary className="mut" style={{ fontSize: 13, cursor: 'pointer' }}>Remove access</summary>
                       <form action={removeMembership.bind(null, sel.id, m.id)} style={{ marginTop: 8 }}><button className="pb" style={{ color: 'var(--no)' }}>Yes, remove from {co.get(m.company_id)?.name}</button></form></details>)}
                 </div>))}
+              {a?.isGroupOwner && !sel.list.some((m) => !m.company_id) && (
+                <form action={grantHq.bind(null, sel.id)}>
+                  <button className="pb pri" type="submit" style={{ width: '100%' }}>Grant HQ access (co-founder)</button>
+                  <p className="mut" style={{ fontSize: 12, margin: '8px 0 0' }}>HQ plus all three companies. Does not make them group owner.</p>
+                </form>)}
             </div>
           </div>)}
       </div>

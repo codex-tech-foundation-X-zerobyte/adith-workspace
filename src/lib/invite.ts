@@ -9,7 +9,7 @@ export async function invite(formData: FormData) {
   const safeBack = back.startsWith('/hq') || back.startsWith('/c/') ? back : '/hq/people'; // never redirect to another site
   const supabase = await createClient();
   const { data, error } = await supabase.functions.invoke('invite-user', {
-    body: { email: String(formData.get('email') ?? '').trim(), company_id: String(formData.get('company_id') ?? ''), role: String(formData.get('role') ?? ''), full_name: String(formData.get('full_name') ?? '').trim().slice(0, 120), job_title: String(formData.get('job_title') ?? '').trim().slice(0, 120), department_id: String(formData.get('department_id') ?? '') || null, redirect_to: `${await siteOrigin()}/auth/set-password` },
+    body: { email: String(formData.get('email') ?? '').trim(), company_id: String(formData.get('company_id') ?? ''), role: String(formData.get('role') ?? ''), full_name: String(formData.get('full_name') ?? '').trim().slice(0, 120), job_title: String(formData.get('job_title') ?? '').trim().slice(0, 120), department_id: String(formData.get('department_id') ?? '') || null, hq_access: formData.get('hq_access') === '1', redirect_to: `${await siteOrigin()}/auth/set-password` },
   });
   let msg = '';
   if (error) {

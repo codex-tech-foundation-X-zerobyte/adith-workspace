@@ -19,7 +19,8 @@ export const getAccess = cache(async () => {
   const clientIds = new Set(rows.filter((m) => m.role === 'client').map((m) => m.company_id));
   const staffIds = new Set(rows.filter((m) => m.company_id && m.role !== 'client' && m.role !== 'vendor').map((m) => m.company_id));
   return {
-    user, isHq: rows.some((m) => m.company_id === null), companies: all,
-    staff: all.filter((c) => staffIds.has(c.id)), clients: all.filter((c) => clientIds.has(c.id)),
+    user, isHq: rows.some((m) => m.company_id === null), isGroupOwner: rows.some((m) => m.company_id === null && m.role === 'group_owner'), companies: all,
+    // HQ (co-founders) can enter every company; their own company_admin row marks their main company.
+    staff: rows.some((m) => m.company_id === null) ? all : all.filter((c) => staffIds.has(c.id)), clients: all.filter((c) => clientIds.has(c.id)),
   };
 });
