@@ -1,21 +1,25 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 
 export type CompanyLite = { id: string; slug: string; name: string; accent: string };
 
 // Who is signed in, are they HQ, and which companies can they see?
-// The database (row level security) decides; we only ask it.
-export async function getAccess() {
+// Cached per request and fetched in parallel: this runs on every workspace
+// page, so sequential round-trips to Supabase made the whole app feel slow.
+export const getAccess = cache(async () => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: hqRows } = await supabase.from('memberships').select('id').eq('user_id', user.id).is('company_id', null).limit(1);
-  const { data: companies } = await supabase.from('companies').select('id, slug, name, accent').order('slug');
-  const { data: mem } = await supabase.from('memberships').select('company_id, role').eq('user_id', user.id).not('company_id', 'is', null);
+  const [{ data: mem }, { data: companies }] = await Promise.all([
+    supabase.from('memberships').select('company_id, role').eq('user_id', user.id),
+    supabase.from('companies').select('id, slug, name, accent').order('slug'),
+  ]);
   const all = (companies ?? []) as CompanyLite[];
-  const clientIds = new Set((mem ?? []).filter((m) => m.role === 'client').map((m) => m.company_id));
-  const staffIds = new Set((mem ?? []).filter((m) => m.role !== 'client' && m.role !== 'vendor').map((m) => m.company_id));
+  const rows = mem ?? [];
+  const clientIds = new Set(rows.filter((m) => m.role === 'client').map((m) => m.company_id));
+  const staffIds = new Set(rows.filter((m) => m.company_id && m.role !== 'client' && m.role !== 'vendor').map((m) => m.company_id));
   return {
-    user, isHq: (hqRows?.length ?? 0) > 0, companies: all,
+    user, isHq: rows.some((m) => m.company_id === null), companies: all,
     staff: all.filter((c) => staffIds.has(c.id)), clients: all.filter((c) => clientIds.has(c.id)),
   };
-}
+});
