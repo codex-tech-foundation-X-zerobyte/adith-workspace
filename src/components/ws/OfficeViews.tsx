@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PageHead, StatRow, initials } from './Bits';
-import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent } from '@/app/office-actions';
+import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent, deleteDecision, deleteTask } from '@/app/office-actions';
+import ConfirmDelete from './ConfirmDelete';
 import { personName, companyName, type Company, type Person } from '@/lib/officeData';
 import ReadingModal from './ReadingModal';
 
@@ -84,7 +85,7 @@ export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:
    <form action={updateTask.bind(null,path,t.id)} style={{...row,marginTop:10}}>
     <select name="status" defaultValue={t.status} aria-label="Status"><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></select>
     <input name="due_date" type="date" defaultValue={t.due_date??''} aria-label="Due date" style={{width:170}}/>
-    <button className="pb">Update</button></form>
+    <button className="pb">Update</button></form><ConfirmDelete action={deleteTask.bind(null,path,t.id)} what={`task “${t.title}”`} style={{marginTop:8}}/>
    {d.comments.filter((c:any)=>c.task_id===t.id).slice(0,5).map((c:any)=><p key={c.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b> {c.body}</p>)}
    <form action={commentTask.bind(null,path,t.id)} style={{...row,marginTop:8}}><input name="body" required placeholder="Add documented update" aria-label="Comment" style={{flex:1,minWidth:180}}/><button className="pb">Comment</button></form>
   </article>)}
@@ -102,7 +103,7 @@ export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;err
  <button className="pb pri" style={{justifySelf:'start'}}>Save decision</button></form>
  <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><ReadingModal title={x.title} status={x.status} meta={`${companyName(d.companies,x.company_id)} · ${personName(d.people,x.created_by)} · ${new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}`} body={x.body}/><span className="chip">{x.status}</span></div>
  <p className="mut" style={{fontSize:12}}>{companyName(d.companies,x.company_id)} · {personName(d.people,x.created_by)} · {new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
- <p className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{x.body}</p></article>)}
+ <p className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{x.body}</p><ConfirmDelete action={deleteDecision.bind(null,path,x.id)} what={`decision “${x.title}”`}/></article>)}
  {d.decisions.length===0&&<div className="gl cd mut">No decisions documented yet.</div>}</div></>;
 }
 

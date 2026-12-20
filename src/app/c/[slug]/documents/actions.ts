@@ -38,8 +38,8 @@ export async function uploadDocument(slug: string, formData: FormData) {
   redirect(`${back}?uploaded=1`);
 }
 
-export async function deleteDocument(slug: string, id: string) {
-  const back = `/c/${slug}/documents`;
+export async function deleteDocument(slug: string, id: string, returnTo?: string) {
+  const back = returnTo === '/hq/documents' ? returnTo : `/c/${slug}/documents`;
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(`${back}?error=1`);
   const supabase = await createClient();
   const { data: doc } = await supabase.from('documents').select('storage_path').eq('id', id).maybeSingle();

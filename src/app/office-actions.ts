@@ -88,3 +88,14 @@ export async function pushGithubNote(id:string,f:FormData){
  await supabase.rpc('log_event',{p_action:'github.push',p_target_type:'repository',p_target_id:row!.repo,p_company:row!.company_id,p_meta:{path,by:u.id}});
  refresh();back('/hq/settings',true,'Pushed to GitHub and audit-logged.');
 }
+
+export async function deleteDecision(path:string,id:string){
+ const{supabase}=await user();if(!/^[0-9a-f-]{36}$/i.test(id))back(path,false,'Decision not found.');
+ const{data,error}=await supabase.from('office_decisions').delete().eq('id',id).select('id');
+ refresh();back(path,!error&&!!data?.length,error||!data?.length?'Delete refused. Only the writer or a company admin can delete a decision.':'Decision deleted.');
+}
+export async function deleteTask(path:string,id:string){
+ const{supabase}=await user();if(!/^[0-9a-f-]{36}$/i.test(id))back(path,false,'Task not found.');
+ const{data,error}=await supabase.from('tasks').delete().eq('id',id).select('id');
+ refresh();back(path,!error&&!!data?.length,error||!data?.length?'Task delete refused.':'Task deleted.');
+}

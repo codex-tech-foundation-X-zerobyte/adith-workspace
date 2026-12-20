@@ -60,3 +60,11 @@ export async function unlinkRepo(slug: string, id: string) {
   revalidatePath(back);
   redirect(`${back}${error ? '?error=1' : ''}`);
 }
+
+export async function deleteProject(slug: string, id: string, returnTo?: string) {
+  const back = returnTo === '/hq/projects' ? returnTo : `/c/${slug}/projects`;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(`${back}?error=1`);
+  const { data, error } = await (await createClient()).from('projects').delete().eq('id', id).select('id');
+  revalidatePath(back); revalidatePath('/hq/projects');
+  redirect(`${back}${error || !data?.length ? '?error=1' : ''}`);
+}

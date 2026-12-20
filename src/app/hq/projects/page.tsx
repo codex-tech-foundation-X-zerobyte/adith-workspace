@@ -12,7 +12,7 @@ export default async function HqProjects() {
   ]);
   const ex = await boardExtras(supabase, tasks ?? []);
   const t = tally(tasks ?? []), ts = tasks ?? [], today = new Date().toISOString().slice(0, 10);
-  const list = (projects ?? []).map((p) => { const co = (Array.isArray(p.companies) ? p.companies[0] : p.companies) as { slug: string; name: string; accent: string } | null; return { id: p.id, name: p.name, status: p.status, ...ex(p.id), done: t.get(p.id)?.done ?? 0, total: t.get(p.id)?.total ?? 0, company: co?.name ?? '', accent: co?.accent ?? 'var(--ac)', href: co ? `/c/${co.slug}/projects/${p.id}` : '#' }; });
+  const list = (projects ?? []).map((p) => { const co = (Array.isArray(p.companies) ? p.companies[0] : p.companies) as { slug: string; name: string; accent: string } | null; return { id: p.id, name: p.name, status: p.status, ...ex(p.id), done: t.get(p.id)?.done ?? 0, total: t.get(p.id)?.total ?? 0, company: co?.name ?? '', accent: co?.accent ?? 'var(--ac)', href: co ? `/c/${co.slug}/projects/${p.id}` : '#', slug: co?.slug, returnTo: '/hq/projects' }; });
   const done = ts.filter((x) => x.status === 'done').length;
   return (
     <>

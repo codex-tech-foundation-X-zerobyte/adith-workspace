@@ -5,7 +5,8 @@ import type { Health, MProject, MIncident, UptimeDay } from '@/lib/monitorData';
 import type { groupDash } from '@/lib/dashData';
 import { lagosTime as when, naira, nairaShort, sumPeriods } from '@/lib/dashMath';
 import NewKeyForm from './NewKeyForm';
-import { registerProject, setPaused, revokeKey, updateIncident, checkNow } from './actions';
+import { registerProject, setPaused, revokeKey, updateIncident, checkNow, deleteMonitorProject } from './actions';
+import ConfirmDelete from '@/components/ws/ConfirmDelete';
 
 const HC: Record<Health, { t: string; c: string }> = { healthy: { t: 'Healthy', c: 'var(--cb)' }, degraded: { t: 'Degraded', c: '#F5B544' }, critical: { t: 'Critical', c: 'var(--no)' }, down: { t: 'No signal', c: 'var(--no)' }, nodata: { t: 'No data yet', c: 'var(--mut)' }, paused: { t: 'Paused', c: 'var(--mut)' } };
 const SEV = { critical: 'var(--no)', high: 'var(--no)', medium: '#F5B544', low: 'var(--mut)' } as const;
@@ -51,7 +52,30 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
             {[['Revenue today', naira(rev.today), `${nairaShort(rev.month)} this month`], ['Visitors today', String(uniq.today || vis.today), `${vis.month.toLocaleString('en-NG')} visits this month`], ['Signups this month', String(sig.month), `${sig.today} today`], ['Active users', lastActive.size ? String(activeUsers) : '–', 'latest reports, all projects']].map(([l, v, n]) => (
               <div key={l} className="gl cd"><div className="mut" style={{ fontSize: 13 }}>{l}</div><div style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 10 }}>{v}</div><div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n}</div></div>))}
           </div>
-          {!reporting && <p className="mut" style={{ margin: '0 8px', fontSize: 13 }}>No project has reported revenue, visitors or signups yet. Totals fill in as projects start sending those events.</p>}
+          {!reporting && <p className="mut" style={{ margin: '0 8px', fontSize: 13 }}>No project has reported revenue, visitors or signups yet. Totals fill in as projects start sending those events. Connect a project by hand on the Setup tab: register it, create its API key, then paste the injection file into that project.</p>}
+          <div className="g2 stg" style={{ alignItems: 'start' }}>
+            <div className="gl cd"><h3 style={{ fontSize: 19 }}>Revenue tracking</h3>
+              <div style={{ display: 'grid', marginTop: 10 }}>
+                {projects.map((pr) => { const t = todayBy(pr.id); const month = dash.rows.filter((x) => x.project_id === pr.id).reduce((n, x) => n + x.revenue_kobo, 0); return (
+                  <Link key={pr.id} href={`/hq/monitor/p/${pr.id}`} style={{ display: 'flex', gap: 12, justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid var(--gb)', fontSize: 14, color: 'inherit', textDecoration: 'none', flexWrap: 'wrap' }}>
+                    <span>{pr.name}<span className="mut" style={{ fontSize: 12 }}> · {pr.company}</span></span>
+                    <span className="mut" style={{ fontSize: 13 }}>{month > 0 || t.rev > 0 ? `${naira(t.rev)} today · ${nairaShort(month)} this month` : 'No revenue reported yet'}</span>
+                  </Link>); })}
+                {projects.length === 0 && <div className="mut" style={{ fontSize: 14 }}>No connected projects yet.</div>}
+              </div></div>
+            <div className="gl cd"><h3 style={{ fontSize: 19 }}>Connected projects</h3>
+              <div style={{ display: 'grid', marginTop: 10 }}>
+                {projects.map((pr) => { const keys = pr.keys.filter((k) => !k.revoked_at).length; return (
+                  <div key={pr.id} style={{ display: 'flex', gap: 12, justifyContent: 'space-between', padding: '12px 0', borderTop: '1px solid var(--gb)', fontSize: 14, flexWrap: 'wrap' }}>
+                    <span>{pr.name}<span className="mut" style={{ fontSize: 12 }}> · {pr.company}</span></span>
+                    <span className="chip" style={{ color: keys ? 'var(--cb)' : 'var(--no)' }}>{keys ? `${keys} API key${keys === 1 ? '' : 's'} connected` : 'No API key yet'}</span>
+                  </div>); })}
+                {projects.length === 0 && <div className="mut" style={{ fontSize: 14 }}>Nothing connected yet.</div>}
+              </div>
+              <Link className="pb pri" href="/hq/monitor?tab=setup" style={{ marginTop: 14 }}>Connect a project manually</Link>
+              <p className="mut" style={{ fontSize: 12, lineHeight: 1.6 }}>Register the project, create its API key, download the injection file and add it to that project. Revenue then shows here automatically.</p>
+            </div>
+          </div>
           <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Needs attention</h3>
             <div style={{ display: 'grid', marginTop: 10 }}>
               {attention.slice(0, 10).map((g, i) => { const pr = names.get(g.project_id)!; return (
@@ -106,18 +130,19 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
         </>)}
       {setup && (
         <div className="g2 stg" style={{ alignItems: 'start' }}>
-          <div className="gl cd"><h3 style={{ fontSize: 19 }}>Projects</h3>
+          <div className="gl cd"><h3 style={{ fontSize: 19 }}>Connected projects</h3>
             <div style={{ marginTop: 12 }}>
               {projects.map((p) => (
                 <div key={p.id} style={{ padding: '12px 0', borderTop: '1px solid var(--gb)', display: 'grid', gap: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}><span>{p.name} <span className="mut" style={{ fontSize: 12 }}>· {p.company} · {p.kind} · every {p.interval} min{p.url ? ` · ${p.url.replace(/^https:\/\//, '')}` : ''}</span></span>
-                    <form action={setPaused.bind(null, p.id, !p.paused)}><button className="pb" style={{ height: 32 }}>{p.paused ? 'Resume' : 'Pause'}</button></form></div>
+                    <span style={{ display: 'flex', gap: 8 }}><form action={setPaused.bind(null, p.id, !p.paused)}><button className="pb" style={{ height: 32 }}>{p.paused ? 'Resume' : 'Pause'}</button></form>
+                    <ConfirmDelete action={deleteMonitorProject.bind(null, p.id)} what={`connected project “${p.name}” and its monitor history`} /></span></div>
                   {p.keys.filter((k) => !k.revoked_at).map((k) => <div key={k.id} className="mut" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>Key {k.prefix}… · created {when(k.created_at)}</span><form action={revokeKey.bind(null, k.id)}><button className="pb" style={{ height: 28, color: 'var(--no)' }}>Revoke</button></form></div>)}
                 </div>))}
               {projects.length === 0 && <div className="mut" style={{ fontSize: 14 }}>No projects yet.</div>}
             </div></div>
           <div style={{ display: 'grid', gap: 16 }}>
-            <form action={registerProject} className="gl cd" style={{ display: 'grid', gap: 10 }}><h3 style={{ fontSize: 19 }}>Register a project</h3>
+            <form action={registerProject} className="gl cd" style={{ display: 'grid', gap: 10 }}><h3 style={{ fontSize: 19 }}>Connect a project manually</h3><p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>Step 1: register it here. Step 2: create its API key below. Step 3: download the injection file and add it to that project.</p>
               <label className="mono mut" htmlFor="pn">Name</label><input id="pn" name="name" required minLength={2} maxLength={80} />
               <label className="mono mut" htmlFor="pc">Company</label><select id="pc" name="company_id" required>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
               <label className="mono mut" htmlFor="pk">Type</label><select id="pk" name="kind"><option value="website">Website</option><option value="app">App</option><option value="api">API</option></select>
@@ -125,7 +150,7 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
               <label className="mono mut" htmlFor="pw">Page must contain (optional)</label><input id="pw" name="keyword" maxLength={80} placeholder="A word that is always on the page" />
               <label className="mono mut" htmlFor="pi">Check or expect a signal every (minutes)</label><input id="pi" name="interval" type="number" min={1} max={60} defaultValue={5} />
               <button className="pb pri" type="submit">Register</button></form>
-            <div className="gl cd"><h3 style={{ fontSize: 19, marginBottom: 12 }}>Send events</h3><NewKeyForm projects={projects.map((p) => ({ id: p.id, name: p.name, company: p.company }))} />
+            <div className="gl cd"><h3 style={{ fontSize: 19, marginBottom: 12 }}>API key and injection file</h3><NewKeyForm projects={projects.map((p) => ({ id: p.id, name: p.name, company: p.company }))} />
               <p className="mut" style={{ fontSize: 12, lineHeight: 1.6, margin: '12px 0 0' }}>Events: heartbeat, error (add fatal: true for a critical incident), latency. Error text is cleaned of emails, tokens and numbers before it is stored. For the dashboard a project can also send revenue (amount_kobo, refund, new_subscriber, churned), visitor (visits, unique, page, source), signup (count, paying), security (kind, count) and infra (database, storage and bandwidth sizes, jobs, dependencies). Amounts and counts only: never customer names, emails or card details. Add an id to an event and a retry is counted once. Money is in kobo (naira times 100). Deploy the receiver again after this update with <code>npx supabase functions deploy monitor-ingest --no-verify-jwt</code>.</p></div>
           </div>
         </div>)}

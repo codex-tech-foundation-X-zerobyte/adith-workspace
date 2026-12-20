@@ -10,14 +10,18 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const a = await getAccess();
   if (!a) redirect('/login');
   // The database only returns this company if the person is allowed to see it.
-  const supabase = await createClient();
-  const { data: company } = await supabase.from('companies').select('id, slug, name, accent').eq('slug', slug).maybeSingle();
+  const company = a.companies.find((c) => c.slug === slug);
   if (!company) notFound();
-  const { data: staffOk } = await supabase.rpc('is_staff', { cid: company.id });
-  if (!staffOk) redirect(`/portal/${slug}`); // clients and vendors never see the staff workspace
-  const unread = (((await (await createClient()).rpc('my_conversations')).data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
-  const notifUnread = (await supabase.from('office_notifications').select('*', { count: 'exact', head: true }).eq('recipient_id', a.user.id).is('read_at', null)).count ?? 0;
-  const d = await companyShellData(a.user.id, a.user.email, company);
+  const supabase = await createClient();
+  const [staff, conv, notif, d] = await Promise.all([
+    supabase.rpc('is_staff', { cid: company.id }),
+    supabase.rpc('my_conversations'),
+    supabase.from('office_notifications').select('*', { count: 'exact', head: true }).eq('recipient_id', a.user.id).is('read_at', null),
+    companyShellData(a.user.id, a.user.email, company),
+  ]);
+  if (!staff.data) redirect(`/portal/${slug}`); // clients and vendors never see the staff workspace
+  const unread = ((conv.data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
+  const notifUnread = notif.count ?? 0;
   const base = `/c/${slug}`;
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [

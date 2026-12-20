@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { when } from '@/lib/names';
 import { PageHead } from '@/components/ws/Bits';
+import DocumentReader from '@/components/ws/DocumentReader';
+import ConfirmDelete from '@/components/ws/ConfirmDelete';
+import { deleteDocument } from '../../c/[slug]/documents/actions';
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const kind = (m: string) => (m.includes('pdf') ? 'PDF' : m.startsWith('image/') ? 'Image' : /sheet|excel|csv/.test(m) ? 'Sheet' : /presentation|powerpoint/.test(m) ? 'Slides' : 'Doc');
@@ -53,7 +56,7 @@ export default async function HqDocuments({ searchParams }: { searchParams: Prom
         <div className="gl cd" style={{ position: 'sticky', top: 98 }}>
           <div className="mono mut">Preview</div>
           {!sel ? <p className="mut">Select a document.</p> : (<>
-            <div style={{ margin: '14px 0', padding: 16, borderRadius: 14, background: 'var(--tx)', display: 'grid', gap: 8 }} aria-hidden="true"><i style={{ height: 8, width: '45%', background: 'var(--bh)', borderRadius: 4 }} /><i style={{ height: 6, background: 'var(--gb)', borderRadius: 4 }} /><i style={{ height: 6, width: '80%', background: 'var(--gb)', borderRadius: 4 }} /><i style={{ height: 6, width: '60%', background: 'var(--gb)', borderRadius: 4 }} /></div>
+            <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '10px 0 0' }}>Tap Read here to open it in the middle of the screen. No download needed.</p>
             <h3 style={{ fontSize: 20, overflowWrap: 'anywhere' }}>{sel.title}</h3>
             <span className="chip" style={{ color: sel.client_visible ? 'var(--ac)' : 'var(--mut)', marginTop: 8 }}>{sel.client_visible ? 'Shared with clients' : 'Internal'}</span>
             <div className="mono mut" style={{ margin: '20px 0 6px' }}>Who can open this</div>
@@ -61,8 +64,10 @@ export default async function HqDocuments({ searchParams }: { searchParams: Prom
             <div className="mono mut" style={{ margin: '20px 0 6px' }}>Details</div>
             <div className="mut" style={{ fontSize: 14 }}>{kind(sel.mime_type)} &middot; {size(sel.size_bytes)} &middot; {selCo?.name}</div>
             {selCo && <div style={{ display: 'flex', gap: 8, marginTop: 22, flexWrap: 'wrap' }}>
-              <a className="pb pri" href={`/c/${selCo.slug}/documents/${sel.id}`} style={{ flex: 1 }}>Download</a>
-              <Link className="pb" href={`/c/${selCo.slug}/documents?sel=${sel.id}`} style={{ flex: 1 }}>Share or delete</Link>
+              <DocumentReader title={sel.title} mime={sel.mime_type} viewHref={`/c/${selCo.slug}/documents/${sel.id}?view=1`} downloadHref={`/c/${selCo.slug}/documents/${sel.id}`} />
+              <a className="pb" href={`/c/${selCo.slug}/documents/${sel.id}`} style={{ flex: 1 }}>Download</a>
+              <Link className="pb" href={`/c/${selCo.slug}/documents?sel=${sel.id}`} style={{ flex: 1 }}>Share</Link>
+              <ConfirmDelete action={deleteDocument.bind(null, selCo.slug, sel.id, '/hq/documents')} what={`“${sel.title}”`} />
             </div>}
           </>)}
         </div>

@@ -5,6 +5,8 @@ import { staffNames, when } from '@/lib/names';
 import { PageHead, initials } from '@/components/ws/Bits';
 import { deleteDocument, uploadDocument } from './actions';
 import { shareDocument } from '../../../portal/actions';
+import DocumentReader from '@/components/ws/DocumentReader';
+import ConfirmDelete from '@/components/ws/ConfirmDelete';
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const kind = (m: string) => (m.includes('pdf') ? 'PDF' : m.startsWith('image/') ? 'Image' : /sheet|excel|csv/.test(m) ? 'Sheet' : /presentation|powerpoint/.test(m) ? 'Slides' : 'Doc');
@@ -56,7 +58,7 @@ export default async function Documents({ params, searchParams }: { params: Prom
         <div className="gl cd" style={{ position: 'sticky', top: 98 }}>
           <div className="mono mut">Preview</div>
           {!sel ? <p className="mut">Select a document.</p> : (<>
-            <div style={{ margin: '14px 0', padding: 16, borderRadius: 14, background: 'var(--tx)', display: 'grid', gap: 8 }} aria-hidden="true"><i style={{ height: 8, width: '45%', background: 'var(--bh)', borderRadius: 4 }} /><i style={{ height: 6, background: 'var(--gb)', borderRadius: 4 }} /><i style={{ height: 6, width: '80%', background: 'var(--gb)', borderRadius: 4 }} /><i style={{ height: 6, width: '60%', background: 'var(--gb)', borderRadius: 4 }} /></div>
+            <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '10px 0 0' }}>Tap Read here to open it in the middle of the screen. No download needed.</p>
             <h3 style={{ fontSize: 20, overflowWrap: 'anywhere' }}>{sel.title}</h3>
             <span className="chip" style={{ color: sel.client_visible ? 'var(--ac)' : 'var(--mut)', marginTop: 8 }}>{sel.client_visible ? 'Shared with clients' : 'Internal'}</span>
             <div className="mono mut" style={{ margin: '20px 0 6px' }}>Who can open this</div>
@@ -64,10 +66,11 @@ export default async function Documents({ params, searchParams }: { params: Prom
             <div className="mono mut" style={{ margin: '20px 0 6px' }}>Details</div>
             <div className="mut" style={{ fontSize: 14 }}>{kind(sel.mime_type)} &middot; {size(sel.size_bytes)} &middot; added by {sel.uploaded_by === user.id ? 'you' : names.get(sel.uploaded_by) ?? 'a colleague'}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 22, flexWrap: 'wrap' }}>
-              <a className="pb pri" href={`/c/${slug}/documents/${sel.id}`} style={{ flex: 1 }}>Download</a>
+              <DocumentReader title={sel.title} mime={sel.mime_type} viewHref={`/c/${slug}/documents/${sel.id}?view=1`} downloadHref={`/c/${slug}/documents/${sel.id}`} />
+              <a className="pb" href={`/c/${slug}/documents/${sel.id}`} style={{ flex: 1 }}>Download</a>
               <form action={shareDocument.bind(null, slug, sel.id, !sel.client_visible)} style={{ flex: 1, display: 'flex' }}><button className="pb" style={{ flex: 1 }}>{sel.client_visible ? 'Stop sharing' : 'Share'}</button></form>
             </div>
-            {(sel.uploaded_by === user.id || canManage) && <form action={deleteDocument.bind(null, slug, sel.id)} style={{ marginTop: 10 }}><button className="pb" style={{ width: '100%', color: 'var(--no)' }}>Delete</button></form>}
+            {(sel.uploaded_by === user.id || canManage) && <ConfirmDelete action={deleteDocument.bind(null, slug, sel.id, undefined)} what={`“${sel.title}”`} style={{ marginTop: 10 }} />}
           </>)}
         </div>
       </div>

@@ -9,13 +9,28 @@ export type ShellUser = { name: string; role: string };
 const ACCENTS: Record<string, { ink: string; light: string }> = {
   '#6D9BFF': { ink: '#071326', light: '#2563EB' }, '#4ADE80': { ink: '#04170A', light: '#16A34A' }, '#F87171': { ink: '#1F0707', light: '#DC2626' },
 };
+// Any colour a company picks in Settings must show. Known colours keep their
+// hand-tuned variants; any other hex gets readable ink and light-mode forms
+// derived from its brightness, so red to light green (or anything) reflects.
+function deriveAccent(hex: string) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const d = hex.toUpperCase();
+  if (ACCENTS[d]) return { d, ...ACCENTS[d] };
+  const rgb = [1, 3, 5].map((i) => parseInt(d.slice(i, i + 2), 16));
+  const lum = (c: number[]) => { const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const mix = (c: number[], t: number[], k: number) => c.map((v, i) => Math.round(v + (t[i] - v) * k));
+  const toHex = (c: number[]) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  let dark = rgb; while (lum(dark) < 0.09) dark = mix(dark, [255, 255, 255], 0.18);
+  let light = rgb; while (lum(light) > 0.22) light = mix(light, [0, 0, 0], 0.18);
+  return { d: toHex(dark), ink: lum(dark) > 0.18 ? '#0B0F14' : '#FFFFFF', light: toHex(light) };
+}
 export type Progress = { label: string; pct: number; sub: string };
 
 // The app frame from the design: floating glass sidebar (logo, groups, progress card, person) and a floating top bar above the page.
 export default function WorkspaceShell({ scope, base, groups, user, progress, newHref, newLabel, bellHref, bellDot, accent, children }: {
   scope: string; base: string; groups: NavGroup[]; user: ShellUser; progress: Progress; newHref: string; newLabel: string; bellHref: string; bellDot: boolean; accent?: string; children: React.ReactNode;
 }) {
-  const acc = accent && ACCENTS[accent.toUpperCase()] ? { d: accent.toUpperCase(), ...ACCENTS[accent.toUpperCase()] } : null;
+  const acc = accent ? deriveAccent(accent) : null;
   const jump: NavItem[] = groups.flatMap((g) => g.items);
   const initials = user.name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'A';
   return (

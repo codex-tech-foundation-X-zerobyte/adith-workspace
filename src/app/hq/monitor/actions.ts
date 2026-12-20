@@ -72,3 +72,10 @@ export async function setDomainExpiry(id: string, formData: FormData) {
   revalidatePath(`/hq/monitor/p/${id}`);
   redirect(`/hq/monitor/p/${id}${error ? '?error=date' : '?saved=1'}`);
 }
+
+export async function deleteMonitorProject(id: string) {
+  if (!uuid.test(id)) redirect('/hq/monitor?tab=setup&error=1');
+  const { data, error } = await (await createClient()).from('monitor_projects').delete().eq('id', id).select('id');
+  revalidatePath('/hq/monitor');
+  redirect(`/hq/monitor?tab=setup${error || !data?.length ? '&error=1' : ''}`);
+}

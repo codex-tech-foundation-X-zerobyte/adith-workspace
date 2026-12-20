@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 // Click a title to read the full record in an overlay. Close with the button,
 // the backdrop, or Escape; focus returns to the title.
@@ -17,13 +18,13 @@ export default function ReadingModal({ title, meta, body, status }: { title: str
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
         style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', flex: 1, minWidth: 0 }}>
         <h3 style={{ fontSize: 20, overflowWrap: 'anywhere' }}>{title}</h3>
-        <span className="mut" style={{ fontSize: 12 }}>Tap to read</span>
+        <span className="chip" style={{ fontSize: 12, marginTop: 6 }}>Read decision</span>
       </button>
-      {open && (
+      {open && createPortal(
         <div role="dialog" aria-modal="true" aria-label={title} onClick={() => setOpen(false)}
           style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(2,3,5,.66)', backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: 16 }}>
           <article className="gl" onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(760px,100%)', maxHeight: 'min(86dvh,900px)', overflowY: 'auto', overscrollBehavior: 'contain', padding: '26px clamp(20px,4vw,40px)', borderRadius: 24 }}>
+            style={{ width: 'min(760px,100%)', maxHeight: 'min(86dvh,900px)', overflowY: 'auto', overscrollBehavior: 'contain', padding: '26px clamp(20px,4vw,40px)', borderRadius: 24, background: 'var(--bg)' }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h2 style={{ fontSize: 'clamp(24px,4vw,34px)', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{title}</h2>
@@ -34,8 +35,7 @@ export default function ReadingModal({ title, meta, body, status }: { title: str
             </div>
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.75, fontSize: 16, marginTop: 22 }}>{body}</div>
           </article>
-        </div>
-      )}
+        </div>, document.body)}
     </>
   );
 }
