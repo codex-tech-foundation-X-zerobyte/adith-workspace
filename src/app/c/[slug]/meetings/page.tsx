@@ -10,7 +10,7 @@ import { siteOrigin } from '@/lib/origin';
 import { deleteMeeting, resetMeetingLink, scheduleMeeting, setMeetingAccess, startMeeting } from './actions';
 import MeetingDetail from './MeetingDetail';
 
-type Meeting = { id: string; title: string; agenda: string | null; notes: string | null; starts_at: string; duration_min: number; location: string | null; created_by: string | null; room_code: string; join_access: string; ended_at: string | null };
+type Meeting = { id: string; title: string; agenda: string | null; notes: string | null; starts_at: string; duration_min: number; location: string | null; created_by: string | null; room_code: string; join_access: string; ended_at: string | null; scope: string };
 
 // Status shown on the cards: live now, opening soon (room opens 30 minutes early), upcoming, or over.
 function statusOf(m: Meeting) {
@@ -27,7 +27,9 @@ export default async function Meetings({ params, searchParams }: { params: Promi
   const { data: { user } } = await supabase.auth.getUser();
   const { data: company } = await supabase.from('companies').select('id, name, accent').eq('slug', slug).maybeSingle();
   if (!company) notFound();
-  const { data } = await supabase.from('meetings').select('id, title, agenda, notes, starts_at, duration_min, location, created_by, room_code, join_access, ended_at').eq('company_id', company.id).order('starts_at', { ascending: true }).limit(300);
+  // This company's meetings, plus general group meetings hosted by the
+  // ADITH general group (everyone at ADITH can see and join those).
+  const { data } = await supabase.from('meetings').select('id, title, agenda, notes, starts_at, duration_min, location, created_by, room_code, join_access, ended_at, scope').or(`company_id.eq.${company.id},scope.eq.general`).order('starts_at', { ascending: true }).limit(300);
   const all = (data ?? []) as Meeting[], end = (m: Meeting) => new Date(m.starts_at).getTime() + m.duration_min * 60000;
   const past = sp.v === 'past', upcoming = all.filter((m) => end(m) >= Date.now()), history = all.filter((m) => end(m) < Date.now()).reverse();
   const list = past ? history : upcoming, sel = list.find((m) => m.id === sp.m) ?? list[0];
@@ -37,6 +39,9 @@ export default async function Meetings({ params, searchParams }: { params: Promi
   ]);
   const base = `/c/${slug}/meetings`, origin = await siteOrigin();
   const hostName = sel?.created_by ? names.get(sel.created_by) : undefined;
+  const selGeneral = sel?.scope === 'general';
+  const { data: isHq } = selGeneral ? await supabase.rpc('can_approve', { cid: null }) : { data: false };
+  const canManageSel = sel ? sel.created_by === user?.id || (selGeneral ? !!isHq : !!canManage) : false;
   const selStatus = sel ? statusOf(sel) : null;
   return (
     <div className="mtg">
@@ -73,11 +78,12 @@ export default async function Meetings({ params, searchParams }: { params: Promi
                   <span className="mono mut"><LocalTime iso={m.starts_at} /></span>
                   <span className={`mtg-chip ${st.key}`}><i />{st.label}</span>
                 </div>
+                {m.scope === 'general' && <div style={{ marginTop: 8 }}><span className="mtg-chip">General group meeting</span></div>}
                 <div style={{ fontSize: 19, fontWeight: 500, margin: '10px 0 6px', letterSpacing: '-.015em', overflowWrap: 'anywhere' }}>{m.title}</div>
                 <div className="mtg-meta">
                   <span><b>{m.duration_min} min</b></span>
                   {m.location && <span>{m.location}</span>}
-                  {host && <span>Hosted by <b>{host}</b></span>}
+                  {m.scope === 'general' ? <span>Hosted by <b>ADITH general group</b></span> : host && <span>Hosted by <b>{host}</b></span>}
                 </div>
               </div>
             </Link>); })}
@@ -86,16 +92,18 @@ export default async function Meetings({ params, searchParams }: { params: Promi
           <div className="mtg-card" style={{ padding: 28 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'start' }}>
               <div style={{ minWidth: 0 }}>
-                <span className={`mtg-chip ${selStatus.key}`}><i />{selStatus.label}</span>
+                <span className={`mtg-chip ${selStatus.key}`}><i />{selStatus.label}</span>{selGeneral && <> <span className="mtg-chip">General group meeting</span></>}
                 <h2 style={{ fontSize: 32, margin: '14px 0 0', overflowWrap: 'anywhere' }}>{sel.title}</h2>
                 <div className="mtg-meta" style={{ marginTop: 12 }}>
                   <span><LocalTime iso={sel.starts_at} /></span>
                   <span><b>{sel.duration_min} minutes</b></span>
                   <span>{sel.location ?? 'No room set'}</span>
-                  {hostName && <span className="mtg-host"><span className="av" aria-hidden="true">{initials(hostName)}</span>Hosted by <b>{hostName}</b></span>}
+                  {selGeneral
+                    ? <span className="mtg-host"><span className="av" aria-hidden="true">AD</span>Hosted by <b>ADITH general group</b>{hostName ? <> · called by <b>{hostName}</b></> : null}</span>
+                    : hostName && <span className="mtg-host"><span className="av" aria-hidden="true">{initials(hostName)}</span>Hosted by <b>{hostName}</b></span>}
                 </div>
               </div>
-              {(sel.created_by === user?.id || canManage) && <form action={deleteMeeting.bind(null, slug, sel.id)}><button className="pb">Delete</button></form>}
+              {canManageSel && <form action={deleteMeeting.bind(null, slug, sel.id)}><button className="pb">Delete</button></form>}
             </div>
             {sel.ended_at ? <div className="mtg-panel mut" style={{ marginTop: 24, fontSize: 14 }}>This meeting has ended. Its agenda, action items and minutes stay below.</div> : (
               <div className="mtg-panel" style={{ marginTop: 24 }}>
@@ -105,8 +113,8 @@ export default async function Meetings({ params, searchParams }: { params: Promi
                   <CopyText text={`${origin}/meet/${sel.room_code}`} label="Copy link" />
                 </div>
                 <div className="mtg-link"><code>{origin}/meet/{sel.room_code}</code></div>
-                <div className="mut" style={{ fontSize: 13, marginTop: 12 }}>{sel.join_access === 'signed_in' ? 'Anyone who is signed in and has the link can join.' : `Only people at ${company.name} can join.`} The room opens 30 minutes before the start.</div>
-                {(sel.created_by === user?.id || canManage) && (
+                <div className="mut" style={{ fontSize: 13, marginTop: 12 }}>{sel.join_access === 'signed_in' ? 'Anyone who is signed in and has the link can join.' : sel.join_access === 'link' ? 'Anyone with the link can join, including guests.' : selGeneral ? 'Everyone at ADITH can join this general group meeting.' : `Only people at ${company.name} can join.`} The room opens 30 minutes before the start.</div>
+                {canManageSel && (
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--mtg-bd)' }}>
                     <form action={setMeetingAccess.bind(null, slug, sel.id)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <label htmlFor="acc" className="sr">Who can join</label>

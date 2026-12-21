@@ -249,6 +249,12 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 .ws .mtg .npd[open]>.npf{border:1px solid var(--mtg-bd2);box-shadow:var(--mtg-sh);padding:22px}
 @media (max-width:640px){.mtg-room{padding:20px}.mtg-notice{padding:32px 22px}.mtg-item{padding:16px;gap:13px}.mtg-date{width:52px;height:58px}}
 @media (prefers-reduced-motion:reduce){.mtg *{animation:none!important;transition:none!important}.mtg-item:hover{transform:none}}
+/* Shared screen stage: the presentation takes the wide column on desktop and
+   the full width on phone, with people below it — never squeezed beside it. */
+.mtg-stage{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}
+.mtg-stage-screen{grid-column:1;min-width:0}
+.mtg-stage-people{display:grid;gap:12px;grid-column:2;grid-row:1/span 4;align-content:start;min-width:0}
+@media (max-width:760px){.mtg-stage{grid-template-columns:minmax(0,1fr)}.mtg-stage-screen{grid-column:1}.mtg-stage-people{grid-column:1;grid-row:auto;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}}
 /* Floating live-meeting bar: follows Samuel across workspace pages while the
    call stays connected. Bottom-right on desktop, full-width above the bottom
    nav on phone; collapsible to just its header row. */

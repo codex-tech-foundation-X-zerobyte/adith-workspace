@@ -1,7 +1,7 @@
 /* ADITH Workspace service worker: offline shell, network-first pages.
    Authenticated workspace data is never cached: only static assets and the
    public offline page are stored. */
-const CACHE = 'adith-shell-v3';
+const CACHE = 'adith-shell-v4';
 const SHELL = ['/offline', '/icons/192', '/icons/512', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -22,11 +22,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   // Never cache API/auth/workspace data responses.
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/hq') || url.pathname.startsWith('/c/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/hq') || url.pathname.startsWith('/c/') || url.pathname.startsWith('/meet/')) return;
 
   if (request.mode === 'navigate') {
     // Public pages: network first, cached copy when slow/offline, offline page last.
-    const cacheable = !['/login', '/workspace'].includes(url.pathname);
+    const cacheable = !['/login', '/workspace'].includes(url.pathname) && !url.pathname.startsWith('/meet/');
     event.respondWith(
       fetch(request).then((res) => {
         if (cacheable && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(request, copy)); }

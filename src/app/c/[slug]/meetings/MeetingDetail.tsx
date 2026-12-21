@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { initials } from '@/components/ws/Bits';
-import { addActionInline, meetingLiveState, saveNotesInline, toggleActionInline } from './actions';
+import { meetingLive } from '@/lib/meetingLiveClient';
 
 export type MeetingAction = { id: string; title: string; assignee_id: string | null; due_date: string | null; done: boolean };
 
@@ -48,9 +48,9 @@ export default function MeetingDetail({ slug, meetingId, initialNotes, initialAc
     let off = false;
     const tick = async () => {
       if (document.visibilityState !== 'visible') return;
-      const r = await meetingLiveState(slug, meetingId).catch(() => null);
-      if (off || !r?.ok) return;
-      setActions((cur) => (JSON.stringify(cur) === JSON.stringify(r.actions) ? cur : r.actions));
+      const r = await meetingLive({ op: 'detail-state', id: meetingId }).catch(() => null);
+      if (off || !r?.ok || !r.actions || r.notes === undefined) return;
+      setActions((cur) => (JSON.stringify(cur) === JSON.stringify(r.actions) ? cur : r.actions!));
       if (r.notes !== savedRef.current) {
         setSavedNotes(r.notes);
         if (!dirtyRef.current) setNotes(r.notes);
@@ -68,7 +68,7 @@ export default function MeetingDetail({ slug, meetingId, initialNotes, initialAc
 
   const save = async () => {
     setBusy(true); setMsg('');
-    const r = await saveNotesInline(slug, meetingId, notes);
+    const r = await meetingLive({ op: 'detail-notes', id: meetingId, notes });
     setBusy(false);
     if (r.ok) {
       setSavedNotes(notes);
@@ -81,7 +81,7 @@ export default function MeetingDetail({ slug, meetingId, initialNotes, initialAc
     e.preventDefault();
     if (!newTitle.trim() || busy) return;
     setBusy(true);
-    const r = await addActionInline(slug, meetingId, newTitle.trim(), due || null);
+    const r = await meetingLive({ op: 'detail-add-action', id: meetingId, title: newTitle.trim(), due: due || null });
     setBusy(false);
     if (r.ok && r.action) { setActions((cur) => [...cur, r.action!]); setNewTitle(''); setDue(''); setMsg(''); }
     else setMsg(r.error ?? 'That was not saved.');
@@ -89,7 +89,7 @@ export default function MeetingDetail({ slug, meetingId, initialNotes, initialAc
 
   const toggle = async (a: MeetingAction) => {
     setActions((cur) => cur.map((x) => (x.id === a.id ? { ...x, done: !x.done } : x)));
-    const r = await toggleActionInline(slug, meetingId, a.id, !a.done);
+    const r = await meetingLive({ op: 'detail-toggle-action', id: meetingId, actionId: a.id, done: !a.done });
     if (!r.ok) {
       setActions((cur) => cur.map((x) => (x.id === a.id ? { ...x, done: a.done } : x)));
       setMsg(r.error ?? 'That was not saved.');

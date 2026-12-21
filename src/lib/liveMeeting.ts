@@ -6,6 +6,7 @@ export type LiveMeeting = {
   title: string;
   company: string;
   slug?: string; // company workspace slug, for navigation links
+  scope?: string; // 'general' = general group meeting (ADITH general group, no company)
   isHost: boolean;
   me: { id: string; name: string } | null; // null = guest
   guestName?: string;

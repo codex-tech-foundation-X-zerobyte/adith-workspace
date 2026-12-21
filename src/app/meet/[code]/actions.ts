@@ -1,5 +1,5 @@
 'use server';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { createClient } from '@/lib/supabase/server';
 import { adminClient } from '@/lib/supabase/admin';
 
@@ -58,7 +58,10 @@ export async function getMeetingToken(code: string, guestName?: string, waitKey?
   const room = `meeting-${meetingId}`;
   try { await new RoomServiceClient(lk.http, lk.key, lk.secret).createRoom({ name: room, maxParticipants: 100, emptyTimeout: 600, departureTimeout: 30 }); } catch { /* already exists */ }
   const at = new AccessToken(lk.key, lk.secret, { identity, name, ttl: '6h', metadata: JSON.stringify({ guest, host: isHost }) });
-  at.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true, canUpdateOwnMetadata: true });
+  // Publish sources are named explicitly, screen share included, so sharing
+  // can never be refused by an implicit grant default.
+  at.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: true, canUpdateOwnMetadata: true,
+    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] });
   return { ok: true, token: await at.toJwt(), url: lk.url, identity, name, isHost, guest };
 }
 

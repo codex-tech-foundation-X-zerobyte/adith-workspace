@@ -1,17 +1,17 @@
 'use client';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { DisconnectReason, Room, RoomEvent, Track, VideoPresets, type Participant } from 'livekit-client';
+import { DisconnectReason, Room, RoomEvent, ScreenSharePresets, Track, VideoPresets, type Participant } from 'livekit-client';
 import { canPickSpeaker, describeMediaError, getLocalMedia, listDevices, stopStream, type Devices } from '@/lib/rtc';
 import Link from 'next/link';
-import { getMeetingToken, hostDecide, hostEndRoom, hostMuteAll, hostRemove, hostSetControls, hostWaiting } from '@/app/meet/[code]/actions';
-import { liveMeetingContext, quickMeetingAction, quickMeetingDecision, quickMeetingNote } from '@/app/meeting-live-actions';
+import { getMeetingToken, hostDecide, hostEndRoom, hostMuteAll, hostRemove, hostSetControls } from '@/app/meet/[code]/actions';
+import { meetingLive } from '@/lib/meetingLiveClient';
 import type { LiveMeeting } from '@/lib/liveMeeting';
 
 // A voice and video meeting that holds many people. Everyone sends one stream to a LiveKit media server, which passes it on,
 // so a room is not limited by how many connections one laptop can hold. Video is only fetched for the people on screen
 // (adaptive streaming), everyone is always heard, and big rooms are paged.
 
-type Meeting = { id: string; title: string; company: string; is_host: boolean; access: string; locked?: boolean; waiting_room?: boolean };
+type Meeting = { id: string; title: string; company: string; scope?: string; is_host: boolean; access: string; locked?: boolean; waiting_room?: boolean };
 type Phase = 'lobby' | 'waiting' | 'in' | 'left' | 'ended';
 type Chat = { id: number; from: string; text: string; mine: boolean };
 
@@ -23,7 +23,7 @@ const Tile = memo(function Tile({ p, screen, big, speaking, hand, micOn, camOn }
   const ref = useRef<HTMLVideoElement>(null);
   const pub = p.getTrackPublication(screen ? Track.Source.ScreenShare : Track.Source.Camera);
   const track = pub?.track, shown = !!track && !pub?.isMuted && (screen || camOn);
-  useEffect(() => { const el = ref.current; if (!el || !track || !shown) return; track.attach(el); return () => { track.detach(el); }; }, [track, shown]);
+  useEffect(() => { const el = ref.current; if (!el || !track || !shown) return; track.attach(el); void el.play().catch(() => {}); return () => { track.detach(el); }; }, [track, shown]);
   const name = p.name || p.identity;
   return (
     <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: 'var(--gh)', border: `2px solid ${speaking ? 'var(--ac)' : 'var(--mtg-bd)'}`, aspectRatio: big ? '16 / 9' : '4 / 3', minHeight: 0, display: 'grid', placeItems: 'center' }}>
@@ -37,12 +37,80 @@ const Tile = memo(function Tile({ p, screen, big, speaking, hand, micOn, camOn }
 });
 
 // remote sound: always attached for everyone, whether or not their picture is on screen
-function Sound({ p }: { p: Participant }) {
+const Sound = memo(function Sound({ p }: { p: Participant }) {
   const ref = useRef<HTMLAudioElement>(null);
   const track = p.getTrackPublication(Track.Source.Microphone)?.track;
   useEffect(() => { const el = ref.current; if (!el || !track) return; track.attach(el); return () => { track.detach(el); }; }, [track]);
   return <audio ref={ref} autoPlay />;
-}
+});
+
+// The floating bar's clock ticks every second inside its own component, so
+// it can never re-render the bar (or the note being typed in it).
+const BarClock = memo(function BarClock({ joinedAt, startsAt, durationMin, waiting }: {
+  joinedAt?: number; startsAt?: string; durationMin?: number; waiting: boolean;
+}) {
+  const [, setNow] = useState(0);
+  useEffect(() => { const t = setInterval(() => setNow((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  if (waiting) return <span className="mtg-bar-clock">waiting for host</span>;
+  const elapsed = joinedAt ? Math.max(0, Math.floor((Date.now() - joinedAt) / 1000)) : 0;
+  const clock = `${String(Math.floor(elapsed / 3600)).padStart(2, '0')}:${String(Math.floor(elapsed / 60) % 60).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
+  const remain = startsAt && durationMin ? Math.round((new Date(startsAt).getTime() + durationMin * 60000 - Date.now()) / 60000) : null;
+  return <span className="mtg-bar-clock">{clock}{remain !== null && remain >= 0 ? ` · ${remain} min left` : ''}</span>;
+});
+
+// Quick-document from the floating bar. Own state, memoised: room updates
+// (speaking, joining, the clock) never re-render the text being typed.
+const QuickDoc = memo(function QuickDoc({ code }: { code: string }) {
+  const [kind, setKind] = useState<'note' | 'decision' | 'action' | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    if (!kind || busy) return;
+    setBusy(true); setMsg('');
+    const r = await meetingLive({ op: kind, code, text });
+    setBusy(false);
+    if (r.ok) { setText(''); setMsg(kind === 'note' ? 'Note added to the meeting minutes.' : kind === 'action' ? 'Action item added to the meeting.' : 'Decision recorded.'); }
+    else setMsg(r.error ?? 'That was not saved.');
+  };
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Document into this meeting">
+        {([['note', 'Add note'], ['decision', 'Add decision'], ['action', 'Add action item']] as const).map(([k, label]) => (
+          <button key={k} type="button" className={`pill2${kind === k ? ' on' : ''}`} aria-pressed={kind === k}
+            onClick={() => { setKind(kind === k ? null : k); setMsg(''); }}>{label}</button>))}
+      </div>
+      {kind && (
+        <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+          <label className="sr" htmlFor="live-doc">{kind === 'note' ? 'Meeting note' : kind === 'decision' ? 'Decision' : 'Action item'}</label>
+          <textarea id="live-doc" rows={3} value={text} maxLength={4000} autoFocus onChange={(e) => setText(e.target.value)}
+            placeholder={kind === 'note' ? 'Write it into the meeting minutes…' : kind === 'decision' ? 'What was decided?' : 'What must be done, and by whom?'} />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="pb pri" type="submit" disabled={busy || text.trim().length < 2} style={{ height: 38 }}>{busy ? 'Saving…' : 'Save to meeting'}</button>
+            {msg && <span role="status" style={{ fontSize: 13, color: msg.includes('not') || msg.includes('cannot') || msg.includes('No connection') ? 'var(--no)' : 'var(--ac)' }}>{msg}</span>}
+          </div>
+        </form>)}
+      {!kind && msg && <p role="status" style={{ fontSize: 13, color: 'var(--ac)', margin: '10px 0 0' }}>{msg}</p>}
+    </div>);
+});
+
+// Chat list + input. The input keeps its own state so room updates never
+// re-render the message being typed.
+const ChatPanel = memo(function ChatPanel({ chat, onSend }: { chat: Chat[]; onSend: (text: string) => Promise<boolean> }) {
+  const [msg, setMsg] = useState('');
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await onSend(msg)) setMsg('');
+  };
+  return (
+    <>
+      <div role="log" aria-live="polite" style={{ overflowY: 'auto', padding: 14, flex: 1, display: 'grid', gap: 10, alignContent: 'start' }}>
+        {chat.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>Messages here are seen by everyone in the meeting and are not saved.</p>}
+        {chat.map((c) => <div key={c.id} style={{ justifySelf: c.mine ? 'end' : 'start', maxWidth: '90%' }}><div className="mut" style={{ fontSize: 11, marginBottom: 3 }}>{c.from}</div><div style={{ padding: '8px 12px', borderRadius: 12, fontSize: 14, background: c.mine ? 'var(--ac)' : 'var(--gh)', color: c.mine ? 'var(--acink)' : 'inherit', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{c.text}</div></div>)}
+      </div>
+      <form onSubmit={submit} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--mtg-bd)' }}><label htmlFor="mc" className="sr">Message</label><input id="mc" className="in" style={{ flex: 1, height: 40 }} value={msg} maxLength={500} onChange={(e) => setMsg(e.target.value)} placeholder="Message everyone" autoComplete="off" /><button className="pb pri" style={{ height: 40 }} type="submit" disabled={!msg.trim()}>Send</button></form>
+    </>);
+});
 
 type RoomProps = {
   code: string; meeting: Meeting; me: { id: string; name: string } | null; guestsAllowed: boolean; link: string;
@@ -50,11 +118,12 @@ type RoomProps = {
   // autoJoin = reconnect straight into the call (reload / returning), the rest
   // is the saved descriptor so the bar can show time and workspace links.
   minimized?: boolean; autoJoin?: boolean; initialGuestName?: string; initialMic?: boolean; initialCam?: boolean;
-  slug?: string; joinedAt?: number; startsAt?: string; durationMin?: number;
+  slug?: string; scope?: string; joinedAt?: number; startsAt?: string; durationMin?: number;
   onJoined?: (patch: Partial<LiveMeeting>) => void; onExit?: () => void;
 };
 
-export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, minimized, autoJoin, initialGuestName, initialMic, initialCam, slug, joinedAt, startsAt, durationMin, onJoined, onExit }: RoomProps) {
+export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, minimized, autoJoin, initialGuestName, initialMic, initialCam, slug, scope, joinedAt, startsAt, durationMin, onJoined, onExit }: RoomProps) {
+  const general = scope === 'general' || meeting.scope === 'general';
   const [phase, setPhase] = useState<Phase>('lobby');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -75,15 +144,10 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   const joinGen = useRef(0);
   const [chat, setChat] = useState<Chat[]>([]);
   const [unread, setUnread] = useState(0);
-  const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState(false);
   const [host, setHost] = useState(meeting.is_host);
-  const [docKind, setDocKind] = useState<'note' | 'decision' | 'action' | null>(null);
-  const [docText, setDocText] = useState('');
-  const [docBusy, setDocBusy] = useState(false);
-  const [docMsg, setDocMsg] = useState('');
   const [barOpen, setBarOpen] = useState(true);
-  const [, setClock] = useState(0);
+  const [shareBusy, setShareBusy] = useState(false);
   const exitRef = useRef(onExit); exitRef.current = onExit;
   const joinedRef = useRef(onJoined); joinedRef.current = onJoined;
   const [canShare, setCanShare] = useState(false);
@@ -97,25 +161,36 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
 
   useEffect(() => { setCanShare(typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'); }, []);
   useEffect(() => { panelRef.current = panel; if (panel === 'chat') setUnread(0); }, [panel]);
+  // Room updates are coalesced, and speaking changes only count when the
+  // set of speakers actually changes. ActiveSpeakersChanged fires many
+  // times a second while anyone talks; re-rendering the room for each one
+  // made the page feel like it was refreshing and broke phone typing.
+  const speakersRef = useRef('');
   const bump = useCallback(() => {
     const now = Date.now();
-    if (now - lastBump.current < 250) { // at most 4 room updates a second
-      if (!raf.current) raf.current = window.setTimeout(() => { raf.current = 0; lastBump.current = Date.now(); setTick((t) => t + 1); }, 250);
+    if (now - lastBump.current < 400) {
+      if (!raf.current) raf.current = window.setTimeout(() => { raf.current = 0; lastBump.current = Date.now(); setTick((t) => t + 1); }, 400);
       return;
     }
     lastBump.current = now; setTick((t) => t + 1);
   }, []);
+  const bumpSpeakers = useCallback((speakers: Participant[]) => {
+    const key = speakers.map((p) => p.identity).sort().join(',');
+    if (key === speakersRef.current) return;
+    speakersRef.current = key; bump();
+  }, [bump]);
 
   // The host learns who is waiting (and sees the lock and waiting-room switches if another host changes them).
   useEffect(() => {
     if (phase !== 'in' || !host) return;
     let off = false;
     const tick = async () => {
-      const r = await hostWaiting(code); if (off || !r.ok) return;
-      setWaitList((cur) => (JSON.stringify(cur) === JSON.stringify(r.list) ? cur : r.list));
+      if (document.visibilityState !== 'visible') return;
+      const r = await meetingLive({ op: 'waiting', code }); if (off || !r.ok || !r.list) return;
+      setWaitList((cur) => (JSON.stringify(cur) === JSON.stringify(r.list) ? cur : r.list!));
       if (r.locked !== undefined && r.waiting !== undefined) setCtl((cur) => (cur.locked === r.locked && cur.waiting === r.waiting ? cur : { locked: !!r.locked, waiting: !!r.waiting }));
     };
-    void tick(); const t = setInterval(tick, 4000);
+    void tick(); const t = setInterval(tick, 5000);
     return () => { off = true; clearInterval(t); };
   }, [phase, host, code]);
 
@@ -161,7 +236,16 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
       ...(pickSpk ? { audioOutput: { deviceId: pickSpk } } : {}),
     });
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted,
-      RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ActiveSpeakersChanged, RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantNameChanged]) rm.on(ev, bump);
+      RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantNameChanged]) rm.on(ev, bump);
+    rm.on(RoomEvent.ActiveSpeakersChanged, bumpSpeakers);
+    rm.on(RoomEvent.LocalTrackPublished, (pub) => {
+      if (pub.source === Track.Source.ScreenShare) { setShareBusy(false); setError(''); setNote('You are sharing your screen. Everyone in the meeting can see it.'); }
+      bump();
+    });
+    rm.on(RoomEvent.LocalTrackUnpublished, (pub) => {
+      if (pub.source === Track.Source.ScreenShare) { setShareBusy(false); setNote('Screen sharing stopped.'); }
+      bump();
+    });
     rm.on(RoomEvent.Reconnecting, () => setConn('reconnecting')).on(RoomEvent.Reconnected, () => { setConn('connected'); bump(); });
     rm.on(RoomEvent.MediaDevicesError, (e) => setError(describeMediaError(e, true)));
     rm.on(RoomEvent.DataReceived, (payload, p) => {
@@ -183,7 +267,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
     catch { setError('Could not reach the call service. Check your connection and try again.'); setBusy(false); void acquire(true); return; }
     room.current = rm; setPhase('in'); setBusy(false); setNote(''); void listDevices().then(setDevs);
     joinedRef.current?.({ isHost: r.isHost, wantMic, wantCam, guestName: me ? undefined : guestName.trim() });
-    if (me) void liveMeetingContext(code).then((c) => { if (c.ok) joinedRef.current?.({ slug: c.slug, startsAt: c.startsAt, durationMin: c.durationMin }); }).catch(() => {});
+    if (me) void meetingLive({ op: 'context', code }).then((c) => { if (c.ok) joinedRef.current?.({ slug: c.slug, scope: c.scope, startsAt: c.startsAt, durationMin: c.durationMin }); }).catch(() => {});
     void rm.startAudio().catch(() => { /* needs a click: the Join button was one */ });
     try { await rm.localParticipant.setMicrophoneEnabled(wantMic); } catch (e) { setError(describeMediaError(e, false)); }
     if (wantCam) { try { await rm.localParticipant.setCameraEnabled(true); } catch (e) { setError(describeMediaError(e, true)); } }
@@ -197,24 +281,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
     void join();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoJoin]);
-  // clock for the floating bar
-  useEffect(() => {
-    if (!minimized) return;
-    const t = setInterval(() => setClock((c) => c + 1), 1000);
-    return () => clearInterval(t);
-  }, [minimized]);
-
   const rm = room.current, local = rm?.localParticipant;
-  const saveDoc = async () => {
-    if (!docKind || docBusy) return;
-    setDocBusy(true); setDocMsg('');
-    const r = docKind === 'note' ? await quickMeetingNote(code, docText)
-      : docKind === 'action' ? await quickMeetingAction(code, docText)
-      : await quickMeetingDecision(code, docText.split('\n')[0] ?? docText, docText);
-    setDocBusy(false);
-    if (r.ok) { setDocText(''); setDocMsg(docKind === 'note' ? 'Note added to the meeting minutes.' : docKind === 'action' ? 'Action item added to the meeting.' : 'Decision recorded.'); }
-    else setDocMsg(r.error ?? 'That was not saved.');
-  };
   const leave = () => { exitRef.current?.(); rm?.disconnect(); };
   const cancelWait = () => { joinGen.current++; if (waitTimer.current) clearTimeout(waitTimer.current); waitTimer.current = null; setPhase('lobby'); setBusy(false); };
   const choose = async (kind: 'mic' | 'cam' | 'spk', id: string) => {
@@ -227,17 +294,54 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   const decide = async (id: string, admit: boolean) => { const r = await hostDecide(code, id, admit); setWaitList((w) => w.filter((x) => x.id !== id)); if (!r.ok) setNote(r.error ?? ''); };
   const toggleMic = async () => { try { await local?.setMicrophoneEnabled(!local.isMicrophoneEnabled); } catch (e) { setError(describeMediaError(e, false)); } bump(); };
   const toggleCam = async () => { try { await local?.setCameraEnabled(!local.isCameraEnabled); } catch (e) { setError(describeMediaError(e, true)); } bump(); };
+  // Screen sharing: explicit capture/publish settings (readable text, no
+  // simulcast layers shrinking it), a busy state, and a clear message for
+  // every failure. Nothing fails silently: a blocked permission, a cancelled
+  // picker and an unsupported browser each say what to do next. Stopping
+  // from the browser's own bar is picked up by LocalTrackUnpublished.
   const toggleShare = async () => {
-    try { await local?.setScreenShareEnabled(!local.isScreenShareEnabled, { audio: false }); }
-    catch (e) { const n = e instanceof DOMException ? e.name : ''; if (n !== 'NotAllowedError' && n !== 'AbortError') setError('Could not start screen sharing.'); }
-    bump();
+    if (!local || shareBusy) return;
+    if (local.isScreenShareEnabled) {
+      setShareBusy(true);
+      try { await local.setScreenShareEnabled(false); setNote('Screen sharing stopped.'); }
+      catch { setError('Could not stop screen sharing. Try the browser\'s own Stop sharing button.'); }
+      setShareBusy(false); bump(); return;
+    }
+    if (!window.isSecureContext || typeof navigator.mediaDevices?.getDisplayMedia !== 'function') {
+      setError('This browser cannot share its screen. Screen sharing works in Chrome or Edge on a computer; on this device you can still watch, talk and use chat.');
+      return;
+    }
+    setShareBusy(true); setError(''); setNote('Choose what to share in the browser window that opens…');
+    try {
+      await local.setScreenShareEnabled(true,
+        { audio: false, resolution: ScreenSharePresets.h1080fps15.resolution, contentHint: 'detail' },
+        { screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 }, simulcast: false });
+      if (!local.isScreenShareEnabled) throw new Error('not-published');
+      setNote('You are sharing your screen. Everyone in the meeting can see it.');
+    } catch (e) {
+      const n = e instanceof DOMException ? e.name : '';
+      setNote('');
+      setError(n === 'NotAllowedError' || n === 'SecurityError'
+        ? 'Screen sharing was blocked or cancelled. Press Share screen again and choose a screen or window, and allow sharing if the browser asks.'
+        : n === 'NotSupportedError'
+          ? 'This browser cannot share its screen. Screen sharing works in Chrome or Edge on a computer; on this device you can still watch, talk and use chat.'
+          : n === 'NotReadableError' || n === 'AbortError'
+            ? 'The screen could not be captured. Close anything else that is recording or sharing, then press Share screen again.'
+            : 'Could not start screen sharing. Check your connection and press Share screen again.');
+    }
+    setShareBusy(false); bump();
   };
   const toggleHand = async () => { await local?.setAttributes({ hand: local.attributes?.hand === '1' ? '' : '1' }); bump(); };
-  const sendChat = async (e: React.FormEvent) => {
-    e.preventDefault(); const text = msg.trim().slice(0, 500); if (!text || !local) return;
-    try { await local.publishData(enc.encode(JSON.stringify({ t: 'chat', text })), { reliable: true }); setChat((c) => [...c.slice(-199), { id: ++chatId.current, from: 'You', text, mine: true }]); setMsg(''); }
-    catch { setError('Your message was not sent.'); }
-  };
+  const sendChat = useCallback(async (raw: string): Promise<boolean> => {
+    const text = raw.trim().slice(0, 500);
+    const lp = room.current?.localParticipant;
+    if (!text || !lp) return false;
+    try {
+      await lp.publishData(enc.encode(JSON.stringify({ t: 'chat', text })), { reliable: true });
+      setChat((c) => [...c.slice(-199), { id: ++chatId.current, from: 'You', text, mine: true }]);
+      return true;
+    } catch { setError('Your message was not sent.'); return false; }
+  }, []);
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError('Could not copy. Select the link and copy it.'); } };
   const muteAll = async () => { const r = await hostMuteAll(code); setError(r.ok ? '' : r.error ?? ''); if (r.ok) setNote(`Muted ${r.muted ?? 0} ${r.muted === 1 ? 'person' : 'people'}.`); };
   const remove = async (p: Participant) => { if (!window.confirm(`Remove ${p.name || 'this person'} from the meeting?`)) return; const r = await hostRemove(code, p.identity); if (!r.ok) setError(r.error ?? ''); };
@@ -261,13 +365,12 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   if (minimized && (phase === 'in' || phase === 'waiting')) {
     const count = rm ? rm.remoteParticipants.size + 1 : 1;
     const micOn = !!local?.isMicrophoneEnabled, camOn = !!local?.isCameraEnabled;
-    const elapsed = joinedAt ? Math.max(0, Math.floor((Date.now() - joinedAt) / 1000)) : 0;
-    const clock = `${String(Math.floor(elapsed / 3600)).padStart(2, '0')}:${String(Math.floor(elapsed / 60) % 60).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
-    const remain = startsAt && durationMin ? Math.round((new Date(startsAt).getTime() + durationMin * 60000 - Date.now()) / 60000) : null;
     const wsLinks = slug ? [
       ['Documents', `/c/${slug}/documents`], ['Tasks', `/c/${slug}/tasks`], ['Decisions', `/c/${slug}/decisions`],
       ['My department', `/c/${slug}/department`], ['Overview', `/c/${slug}`],
-    ] as const : [['Workspace', '/workspace']] as const;
+    ] as const : general
+      ? [['General meetings', '/hq/meetings'], ['Workspace', '/workspace']] as const
+      : [['Workspace', '/workspace']] as const;
     return (
       <div className="mtg mtg-bar-wrap" role="region" aria-label={`Live meeting: ${meeting.title}`}>
         {rm && Array.from(rm.remoteParticipants.values()).map((p) => <Sound key={p.identity} p={p} />)}
@@ -275,38 +378,20 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
           <button type="button" className="mtg-bar-head" onClick={() => setBarOpen(!barOpen)} aria-expanded={barOpen}>
             <span className="mtg-chip live"><i />{phase === 'waiting' ? 'Waiting' : 'Live'}</span>
             <span className="mtg-bar-title">{meeting.title}</span>
-            <span className="mtg-bar-clock">{phase === 'waiting' ? 'waiting for host' : `${clock}${remain !== null && remain >= 0 ? ` · ${remain} min left` : ''}`}</span>
+            <BarClock joinedAt={joinedAt} startsAt={startsAt} durationMin={durationMin} waiting={phase === 'waiting'} />
             <span aria-hidden="true" style={{ color: 'var(--mut)' }}>{barOpen ? '▾' : '▸'}</span>
           </button>
           {barOpen && (
             <div className="mtg-bar-body">
               <div className="mtg-meta">
                 <span><b>{count}</b> {count === 1 ? 'person' : 'people'} in the meeting</span>
-                <span>{meeting.company}</span>
+                <span>{general ? 'General group meeting · ADITH general group' : meeting.company}</span>
                 {conn === 'reconnecting' && <span style={{ color: 'var(--warn)' }}>Reconnecting…</span>}
               </div>
               <nav className="mtg-bar-links" aria-label="Workspace pages">
                 {wsLinks.map(([label, href]) => <Link key={href} className="pill2" href={href}>{label}</Link>)}
               </nav>
-              {me && (
-                <div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Document into this meeting">
-                    {([['note', 'Add note'], ['decision', 'Add decision'], ['action', 'Add action item']] as const).map(([k, label]) => (
-                      <button key={k} type="button" className={`pill2${docKind === k ? ' on' : ''}`} aria-pressed={docKind === k}
-                        onClick={() => { setDocKind(docKind === k ? null : k); setDocMsg(''); }}>{label}</button>))}
-                  </div>
-                  {docKind && (
-                    <form onSubmit={(e) => { e.preventDefault(); void saveDoc(); }} style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                      <label className="sr" htmlFor="live-doc">{docKind === 'note' ? 'Meeting note' : docKind === 'decision' ? 'Decision' : 'Action item'}</label>
-                      <textarea id="live-doc" rows={3} value={docText} maxLength={4000} autoFocus onChange={(e) => setDocText(e.target.value)}
-                        placeholder={docKind === 'note' ? 'Write it into the meeting minutes…' : docKind === 'decision' ? 'What was decided?' : 'What must be done, and by whom?'} />
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <button className="pb pri" type="submit" disabled={docBusy || docText.trim().length < 2} style={{ height: 38 }}>{docBusy ? 'Saving…' : 'Save to meeting'}</button>
-                        {docMsg && <span role="status" style={{ fontSize: 13, color: docMsg.includes('not') || docMsg.includes('cannot') ? 'var(--no)' : 'var(--ac)' }}>{docMsg}</span>}
-                      </div>
-                    </form>)}
-                  {!docKind && docMsg && <p role="status" style={{ fontSize: 13, color: 'var(--ac)', margin: '10px 0 0' }}>{docMsg}</p>}
-                </div>)}
+              {me && <QuickDoc code={code} />}
               <div className="mtg-bar-actions">
                 <Link className="pb pri" href={`/meet/${code}`} style={{ height: 38 }}>Back to meeting</Link>
                 {phase === 'in' && <button className="pb" type="button" style={{ height: 38 }} aria-pressed={!micOn} onClick={toggleMic}>{micOn ? 'Mute' : 'Unmute'}</button>}
@@ -325,7 +410,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   if (phase === 'left' || phase === 'ended') return (
     <div className="mtg" style={{ ...wrap, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div className="mtg-notice">
-      <span className="mtg-chip"><i />{meeting.company}</span>
+      <span className="mtg-chip"><i />{general ? 'General group meeting' : meeting.company}</span>
       <h1 style={{ fontSize: 30, margin: 0 }}>{phase === 'ended' ? 'The meeting has ended' : 'You left the meeting'}</h1>
       {phase === 'left' && <p className="mut" style={{ margin: 0 }}>{note || 'You can come back with the same link while it is still open.'}</p>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -338,7 +423,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
     <div className="mtg" style={{ ...wrap, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div className="mtg-notice">
       <span className="mtg-chip soon"><i />Waiting room</span>
-      <div className="mono mut">{meeting.company}</div>
+      <div className="mono mut">{general ? 'General group meeting · ADITH general group' : meeting.company}</div>
       <h1 style={{ fontSize: 30, margin: 0 }}>{meeting.title}</h1>
       <p role="status" style={{ margin: 0 }}>Waiting for the host to let you in…</p>
       <p className="mut" style={{ margin: 0, fontSize: 14, maxWidth: 420 }}>Keep this page open. You will join automatically as soon as you are admitted.</p>
@@ -367,7 +452,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
           </div>
         </div>
         <div style={{ display: 'grid', gap: 14 }}>
-          <div><span className="mtg-chip live"><i />{meeting.company}</span><h1 style={{ fontSize: 32, margin: '14px 0 0', letterSpacing: '-.02em' }}>{meeting.title}</h1></div>
+          <div><span className="mtg-chip live"><i />{general ? 'General group meeting' : meeting.company}</span><h1 style={{ fontSize: 32, margin: '14px 0 0', letterSpacing: '-.02em' }}>{meeting.title}</h1></div>
           {me ? <p className="mut" style={{ margin: 0, fontSize: 14 }}>Joining as {me.name}.</p> : (
             <div style={{ display: 'grid', gap: 6 }}>
               <label className="mono mut" htmlFor="gname">Your name</label>
@@ -399,24 +484,32 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   return (
     <div className="mtg" style={wrap}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 18px', borderBottom: '1px solid var(--mtg-bd)', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 200px', minWidth: 0 }}><div style={{ fontSize: 17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meeting.title}</div><div className="mut" style={{ fontSize: 12 }}>{meeting.company} · {total} {total === 1 ? 'person' : 'people'}</div></div>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}><div style={{ fontSize: 17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meeting.title}</div><div className="mut" style={{ fontSize: 12 }}>{general ? 'General group meeting · ADITH general group' : meeting.company} · {total} {total === 1 ? 'person' : 'people'}{sharing ? ' · You are sharing your screen' : ''}</div></div>
         {pages > 1 && !sharer && <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}><button className="pb" style={{ height: 34 }} type="button" onClick={() => setPage(Math.max(0, pg - 1))} disabled={pg === 0} aria-label="Previous page">‹</button><span className="mut">{pg + 1} / {pages}</span><button className="pb" style={{ height: 34 }} type="button" onClick={() => setPage(Math.min(pages - 1, pg + 1))} disabled={pg >= pages - 1} aria-label="Next page">›</button></div>}
         <button className="pb" style={{ height: 36 }} type="button" onClick={copy}>{copied ? 'Link copied' : 'Copy meeting link'}</button>
       </header>
       {me && (
         <nav aria-label="Workspace pages — the meeting stays live" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 18px', borderBottom: '1px solid var(--mtg-bd)' }} className="mtg">
           <span className="mono mut">Document while you meet</span>
-          {(slug ? [['Documents', `/c/${slug}/documents`], ['Tasks', `/c/${slug}/tasks`], ['Decisions', `/c/${slug}/decisions`], ['My department', `/c/${slug}/department`], ['Overview', `/c/${slug}`]] as const : [['Workspace', '/workspace']] as const)
+          {(slug ? [['Documents', `/c/${slug}/documents`], ['Tasks', `/c/${slug}/tasks`], ['Decisions', `/c/${slug}/decisions`], ['My department', `/c/${slug}/department`], ['Overview', `/c/${slug}`]] as const : general ? [['General meetings', '/hq/meetings'], ['Workspace', '/workspace']] as const : [['Workspace', '/workspace']] as const)
             .map(([label, href]) => <Link key={href} className="pill2" href={href}>{label}</Link>)}
           <span className="mut" style={{ fontSize: 12.5 }}>Opening a page keeps you in the meeting — it follows you as a live bar.</span>
         </nav>)}
       {conn === 'reconnecting' && <p role="status" style={{ margin: 0, padding: '8px 18px', background: 'var(--gh)', color: 'var(--warn)', fontSize: 14 }}>Connection lost. Reconnecting…</p>}
       {(error || note) && <p role={error ? 'alert' : 'status'} style={{ color: error ? 'var(--no)' : 'var(--ac)', margin: '8px 18px 0', fontSize: 14 }}>{error || note}</p>}
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: 14, display: 'grid', gap: 12, alignContent: 'start', gridTemplateColumns: sharer ? 'minmax(0, 3fr) minmax(0, 1fr)' : cols }}>
-          {sharer && <div style={{ gridColumn: 1 }}><Tile p={sharer} screen big speaking={false} hand={false} micOn={sharer.isMicrophoneEnabled} camOn={sharer.isCameraEnabled} /></div>}
-          {sharing && !sharer && <div className="gl cd" style={{ gridColumn: '1 / -1', textAlign: 'center' }}>You are sharing your screen. Everyone in the meeting can see it.</div>}
-          {sharer ? <div style={{ display: 'grid', gap: 12, gridColumn: 2, gridRow: '1 / span 4', alignContent: 'start' }}>{visible.map((p) => <Tile key={p.identity} p={p} speaking={p.isSpeaking} hand={p.attributes?.hand === '1'} micOn={p.isMicrophoneEnabled} camOn={p.isCameraEnabled} />)}</div> : visible.map((p) => <Tile key={p.identity} p={p} speaking={p.isSpeaking} hand={p.attributes?.hand === '1'} micOn={p.isMicrophoneEnabled} camOn={p.isCameraEnabled} />)}
+        <main className={sharer ? 'mtg-stage' : undefined} style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: 14, display: 'grid', gap: 12, alignContent: 'start', ...(sharer ? {} : { gridTemplateColumns: cols }) }}>
+          {sharer && <div className="mtg-stage-screen"><Tile p={sharer} screen big speaking={false} hand={false} micOn={sharer.isMicrophoneEnabled} camOn={sharer.isCameraEnabled} /></div>}
+          {sharing && local && (
+            <div className="mtg-panel" style={{ gridColumn: '1 / -1', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }} role="status">
+              <div style={{ width: 180, maxWidth: '45vw', flex: 'none' }}><Tile p={local} screen speaking={false} hand={false} micOn={mic} camOn={cam} /></div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <b style={{ fontWeight: 500 }}>You are sharing your screen</b>
+                <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>Everyone in the meeting can see it, exactly as shown here.</div>
+              </div>
+              <button className="pb" type="button" onClick={toggleShare} disabled={shareBusy} style={{ color: 'var(--no)' }}>{shareBusy ? 'Stopping…' : 'Stop sharing'}</button>
+            </div>)}
+          {sharer ? <div className="mtg-stage-people">{visible.map((p) => <Tile key={p.identity} p={p} speaking={p.isSpeaking} hand={p.attributes?.hand === '1'} micOn={p.isMicrophoneEnabled} camOn={p.isCameraEnabled} />)}</div> : visible.map((p) => <Tile key={p.identity} p={p} speaking={p.isSpeaking} hand={p.attributes?.hand === '1'} micOn={p.isMicrophoneEnabled} camOn={p.isCameraEnabled} />)}
         </main>
         {panel && (
           <aside aria-label={panel === 'chat' ? 'Chat' : panel === 'devices' ? 'Devices' : 'People'} style={{ width: 'min(340px, 85vw)', borderLeft: '1px solid var(--mtg-bd)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -447,21 +540,14 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
                   {p.attributes?.hand === '1' && <span className="mtg-chip">Hand up</span>}<span className="mtg-chip">{p.isMicrophoneEnabled ? 'Mic on' : 'Muted'}</span>
                   {host && !p.isLocal && <button className="pb" style={{ height: 28, padding: '0 10px', fontSize: 12 }} type="button" onClick={() => remove(p)}>Remove</button>}</div>)}
               </div>
-            ) : (
-              <>
-                <div role="log" aria-live="polite" style={{ overflowY: 'auto', padding: 14, flex: 1, display: 'grid', gap: 10, alignContent: 'start' }}>
-                  {chat.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>Messages here are seen by everyone in the meeting and are not saved.</p>}
-                  {chat.map((c) => <div key={c.id} style={{ justifySelf: c.mine ? 'end' : 'start', maxWidth: '90%' }}><div className="mut" style={{ fontSize: 11, marginBottom: 3 }}>{c.from}</div><div style={{ padding: '8px 12px', borderRadius: 12, fontSize: 14, background: c.mine ? 'var(--ac)' : 'var(--gh)', color: c.mine ? 'var(--acink)' : 'inherit', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{c.text}</div></div>)}
-                </div>
-                <form onSubmit={sendChat} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--mtg-bd)' }}><label htmlFor="mc" className="sr">Message</label><input id="mc" className="in" style={{ flex: 1, height: 40 }} value={msg} maxLength={500} onChange={(e) => setMsg(e.target.value)} placeholder="Message everyone" autoComplete="off" /><button className="pb pri" style={{ height: 40 }} type="submit" disabled={!msg.trim()}>Send</button></form>
-              </>)}
+            ) : <ChatPanel chat={chat} onSend={sendChat} />}
           </aside>)}
       </div>
       {remotes.map((p) => <Sound key={p.identity} p={p} />)}
       <footer style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', padding: '12px 14px', borderTop: '1px solid var(--mtg-bd)' }}>
         <button className="pb" type="button" aria-pressed={!mic} onClick={toggleMic} style={btn(!mic)}>{mic ? 'Mute' : 'Unmute'}</button>
         <button className="pb" type="button" aria-pressed={!cam} onClick={toggleCam} style={btn(!cam)}>{cam ? 'Turn camera off' : 'Turn camera on'}</button>
-        {canShare ? <button className="pb" type="button" aria-pressed={sharing} onClick={toggleShare} style={btn(sharing)}>{sharing ? 'Stop sharing' : 'Share screen'}</button> : <span className="mut" style={{ alignSelf: 'center', fontSize: 12 }}>This device cannot share its screen.</span>}
+        {canShare ? <button className="pb" type="button" aria-pressed={sharing} onClick={toggleShare} disabled={shareBusy} style={btn(sharing)}>{shareBusy ? (sharing ? 'Stopping…' : 'Starting share…') : sharing ? 'Stop sharing' : 'Share screen'}</button> : <span className="mut" style={{ alignSelf: 'center', fontSize: 12, maxWidth: 260 }}>Screen sharing needs Chrome or Edge on a computer. You can still watch a shared screen here.</span>}
         <button className="pb" type="button" aria-pressed={hand} onClick={toggleHand} style={btn(hand)}>{hand ? 'Lower hand' : 'Raise hand'}</button>
         <button className="pb" type="button" onClick={() => setPanel(panel === 'people' ? null : 'people')} style={btn(panel === 'people')}>People ({total}){host && waitList.length > 0 ? ` · ${waitList.length} waiting` : ''}</button>
         <button className="pb" type="button" onClick={() => { setPanel(panel === 'devices' ? null : 'devices'); void listDevices().then(setDevs); }} style={btn(panel === 'devices')}>Devices</button>

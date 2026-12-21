@@ -77,7 +77,7 @@ export default function LiveMeetingProvider({ children }: { children: ReactNode 
         <MeetingRoom
           key={active.code}
           code={active.code}
-          meeting={{ id: '', title: active.title, company: active.company, is_host: active.isHost, access: 'link' }}
+          meeting={{ id: '', title: active.title, company: active.company, scope: active.scope, is_host: active.isHost, access: 'link' }}
           me={active.me}
           guestsAllowed={active.guestsAllowed}
           link={active.link}
@@ -87,6 +87,7 @@ export default function LiveMeetingProvider({ children }: { children: ReactNode 
           initialMic={active.wantMic}
           initialCam={active.wantCam}
           slug={active.slug}
+          scope={active.scope}
           joinedAt={active.joinedAt}
           startsAt={active.startsAt}
           durationMin={active.durationMin}
