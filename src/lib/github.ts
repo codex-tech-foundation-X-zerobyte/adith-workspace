@@ -15,7 +15,7 @@ export function parseRepo(input: string): string | null {
 export type RepoInfo = { full_name: string; description: string | null; html_url: string; private: boolean; stars: number; forks: number; open_issues: number; pushed_at: string | null; default_branch: string };
 export type Commit = { sha: string; message: string; author: string; date: string | null; url: string };
 export type Pull = { number: number; title: string; author: string; url: string; draft: boolean; updated_at: string };
-export type Failure = 'not_found' | 'rate_limit' | 'error';
+export type Failure = 'not_found' | 'rate_limit' | 'unauthorized' | 'error';
 
 const headers = (): HeadersInit => ({
   Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'adith-workspace',
@@ -24,11 +24,12 @@ const headers = (): HeadersInit => ({
 const safeUrl = (u: unknown) => (typeof u === 'string' && u.startsWith('https://github.com/') ? u : '#');
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-async function get(path: string): Promise<{ ok: true; data: unknown } | { ok: false; reason: Failure }> {
+async function get(path: string, force = false): Promise<{ ok: true; data: unknown } | { ok: false; reason: Failure }> {
   try {
-    const res = await fetch(`https://api.github.com${path}`, { headers: headers(), next: { revalidate: 300 }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(`https://api.github.com${path}`, { headers: headers(), ...(force ? { cache: 'no-store' as const } : { next: { revalidate: 300 } }), signal: AbortSignal.timeout(8000) });
     if (res.ok) return { ok: true, data: await res.json() };
     if (res.status === 404) return { ok: false, reason: 'not_found' };
+    if (res.status === 401) return { ok: false, reason: 'unauthorized' };
     if (res.status === 403 || res.status === 429) return { ok: false, reason: 'rate_limit' };
     return { ok: false, reason: 'error' };
   } catch { return { ok: false, reason: 'error' }; }
@@ -93,5 +94,62 @@ export async function repoDevStatus(repo: string): Promise<DevStatus> {
   return {
     ok: true, repo: r, ci, deploy, activity,
     pulls: arr(pulls).map((p) => ({ number: Number(p.number) || 0, title: str(p.title, 140), author: str((p.user as { login?: string } | null)?.login, 60), url: safeUrl(p.html_url), draft: p.draft === true, updated_at: str(p.updated_at, 40) })),
+  };
+}
+
+// ---------- ADITH HQ organisation (Batch G) ----------
+// The one GitHub organisation connected to this workspace. Fixed in code so
+// no setting can point the HQ page at somebody else's organisation.
+export const GITHUB_ORG = 'adith-hq';
+export const githubTokenSet = () => !!process.env.GITHUB_TOKEN;
+
+export type OrgRepo = RepoInfo & {
+  name: string; language: string | null; updated_at: string | null;
+  archived: boolean; fork: boolean; last_commit: Commit | null;
+};
+export type OrgResult =
+  | { ok: true; org: { login: string; name: string; description: string | null; html_url: string; public_repos: number };
+      repos: OrgRepo[]; token_set: boolean; fetched_at: string }
+  | { ok: false; reason: Failure; token_set: boolean };
+
+// Every repository in the ADITH HQ organisation that the server can read.
+// Without GITHUB_TOKEN that is the public repositories only (and GitHub's low
+// anonymous limit applies); with a read-only token it includes private ones.
+// Cached 5 minutes; `force` is the page's Refresh button. Last-commit detail
+// is fetched for at most 20 repositories so one page load stays rate-safe.
+export async function orgRepos(force = false): Promise<OrgResult> {
+  const token_set = githubTokenSet();
+  const [org, list] = await Promise.all([
+    get(`/orgs/${GITHUB_ORG}`, force),
+    get(`/orgs/${GITHUB_ORG}/repos?per_page=100&type=all&sort=pushed&direction=desc`, force),
+  ]);
+  if (!list.ok) return { ok: false, reason: list.reason, token_set };
+  const rows = (Array.isArray(list.data) ? list.data : []) as Record<string, unknown>[];
+  const repos: OrgRepo[] = rows.map((d) => ({
+    ...toInfo(d),
+    name: str(d.name, 100),
+    language: typeof d.language === 'string' ? d.language.slice(0, 40) : null,
+    updated_at: typeof d.updated_at === 'string' ? d.updated_at : null,
+    archived: d.archived === true, fork: d.fork === true, last_commit: null,
+  })).filter((r) => REPO.test(r.full_name));
+  await Promise.all(repos.slice(0, 20).map(async (r) => {
+    const c = await get(`/repos/${r.full_name}/commits?per_page=1`, force);
+    const first = c.ok && Array.isArray(c.data) ? (c.data[0] as Record<string, unknown> | undefined) : undefined;
+    if (!first) return;
+    const commit = (first.commit ?? {}) as { message?: string; author?: { name?: string; date?: string } };
+    r.last_commit = {
+      sha: str(first.sha, 40).slice(0, 7), message: str(commit.message).split('\n')[0].slice(0, 120),
+      author: str(commit.author?.name, 60) || 'Unknown', date: commit.author?.date ?? null, url: safeUrl(first.html_url),
+    };
+  }));
+  const o = (org.ok ? org.data : {}) as Record<string, unknown>;
+  return {
+    ok: true, token_set, fetched_at: new Date().toISOString(), repos,
+    org: {
+      login: str(o.login, 60) || GITHUB_ORG, name: str(o.name, 100) || 'ADITH',
+      description: typeof o.description === 'string' ? o.description.slice(0, 300) : null,
+      html_url: safeUrl(o.html_url) === '#' ? `https://github.com/${GITHUB_ORG}` : safeUrl(o.html_url),
+      public_repos: Number(o.public_repos) || repos.filter((r) => !r.private).length,
+    },
   };
 }

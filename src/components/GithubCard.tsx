@@ -4,6 +4,7 @@ import { when } from '@/lib/names';
 const NOTE = {
   not_found: 'GitHub could not find this repository. If it is private, the server needs a GITHUB_TOKEN that can read it.',
   rate_limit: 'GitHub is limiting requests right now. Try again in a few minutes, or add a GITHUB_TOKEN to raise the limit.',
+  unauthorized: 'The server GITHUB_TOKEN was refused by GitHub. It may have expired; replace it in the website settings (never paste it here).',
   error: 'GitHub did not answer. Try again in a moment.',
 };
 
