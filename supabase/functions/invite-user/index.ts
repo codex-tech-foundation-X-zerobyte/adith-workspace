@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   const { data: u } = await caller.auth.getUser();
   if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
 
-  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false } = await req.json().catch(() => ({}));
+  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false, department_admin = false } = await req.json().catch(() => ({}));
   const email = String(rawEmail ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !company_id || !ROLES.includes(role))
     return json({ error: 'A valid email, a company and a valid role are required.', code: 'input' }, 400);
@@ -40,6 +40,10 @@ Deno.serve(async (req) => {
     const { data: owner } = await admin.from('memberships').select('id').eq('user_id', u.user.id).is('company_id', null).eq('role', 'group_owner').maybeSingle();
     if (!owner) return json({ error: 'Only the group owner can grant HQ access.', code: 'hq_forbidden' }, 403);
   }
+  if (department_admin && !department_id)
+    return json({ error: 'Choose a department to make them department admin of.', code: 'department_admin' }, 400);
+  if (department_admin && !['member', 'manager', 'company_admin'].includes(role))
+    return json({ error: 'Only staff (member, manager or company admin) can be department admin.', code: 'department_admin_role' }, 400);
   if (department_id) {
     const { data: dept } = await admin.from('departments').select('id').eq('id', department_id).eq('company_id', company_id).maybeSingle();
     if (!dept) return json({ error: 'That department is not in this company.', code: 'department' }, 400);
@@ -65,8 +69,17 @@ Deno.serve(async (req) => {
   } else userId = created.data.user?.id;
   if (!userId) return json({ error: 'The invite did not return a person.', code: 'invite' }, 400);
 
-  const { data: mem, error } = await admin.from('memberships').insert({ user_id: userId, company_id, department_id, role }).select('id').single();
-  if (error && error.code !== '23505') return json({ error: error.message, code: 'db' }, 400);
+  // One membership per person per company: re-inviting an existing member
+  // updates their placement instead of creating a second row or silently
+  // skipping the department (the old 23505 path did both, depending on dept).
+  const { data: existingMem } = await admin.from('memberships').select('id, role')
+    .eq('user_id', userId).eq('company_id', company_id).order('created_at').limit(1).maybeSingle();
+  let mem = existingMem;
+  if (!mem) {
+    const ins = await admin.from('memberships').insert({ user_id: userId, company_id, department_id, role }).select('id, role').single();
+    if (ins.error) return json({ error: ins.error.message, code: 'db' }, 400);
+    mem = ins.data;
+  }
   if (hq_access) {
     const { error: hqError } = await admin.from('memberships').insert({ user_id: userId, company_id: null, department_id: null, role: 'group_admin' });
     if (hqError && hqError.code !== '23505') return json({ error: `Company access is ready, but HQ access failed: ${hqError.message}`, code: 'hq_db' }, 400);
@@ -75,14 +88,25 @@ Deno.serve(async (req) => {
   if (String(full_name).trim()) profile.full_name = String(full_name).trim().slice(0, 120);
   if (String(job_title).trim()) profile.job_title = String(job_title).trim().slice(0, 120);
   if (Object.keys(profile).length) await admin.from('profiles').update(profile).eq('id', userId);
-  if (department_id && mem?.id) await admin.from('membership_departments').insert({ membership_id: mem.id, department_id, is_primary: true });
+  if (department_id && mem?.id) {
+    // Placement + department-admin flag live before first sign-in. Inviting
+    // into a department makes it primary; the admin flag is exactly what the
+    // inviter ticked (moving primary demotes unless explicitly re-granted).
+    await admin.from('membership_departments').update({ is_primary: false })
+      .eq('membership_id', mem.id).neq('department_id', department_id);
+    const { error: jErr } = await admin.from('membership_departments')
+      .upsert({ membership_id: mem.id, department_id, is_primary: true, is_admin: !!department_admin },
+              { onConflict: 'membership_id,department_id' });
+    if (jErr) return json({ error: `Access is ready, but department placement failed: ${jErr.message}`, code: 'department_db' }, 400);
+    await admin.from('memberships').update({ department_id }).eq('id', mem.id);
+  }
 
   // Direct set-password link, generated now and shown to the admin to copy.
   // generateLink does NOT send any email. Single-use recovery token; expiry is
   // the project's auth email-link expiry. Never log the link.
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
   const setPasswordLink = linkData?.properties?.action_link;
-  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, existing, link_generated: !!setPasswordLink } });
+  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
   if (linkError || !setPasswordLink) return json({ ok: true, existing, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
   return json({ ok: true, existing, email, set_password_link: setPasswordLink });
 });

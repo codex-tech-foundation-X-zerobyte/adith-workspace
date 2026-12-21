@@ -23,9 +23,10 @@ export default function DepartmentsView({ scopeLabel, groups, shared, children }
                   <span className="av">{d.head ? initials(d.head) : '–'}</span>
                   <div><div style={{ fontSize: 14 }}>{d.head || 'No head assigned'}</div><div className="mut" style={{ fontSize: 12 }}>Head of department</div></div>
                 </div>
-                {d.description && <p className="mut" style={{ fontSize: 13, lineHeight: 1.55, margin: '14px 0 0' }}>{d.description}</p>}
-                <div className="mut" style={{ fontSize: 13, marginTop: 18 }}>{d.people} {d.people === 1 ? 'person' : 'people'} · {d.workload}% workload</div>
-                {d.members.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>{d.members.map((m) => <Link key={m.membershipId} href={`${m.slug ? `/c/${m.slug}` : '/hq'}/people/${m.membershipId}`} className="chip" style={{ textDecoration: 'none' }}>{m.name}</Link>)}</div>}
+                {(d.tagline || d.description) && <p className="mut" style={{ fontSize: 13, lineHeight: 1.55, margin: '14px 0 0' }}>{d.tagline || d.description}</p>}
+                <div className="mut" style={{ fontSize: 13, marginTop: 18 }}>{d.people} {d.people === 1 ? 'person' : 'people'} · {d.workload}% workload · {d.tools.length} tools</div>
+                {d.members.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>{d.members.map((m) => <Link key={m.membershipId} href={`${m.slug ? `/c/${m.slug}` : '/hq'}/people/${m.membershipId}`} className="chip" style={{ textDecoration: 'none' }}>{m.name}{m.isAdmin ? ' · admin' : ''}</Link>)}</div>}
+                {g.slug && <Link href={`/c/${g.slug}/department?d=${d.id}`} className="pb" style={{ marginTop: 18, textDecoration: 'none', height: 36, padding: '0 16px', fontSize: 13 }}>Open department</Link>}
               </div>))}
           </div>
         </div>))}

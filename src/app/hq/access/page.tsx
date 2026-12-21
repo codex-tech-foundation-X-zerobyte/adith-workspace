@@ -6,6 +6,7 @@ import InviteForm from '@/components/InviteForm';
 import { PageHead, initials } from '@/components/ws/Bits';
 import { when } from '@/lib/names';
 import { changeRole, removeMembership, grantHq, revokeHq } from './actions';
+import { placeInDepartment, removeFromDepartment } from '@/app/department-actions';
 
 const LABEL: Record<string, string> = { group_owner: 'Group owner', group_admin: 'Group admin', company_admin: 'Company admin', manager: 'Manager', member: 'Member', client: 'Client', vendor: 'Vendor' };
 const EDITABLE = ['company_admin', 'manager', 'member', 'client', 'vendor'];
@@ -15,10 +16,14 @@ type M = { id: string; user_id: string; role: string; company_id: string | null;
 // MFA status and suspension are not shown: they live in Supabase Auth and are not readable from here.
 export default async function Access({ searchParams }: { searchParams: Promise<{ u?: string; invited?: string; error?: string; msg?: string; saved?: string; removed?: string }> }) {
   const [sp, a, supabase] = await Promise.all([searchParams, getAccess(), createClient()]);
-  const [{ data: ms }, { data: cos }, { data: ps }] = await Promise.all([
+  const [{ data: ms }, { data: cos }, { data: ps }, { data: deptRows }, { data: junction }] = await Promise.all([
     supabase.from('memberships').select('id, user_id, role, company_id, created_at').limit(2000),
     supabase.from('companies').select('id, name, accent'), supabase.from('profiles').select('id, full_name, email'),
+    supabase.from('departments').select('id, name, company_id').order('name'),
+    supabase.from('membership_departments').select('membership_id, department_id, is_admin, is_primary'),
   ]);
+  const deptName = new Map((deptRows ?? []).map((d) => [d.id as string, d.name as string]));
+  const placementOf = (mid: string) => (junction ?? []).filter((j) => j.membership_id === mid);
   const co = new Map((cos ?? []).map((c) => [c.id as string, c])), pr = new Map((ps ?? []).map((p) => [p.id as string, p]));
   const byUser = new Map<string, M[]>(); for (const m of (ms ?? []) as M[]) byUser.set(m.user_id, [...(byUser.get(m.user_id) ?? []), m]);
   const people = Array.from(byUser, ([id, list]) => ({ id, name: pr.get(id)?.full_name || pr.get(id)?.email || 'Colleague', email: pr.get(id)?.email ?? '', list })).sort((x, y) => x.name.localeCompare(y.name));
@@ -43,7 +48,7 @@ export default async function Access({ searchParams }: { searchParams: Promise<{
           <div className="gl cd">
             <div className="mono mut">Selected</div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '14px 0 6px' }}><span className="av">{initials(sel.name)}</span><div><div style={{ fontSize: 18 }}>{sel.name}</div><div className="mut" style={{ fontSize: 13 }}>{sel.email}</div></div></div>
-            {sp.saved && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Role saved.</p>}{sp.removed && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Access removed.</p>}{sp.error && sp.u && <p role="alert" style={{ color: 'var(--no)', fontSize: 13 }}>That did not work. Check your access.</p>}
+            {sp.saved && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Saved.</p>}{sp.removed && <p role="status" style={{ color: 'var(--ac)', fontSize: 13 }}>Access removed.</p>}{sp.error && sp.u && <p role="alert" style={{ color: 'var(--no)', fontSize: 13 }}>That did not work. Check your access.</p>}
             <div style={{ display: 'grid', gap: 14, marginTop: 16 }}>
               {sel.list.map((m) => (
                 <div key={m.id} style={{ padding: 14, borderRadius: 14, background: 'var(--gh)', border: '1px solid var(--gb)' }}>
@@ -57,6 +62,34 @@ export default async function Access({ searchParams }: { searchParams: Promise<{
                   {m.role === 'group_admin' && !m.company_id && a?.isGroupOwner && (
                     <details style={{ marginTop: 10 }}><summary className="mut" style={{ fontSize: 13, cursor: 'pointer' }}>Remove HQ access</summary>
                       <form action={revokeHq.bind(null, sel.id, m.id)} style={{ marginTop: 8 }}><button className="pb" style={{ color: 'var(--no)' }}>Yes, remove HQ access</button></form></details>)}
+                  {m.company_id && ['company_admin','manager','member'].includes(m.role) && (
+                    <div style={{ marginTop: 12 }}>
+                      <div className="mono mut" style={{ fontSize: 11 }}>Departments</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                        {placementOf(m.id).map((j) => (
+                          <span key={j.department_id} className="chip" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                            {deptName.get(j.department_id) ?? 'Department'}{j.is_primary ? ' · primary' : ''}{j.is_admin ? ' · admin' : ''}
+                            <form action={removeFromDepartment.bind(null, `/hq/access?u=${sel.id}`)} style={{ display: 'inline' }}>
+                              <input type="hidden" name="membership_id" value={m.id} /><input type="hidden" name="department_id" value={j.department_id} />
+                              <button type="submit" aria-label={`Remove from ${deptName.get(j.department_id) ?? 'department'}`} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0 }}>×</button>
+                            </form>
+                          </span>))}
+                        {placementOf(m.id).length === 0 && <span className="mut" style={{ fontSize: 12 }}>No department yet — full workspace until placed.</span>}
+                      </div>
+                      <form action={placeInDepartment.bind(null, `/hq/access?u=${sel.id}`)} style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                        <input type="hidden" name="membership_id" value={m.id} />
+                        <select name="department_id" required aria-label="Department" style={{ width: '100%' }}>
+                          {(deptRows ?? []).filter((d) => d.company_id === m.company_id).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                        </select>
+                        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                          <input type="checkbox" name="is_admin" value="1" style={{ width: 16, height: 16 }} /> Department admin
+                        </label>
+                        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                          <input type="checkbox" name="is_primary" value="1" style={{ width: 16, height: 16 }} /> Primary department
+                        </label>
+                        <button className="pb" type="submit">Place in department</button>
+                      </form>
+                    </div>)}
                   {EDITABLE.includes(m.role) && m.company_id && (
                     <details style={{ marginTop: 10 }}><summary className="mut" style={{ fontSize: 13, cursor: 'pointer' }}>Remove access</summary>
                       <form action={removeMembership.bind(null, sel.id, m.id)} style={{ marginTop: 8 }}><button className="pb" style={{ color: 'var(--no)' }}>Yes, remove from {co.get(m.company_id)?.name}</button></form></details>)}

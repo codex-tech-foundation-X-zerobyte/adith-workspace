@@ -17,7 +17,7 @@ export async function peopleRows(companyId?: string): Promise<PersonRow[]> {
   const [profs, tasks, md, companies, departments] = await Promise.all([
     ids.length ? supabase.from('profiles').select('id, full_name, email, job_title').in('id', ids) : Promise.resolve({ data: [] as { id: string; full_name: string | null; email: string | null; job_title: string | null }[], error: null }),
     supabase.from('tasks').select('assignee_id, status'),
-    supabase.from('membership_departments').select('membership_id, department_id, is_primary'),
+    supabase.from('membership_departments').select('membership_id, department_id, is_primary, is_admin'),
     companyIds.length ? supabase.from('companies').select('id, name, accent, slug').in('id', companyIds) : Promise.resolve({ data: [] as { id: string; name: string; accent: string; slug: string }[], error: null }),
     supabase.from('departments').select('id, name'),
   ]);
@@ -27,7 +27,7 @@ export async function peopleRows(companyId?: string): Promise<PersonRow[]> {
   const deptsOf = new Map<string, string[]>();
   for (const r of [...(md.data ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary))) {
     const dn = deptName.get(r.department_id);
-    if (dn) deptsOf.set(r.membership_id, [...(deptsOf.get(r.membership_id) ?? []), dn]);
+    if (dn) deptsOf.set(r.membership_id, [...(deptsOf.get(r.membership_id) ?? []), r.is_admin ? `${dn} (admin)` : dn]);
   }
   const byId = new Map((profs.data ?? []).map((p) => [p.id, p]));
   const coById = new Map((companies.data ?? []).map((c) => [c.id, c]));

@@ -18,7 +18,7 @@ export type Review = { id: string; requestId: string; version: number; step: str
 export type Budget = { id: string; companyId: string; company: string; deptId: string | null; dept: string; category: string | null; name: string; period: string; startsOn: string; amount: number; pending: number; approved: number; paid: number; reconciled: number };
 export type Alloc = { id: string; from: string; to: string; fromName: string; toName: string; amount: number; period: string; note: string; at: string };
 export type Renewal = { id: string; companyId: string; company: string; name: string; amount: number; frequency: string; nextDue: string; critical: boolean };
-export type Me = { id: string; isHq: boolean; memberships: { company_id: string | null; role: string; department_id: string | null }[]; fin: Record<string, { manager: boolean; finance: boolean; admin: boolean }> };
+export type Me = { id: string; isHq: boolean; memberships: { company_id: string | null; role: string; department_id: string | null }[]; deptAdminOf: string[]; fin: Record<string, { manager: boolean; finance: boolean; admin: boolean }> };
 
 // Which review (if any) the person can do right now. The database makes the same checks; this only decides what to show.
 export function myStep(r: Req, me: Me): 'finance' | 'department' | 'final' | null {
@@ -26,7 +26,7 @@ export function myStep(r: Req, me: Me): 'finance' | 'department' | 'final' | nul
   const f = me.fin[r.companyId];
   if (r.status === 'pending_finance') return f?.finance ? 'finance' : null;
   if (r.status === 'pending_department') {
-    const mine = me.memberships.some((m) => m.company_id === r.companyId && (m.role === 'company_admin' || (m.role === 'manager' && r.departmentId && m.department_id === r.departmentId)));
+    const mine = (r.departmentId ? me.deptAdminOf.includes(r.departmentId) : false) || me.memberships.some((m) => m.company_id === r.companyId && (m.role === 'company_admin' || (m.role === 'manager' && r.departmentId && m.department_id === r.departmentId)));
     return mine || me.isHq ? 'department' : null;
   }
   return r.status === 'pending_final' && me.isHq ? 'final' : null;
@@ -42,7 +42,7 @@ export async function loadFinance(companyId?: string) {
     supabase.from('finance_settings').select('currency').eq('id', 1).maybeSingle(),
     supabase.from('companies').select('id, name, accent').order('name'),
     supabase.from('departments').select('id, name, company_id').order('name'),
-    supabase.from('memberships').select('company_id, role, department_id').eq('user_id', user?.id ?? ''),
+    supabase.from('memberships').select('id, company_id, role, department_id').eq('user_id', user?.id ?? ''),
   ]);
   const currency = (st?.currency as string) || 'NGN', companies = (cos ?? []).filter((c) => !companyId || c.id === companyId);
   const fin: Me['fin'] = {};
@@ -50,7 +50,9 @@ export async function loadFinance(companyId?: string) {
     const [m, f, ad] = await Promise.all([supabase.rpc('fin_is_manager', { cid: c.id }), supabase.rpc('fin_is_finance', { cid: c.id }), supabase.rpc('is_company_admin', { cid: c.id })]);
     fin[c.id as string] = { manager: !!m.data, finance: !!f.data, admin: !!ad.data };
   }));
-  const me: Me = { id: user?.id ?? '', isHq: !!a?.isHq, memberships: (ms ?? []) as Me['memberships'], fin };
+  const myMemIds = (ms ?? []).map((m) => m.id as string);
+  const { data: md } = myMemIds.length ? await supabase.from('membership_departments').select('department_id').in('membership_id', myMemIds).eq('is_admin', true) : { data: [] as { department_id: string }[] };
+  const me: Me = { id: user?.id ?? '', isHq: !!a?.isHq, memberships: (ms ?? []) as Me['memberships'], deptAdminOf: (md ?? []).map((x) => x.department_id as string), fin };
   // keeps the query's own type; the cast only reaches .eq so the compiler does not unfold the query builder
   const scope = <T,>(q: T, col = 'company_id'): T => (companyId ? (q as unknown as { eq: (c: string, v: string) => T }).eq(col, companyId) : q);
   const [{ data: rq }, { data: rv }, { data: bg }, { data: bs }, { data: al }, { data: rn }, { data: fm }] = await Promise.all([

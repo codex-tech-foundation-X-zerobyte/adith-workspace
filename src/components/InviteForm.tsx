@@ -29,8 +29,12 @@ export default async function InviteForm({ companies, back, fixedCompany }: { co
         <select id="role" name="role" style={{ width: '100%' }}>
           <option value="member">Member</option><option value="manager">Manager</option><option value="company_admin">Company admin</option>
           <option value="client">Client</option><option value="vendor">Vendor</option></select></div>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, flex: '1 1 100%' }}>
+        <input type="checkbox" name="department_admin" value="1" style={{ width: 18, height: 18, marginTop: 2 }} />
+        <span><b>Department admin</b><br /><span className="mut">Yes: they lead the department chosen above — they manage its members and tools, and their workspace is built around it. No: ordinary department member. Needs a department; placement is live before they first sign in.</span></span>
+      </label>
       {!fixedCompany && (
-        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13 }}>
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, flex: '1 1 100%' }}>
           <input type="checkbox" name="hq_access" value="1" style={{ width: 18, height: 18, marginTop: 2 }} />
           <span><b>HQ access — co-founder</b><br /><span className="mut">Group HQ plus all three companies (Sephry, Sterling, Rizzbase). Choose their own company above and Company admin role. Only the group owner can grant this; it does not make them group owner.</span></span>
         </label>)}

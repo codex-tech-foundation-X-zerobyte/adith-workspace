@@ -4,6 +4,9 @@ import type { NavGroup } from '@/components/ws/SideNav';
 import { getAccess } from '@/lib/access';
 import { companyShellData } from '@/lib/shellData';
 import { createClient } from '@/lib/supabase/server';
+import { headers } from 'next/headers';
+import { myPlacement } from '@/lib/myDepartments';
+import { toolForPath, TOOL_BY_KEY } from '@/lib/departmentTools';
 
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -23,9 +26,19 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const unread = ((conv.data ?? []) as { unread: number }[]).reduce((n, c) => n + c.unread, 0);
   const notifUnread = notif.count ?? 0;
   const base = `/c/${slug}`;
+  // Department-customized workspace: a placed member/manager gets the union
+  // of their departments' tools. HQ/company_admin and unplaced staff are
+  // never gated. Direct URLs outside the union are refused here, not just
+  // hidden from the sidebar.
+  const placement = await myPlacement(company.id, a.user.id, a.isHq);
+  if (placement.gated) {
+    const tool = toolForPath((await headers()).get('x-pathname') ?? '', slug);
+    if (tool && TOOL_BY_KEY.has(tool) && !placement.tools.has(tool))
+      redirect(`${base}/department?denied=${tool}`);
+  }
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
   const groups: NavGroup[] = [
-    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, { href: `${base}/chat`, label: 'Chat', icon: 'chat', badge: unread }, { href: `${base}/office`, label: 'Office', icon: 'people' }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
+    { label: 'Workspace', items: [{ href: base, label: 'Overview', icon: 'overview', exact: true }, ...(placement.departments.length ? [{ href: `${base}/department`, label: 'My department', icon: 'departments' }] : []), { href: `${base}/chat`, label: 'Chat', icon: 'chat', badge: unread }, { href: `${base}/office`, label: 'Office', icon: 'people' }, { href: `${base}/calendar`, label: 'Calendar', icon: 'calendar' }] },
     { label: 'Work', items: [
       { href: `${base}/tasks`, label: 'Tasks', icon: 'approvals' }, { href: `${base}/projects`, label: 'Projects', icon: 'projects' }, { href: `${base}/decisions`, label: 'Decisions', icon: 'documents' }, { href: `${base}/departments`, label: 'Departments', icon: 'departments' }, { href: `${base}/people`, label: 'People', icon: 'people' },
       { href: `${base}/documents`, label: 'Documents', icon: 'documents' }, { href: `${base}/meetings`, label: 'Meetings', icon: 'meetings' },
@@ -34,8 +47,14 @@ export default async function CompanyLayout({ children, params }: { children: Re
       { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/finance`, label: 'Finance', icon: 'market' }, { href: `${base}/hr`, label: 'Human resources', icon: 'people' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
     ...(a.isHq ? [{ label: 'Admin', open: false, items: [{ href: '/hq', label: 'Back to HQ', icon: 'back' }] }] : []),
   ];
+  const navGroups = placement.gated
+    ? groups.map((g) => ({ ...g, items: g.items.filter((i) => {
+        const key = i.href === '/account/ai' ? 'ai' : toolForPath(i.href, slug);
+        return !key || placement.tools.has(key);
+      }) })).filter((g) => g.items.length > 0)
+    : groups;
   return (
-    <WorkspaceShell scope={company.name} base={base} groups={groups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} of ${d.total} tasks done` }}
+    <WorkspaceShell scope={company.name} base={base} groups={navGroups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} of ${d.total} tasks done` }}
       newHref={`${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellDot={notifUnread > 0} accent={company.accent}>{children}</WorkspaceShell>
   );
 }

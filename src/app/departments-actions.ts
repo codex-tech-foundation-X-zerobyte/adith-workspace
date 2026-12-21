@@ -12,7 +12,7 @@ export async function addDepartment(back: string, fixedCompany: string | null, f
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
-  const { error } = await supabase.from('departments').insert({ company_id: company, name });
+  const { error } = await supabase.from('departments').insert({ company_id: company, name, tools: ['overview','department','chat','office','calendar','tasks','projects','decisions','departments','documents','meetings','approvals','presentations'] });
   revalidatePath(back);
   redirect(error ? `${back}?error=${error.code === '23505' ? 'dup' : '1'}` : `${back}?added=1`);
 }
