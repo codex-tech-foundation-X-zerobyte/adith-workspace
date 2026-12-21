@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 
 // Click a title to read the full record in an overlay. Close with the button,
 // the backdrop, or Escape; focus returns to the title.
-export default function ReadingModal({ title, meta, body, status }: { title: string; meta: string; body: string; status?: string }) {
+export default function ReadingModal({ title, meta, body, status, label = 'Read decision', compact = false }: { title: string; meta: string; body: string; status?: string; label?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -18,8 +18,8 @@ export default function ReadingModal({ title, meta, body, status }: { title: str
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
         style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', flex: 1, minWidth: 0 }}>
-        <h3 style={{ fontSize: 20, overflowWrap: 'anywhere' }}>{title}</h3>
-        <span className="chip" style={{ fontSize: 12, marginTop: 6 }}>Read decision</span>
+        <h3 style={{ fontSize: compact ? 16 : 20, overflowWrap: 'anywhere', margin: 0 }}>{title}</h3>
+        <span className="chip" style={{ fontSize: 12, marginTop: 6 }}>{label}</span>
       </button>
       {open && createPortal(
         <div role="dialog" aria-modal="true" aria-label={title} onClick={() => setOpen(false)}

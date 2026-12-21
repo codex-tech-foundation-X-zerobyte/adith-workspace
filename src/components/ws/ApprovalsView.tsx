@@ -1,6 +1,6 @@
 import { PageHead, Ring } from './Bits';
-import { RichText } from '@/components/Markdown';
 import { when } from '@/lib/names';
+import ReadingModal from './ReadingModal';
 
 export type ApprovalRow = { id: string; title: string; status: string; company: string; accent: string; by: string; at: string; slug: string; canDecide: boolean; mine: boolean; details?: string | null; note?: string | null };
 type Act = (slug: string, id: string) => (fd: FormData) => Promise<void>;
@@ -19,10 +19,10 @@ export default function ApprovalsView({ rows, sub, approve, reject, withdraw, ch
           {rows.map((a, i) => (
             <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 24px', borderTop: i ? '1px solid var(--gb)' : 0, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                <div style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{a.title}</div>
+                {(a.details||a.note)?<ReadingModal compact label="Read request" title={a.title} meta={`${a.company} · ${a.by} · ${when(a.at)}`} status={a.status} body={[a.details,a.note?`## Decision note\n${a.note}`:''].filter(Boolean).join('\n\n')}/>:<div style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{a.title}</div>}
                 <div className="mut" style={{ fontSize: 13, marginTop: 4, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><i className="dot" style={{ background: a.accent }} />{a.company} &middot; {a.by} &middot; {when(a.at)}</div>
-                {a.details && <div className="mut" style={{ fontSize: 13, marginTop: 6 }}><RichText text={a.details} /></div>}
-                {a.note && a.status !== 'pending' && <div className="mut" style={{ fontSize: 13, marginTop: 6 }}><RichText text={a.note} /></div>}
+                {a.details && <p className="mut tsk-clamp" style={{ fontSize: 13, lineHeight: 1.55, margin: '6px 0 0' }}>{a.details}</p>}
+                {a.note && a.status !== 'pending' && <p className="mut tsk-clamp" style={{ fontSize: 13, lineHeight: 1.55, margin: '6px 0 0' }}>{a.note}</p>}
               </div>
               {a.status === 'pending' && a.canDecide && (
                 <div style={{ display: 'flex', gap: 8 }}>

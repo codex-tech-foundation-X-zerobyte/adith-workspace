@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { RichText } from '@/components/Markdown';
 import { PageHead } from './Bits';
 import TestNotificationButton from './TestNotificationButton';
 import { markAllRead, markRead, openNotification } from '@/app/notifications-actions';
@@ -38,7 +37,7 @@ export default function NotificationsView({ items, back, settingsHref }: { items
                   {n.title}
                 </button>
               </form>
-              {n.body && <div className="mut" style={{ fontSize: 13, marginTop: 2 }}><RichText text={n.body} /></div>}
+              {n.body && <p className="mut tsk-clamp" style={{ fontSize: 13, lineHeight: 1.55, margin: '2px 0 0' }}>{n.body}</p>}
               <div className="mut" style={{ fontSize: 12, marginTop: 5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="chip" style={{ fontSize: 11 }}>{KIND[n.kind] ?? 'ADITH'}</span>
                 <span>{when(n.created_at)}</span>

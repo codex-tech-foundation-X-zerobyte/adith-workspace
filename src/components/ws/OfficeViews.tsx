@@ -73,8 +73,14 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
   {people.length===0&&<p className="mut">No staff found yet. Add people in Users and access.</p>}
   </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
-  {d.reports.slice(0,30).map((r:any)=><article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}><b>{personName(d.people,r.user_id)}</b> <span className="mut">· {companyName(d.companies,r.company_id)}{r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · {r.report_date}{r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}{r.checked_out_at?' · checked out':''}</span>
-  {[['Focus',r.focus],['Done',r.accomplished],['Unfinished',r.unfinished],['Blockers',r.blockers],['Tomorrow',r.tomorrow]].filter(([,v]:any)=>v).map(([k,v]:any)=><div key={k} style={{marginTop:8,fontSize:14,lineHeight:1.6}}><span className="mut">{k}:</span><RichText text={v}/></div>)}</article>)}
+  {d.reports.slice(0,30).map((r:any)=>{const meta=`${companyName(d.companies,r.company_id)}${r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · ${r.report_date}${r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}${r.checked_out_at?' · checked out':''}`;
+   const sections=[['Focus',r.focus],['Done',r.accomplished],['Unfinished',r.unfinished],['Blockers',r.blockers],['Tomorrow',r.tomorrow]].filter(([,v]:any)=>v);
+   const preview=String(r.accomplished||r.focus||r.tomorrow||'').replace(/\s+/g,' ').trim();
+   return <article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}>
+    <ReadingModal compact label="Read report" title={`${personName(d.people,r.user_id)} — daily report`} meta={meta} body={sections.map(([k,v]:any)=>`## ${k}\n${v}`).join('\n\n')||'No report text.'}/>
+    <p className="mut" style={{fontSize:12,margin:'6px 0 0'}}>{meta}</p>
+    {preview&&<p className="mut tsk-clamp" style={{fontSize:13.5,lineHeight:1.55,margin:'6px 0 0'}}>{preview}</p>}
+   </article>})}
   {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
  </>;
 }
@@ -241,7 +247,7 @@ export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;err
  <button className="pb pri" style={{justifySelf:'start'}}>Save decision</button></form>
  <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><ReadingModal title={x.title} status={x.status} meta={`${companyName(d.companies,x.company_id)} · ${personName(d.people,x.created_by)} · ${new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}`} body={x.body}/><span className="chip">{x.status}</span></div>
  <p className="mut" style={{fontSize:12}}>{companyName(d.companies,x.company_id)} · {personName(d.people,x.created_by)} · {new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
- <div className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:3,WebkitBoxOrient:'vertical',overflow:'hidden',whiteSpace:'pre-wrap'}}>{x.body}</div><ConfirmDelete action={deleteDecision.bind(null,path,x.id)} what={`decision “${x.title}”`}/></article>)}
+ <div className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden',whiteSpace:'pre-wrap'}}>{x.body}</div><ConfirmDelete action={deleteDecision.bind(null,path,x.id)} what={`decision “${x.title}”`}/></article>)}
  {d.decisions.length===0&&<div className="gl cd mut">No decisions documented yet.</div>}</div></>;
 }
 
