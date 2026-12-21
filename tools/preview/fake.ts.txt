@@ -66,7 +66,14 @@ const T: Record<string, Row[]> = {
   office_presence:[{user_id:U.tade,company_id:C[0],status:'online',focus:'Frontend',checked_in_at:ago(1),last_seen_at:ago(0.01)},{user_id:U.amara,company_id:C[0],status:'online',focus:'Office upgrade review',checked_in_at:ago(2),last_seen_at:ago(0)},{user_id:U.kunle,company_id:C[0],status:'break',focus:'Security audit',checked_in_at:ago(3),last_seen_at:ago(0.2)},{user_id:U.maya,company_id:C[2],status:'busy',focus:'Dex Vault documentation',checked_in_at:ago(4),last_seen_at:ago(0.1)}],
   daily_reports:[{id:id(3001),user_id:U.kunle,company_id:C[0],report_date:day(0),focus:'Security audit',accomplished:'Checked RLS policies',unfinished:'Attack tests',blockers:'None',tomorrow:'Finish report',checked_in_at:ago(3),checked_out_at:null}],
   office_decisions:[{id:id(3101),company_id:C[0],title:'Move team work into ADITH workspace',body:'WhatsApp is for alerts. Tasks, decisions and daily reports live in the workspace with owner and deadline.',status:'active',created_by:U.amara,created_at:ago(5)}],
-  task_comments:[],office_notifications:[{id:id(3201),recipient_id:U.amara,company_id:C[0],title:'Task assigned to you',body:'Review office upgrade',href:'/hq/tasks',read_at:null,created_at:ago(1)}],
+  task_comments:[],office_notifications:[
+    {id:id(3201),recipient_id:U.amara,company_id:C[0],kind:'presence',title:'Kunle Tade checked in today',body:'Engineering department · Sephry Tech Corp · staying until 5:00 PM',href:'/hq/office',read_at:null,created_at:ago(0.4)},
+    {id:id(3202),recipient_id:U.amara,company_id:C[0],kind:'projects',title:'Maya Okoye added a project',body:'Client portal · Sephry Tech Corp',href:'/hq/projects',read_at:null,created_at:ago(1)},
+    {id:id(3203),recipient_id:U.amara,company_id:C[0],kind:'tasks',title:'Task assigned to you',body:'Review office upgrade',href:'/hq/tasks',read_at:null,created_at:ago(2)},
+    {id:id(3204),recipient_id:U.amara,company_id:C[0],kind:'documents',title:'Tade Ajayi uploaded a document',body:'Launch checklist · Sephry Tech Corp',href:'/hq/documents',read_at:ago(3),created_at:ago(5)},
+    {id:id(3205),recipient_id:U.amara,company_id:null,kind:'meetings',title:'General group meeting scheduled',body:'ADITH weekly sync',href:'/hq/meetings',read_at:ago(8),created_at:ago(9)},
+    {id:id(3206),recipient_id:U.amara,company_id:C[0],kind:'people',title:'Tade Ajayi joined Sephry Tech Corp',body:'New member',href:'/hq/people',read_at:ago(20),created_at:ago(26)},
+  ],
   github_repositories:[{id:id(3301),company_id:C[0],repo:'codex-tech-foundation-X-zerobyte/adith-workspace',branch:'main',access_level:'write',connected_by:U.amara,last_synced_at:ago(1),last_commit_sha:'6bb8465',created_at:ago(10)}],
   approvals: [
     { id: id(501), company_id: C[0], title: 'Buy laptops for the design team', details: 'Four laptops, budget approved in Q4 plan.', status: 'pending', requested_by: U.tade, decided_by: null, decided_at: null, decision_note: null, created_at: ago(6) },

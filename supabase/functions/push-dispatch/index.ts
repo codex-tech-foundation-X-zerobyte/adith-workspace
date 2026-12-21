@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     ]);
     const prefsOf = new Map((prefs ?? []).map((p) => [p.user_id as string, p as { push?: boolean; events?: Record<string, { push?: boolean }> }]));
     const allowed = (id: string) => {
-      if (kind === 'general') return true;
+      if (kind === 'general' || kind === 'test') return true; // test = Samuel verifying delivery
       const p = prefsOf.get(id);
       if (!p) return true;
       return p.push !== false && p.events?.[kind]?.push !== false;

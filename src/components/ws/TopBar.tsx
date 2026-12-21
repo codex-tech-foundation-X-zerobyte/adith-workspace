@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = {
 };
 
 // Floating pill bar from the design: page title and breadcrumb, "Search or jump to" with the command palette, bell, theme, primary action.
-export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref, bellDot }: { scope: string; base: string; jump: NavItem[]; newHref?: string; newLabel?: string; bellHref: string; bellDot: boolean }) {
+export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref, bellCount }: { scope: string; base: string; jump: NavItem[]; newHref?: string; newLabel?: string; bellHref: string; bellCount: number }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -36,9 +36,9 @@ export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref,
           <span style={{ display: 'flex', gap: 10, alignItems: 'center' }} className="mut"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>Search or jump to</span>
           <span className="chip mut" style={{ borderColor: 'var(--gb)' }}>&#8984;K</span>
         </button>
-        <Link href={bellHref} className="ib" aria-label={bellDot ? 'Notifications: unread waiting' : 'Notifications'}>
+        <Link href={bellHref} className="ib" aria-label={bellCount > 0 ? `Notifications: ${bellCount} unread` : 'Notifications'}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" /></svg>
-          {bellDot && <i className="dot" style={{ position: 'absolute', top: 9, right: 10, background: 'var(--ac)', animation: 'ping 2s infinite' }} />}
+          {bellCount > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: 2, right: 2, minWidth: 17, height: 17, padding: '0 4px', borderRadius: 999, background: 'var(--ac)', color: 'var(--acink)', fontSize: 10, fontWeight: 600, display: 'grid', placeItems: 'center', lineHeight: 1 }}>{bellCount > 99 ? '99+' : bellCount}</span>}
         </Link>
         <ThemeButton />
         {newHref && rest[0] === 'projects' && rest.length === 1 && (<Link href={newHref} className="pb pri"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{newLabel}</Link>)}

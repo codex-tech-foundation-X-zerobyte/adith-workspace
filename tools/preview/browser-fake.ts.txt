@@ -47,6 +47,7 @@ const client = {
   rpc: async (fn: string, a: { p_ids?: string[] }) => {
     if (fn === 'join_meeting') return { data: { signal_key: 'preview-key', is_host: true }, error: null };
     if (fn === 'meeting_info') return { data: { id: 'm1' }, error: null };
+    if (fn === 'send_test_notification') return { data: { ok: true, devices: 0, push_enabled: true }, error: null };
     if (fn === 'meeting_names') return { data: (a.p_ids ?? []).map((x) => ({ id: x, name: names[x] ?? 'Guest' })), error: null };
     return { data: null, error: null };
   },

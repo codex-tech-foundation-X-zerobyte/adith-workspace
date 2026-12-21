@@ -35,6 +35,6 @@ export default async function HqLayout({ children }: { children: React.ReactNode
   ];
   return (
     <WorkspaceShell scope="Group" base="/hq" groups={groups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} done, ${d.open} open across the group` }}
-      newHref="/hq/projects" newLabel="New project" bellHref="/hq/notifications" bellDot={notifUnread > 0}>{children}</WorkspaceShell>
+      newHref="/hq/projects" newLabel="New project" bellHref="/hq/notifications" bellCount={notifUnread}>{children}</WorkspaceShell>
   );
 }

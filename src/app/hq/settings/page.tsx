@@ -2,14 +2,16 @@ import { createClient } from '@/lib/supabase/server';
 import { PageHead } from '@/components/ws/Bits';
 import { setAccent } from './actions';
 import { connectGithubRepo, syncGithubRepo, pushGithubNote } from '@/app/office-actions';
+import PushSettings from '@/components/ws/PushSettings';
 
 // Settings (design view 24): company colours and a full data export. Workspace name, language and audit retention have nowhere to be stored yet, so they are not shown.
 export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const sp = await searchParams, supabase=await createClient(), { data: cos } = await supabase.from('companies').select('id, name, slug, accent').order('name'); const {data:repos}=await supabase.from('github_repositories').select('id,company_id,repo,branch,access_level,last_synced_at,last_commit_sha').order('created_at',{ascending:false});
   return (
     <>
-      <PageHead title="Settings" sub="Company colours, GitHub repositories and your data." right={<a className="pb pri" href="/hq/settings/export">Export workspace data</a>} />
+      <PageHead title="Settings" sub="Notifications, company colours, GitHub repositories and your data." right={<a className="pb pri" href="/hq/settings/export">Export workspace data</a>} />
       {sp.saved && <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.saved==='1'?'Colour saved.':sp.saved}</p>}{sp.error && <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error==='1'?'That did not work. Check access.':sp.error}</p>}
+      <div id="notifications" style={{ scrollMarginTop: 90 }}><PushSettings /></div>
       <div className="g3 stg">
         {(cos ?? []).map((c) => (
           <form key={c.id} action={setAccent.bind(null, c.id)} className="gl cd" style={{ display: 'grid', gap: 14 }}>

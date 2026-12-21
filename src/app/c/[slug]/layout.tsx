@@ -66,7 +66,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const readOnly = a.readOnlyIds.has(company.id);
   return (
     <WorkspaceShell scope={company.name} base={base} groups={navGroups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} of ${d.total} tasks done` }}
-      newHref={readOnly ? undefined : `${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellDot={notifUnread > 0} accent={company.accent}>
+      newHref={readOnly ? undefined : `${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellCount={notifUnread} accent={company.accent}>
       {readOnly && (
         <div role="status" style={{ border: '1px solid var(--bd)', borderRadius: 12, padding: '12px 16px', marginBottom: 16, display: 'grid', gap: 4 }}>
           <b>Read-only view</b>

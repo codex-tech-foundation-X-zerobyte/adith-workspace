@@ -28,8 +28,8 @@ function deriveAccent(hex: string) {
 export type Progress = { label: string; pct: number; sub: string };
 
 // The app frame from the design: floating glass sidebar (logo, groups, progress card, person) and a floating top bar above the page.
-export default function WorkspaceShell({ scope, base, groups, user, progress, newHref, newLabel, bellHref, bellDot, accent, children }: {
-  scope: string; base: string; groups: NavGroup[]; user: ShellUser; progress: Progress; newHref?: string; newLabel?: string; bellHref: string; bellDot: boolean; accent?: string; children: React.ReactNode;
+export default function WorkspaceShell({ scope, base, groups, user, progress, newHref, newLabel, bellHref, bellCount, accent, children }: {
+  scope: string; base: string; groups: NavGroup[]; user: ShellUser; progress: Progress; newHref?: string; newLabel?: string; bellHref: string; bellCount: number; accent?: string; children: React.ReactNode;
 }) {
   const acc = accent ? deriveAccent(accent) : null;
   const jump: NavItem[] = groups.flatMap((g) => g.items);
@@ -56,7 +56,7 @@ export default function WorkspaceShell({ scope, base, groups, user, progress, ne
           </div>
         </aside>
         <div className="main">
-          <TopBar scope={scope} base={base} jump={jump} newHref={newHref} newLabel={newLabel} bellHref={bellHref} bellDot={bellDot} />
+          <TopBar scope={scope} base={base} jump={jump} newHref={newHref} newLabel={newLabel} bellHref={bellHref} bellCount={bellCount} />
           <div className="vw"><PushBanner />{children}</div>
         </div>
       </div>

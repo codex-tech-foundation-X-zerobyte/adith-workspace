@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import CopyText from '@/components/CopyText';
 import ProfileEditor from '@/components/ProfileEditor';
 import Avatar from '@/components/ws/Avatar';
+import PushSettings from '@/components/ws/PushSettings';
 
 export const metadata = { title: 'Your profile' };
 
@@ -103,6 +104,7 @@ export default async function AccountPage() {
           {a.isHq ? ' HQ-wide memberships live under Users and access.' : ''}
         </p>
       </section>
+      <div id="notifications" style={{ scrollMarginTop: 24 }}><PushSettings /></div>
       <p className="mut" style={{ fontSize: 14, margin: 0 }}>AI assistants and MCP tokens are managed on the <Link href="/account/ai" style={{ color: 'var(--ac)' }}>AI and MCP page</Link>.</p>
     </div>
   );

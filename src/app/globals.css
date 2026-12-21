@@ -141,6 +141,14 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 .card.ac::before{content:'';display:block;width:34px;height:6px;border-radius:9999px;background:var(--c);margin-bottom:18px}
 
 
+/* Notification settings also live on /account (outside .ws): same card and
+   pill buttons, from the global palette. Inside .ws the workspace rules win. */
+.notif-settings{border:1px solid var(--bd);border-radius:16px;padding:20px;background:var(--card)}
+.notif-settings .pb{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:9999px;font:inherit;font-size:14px;font-weight:500;border:1px solid var(--bd);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+.notif-settings .pb.pri{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.notif-settings .pb:disabled{opacity:.45;cursor:default}
+.ws .notif-settings{border:1px solid var(--gb);border-radius:22px;background:var(--gl);padding:22px}
+
 /* ===================== Workspace design system (ported from the "Group HQ workspace" design) ===================== */
 .ws{--bg:#0F0F10;--ink:#F2F4F8;--mut:#9AA3B2;--gl:rgba(7,8,10,.88);--gb:rgba(255,255,255,.08);--bh:rgba(255,255,255,.2);--gh:rgba(255,255,255,.06);--hv:rgba(255,255,255,.11);--tx:rgba(255,255,255,.07);--sh:rgba(0,0,0,.7);--ac:#3DD6C3;--acink:#04201C;--ca:#6D9BFF;--cb:#3DD6C3;--cc:#A78BFA;--warn:#F5B84B;--no:#F87171;background:var(--bg);color:var(--ink);min-height:100vh;font-weight:400}
 :root[data-theme=light] .ws{--bg:#EDF0F5;--ink:#10213A;--mut:#53627C;--gl:rgba(255,255,255,.9);--gb:rgba(16,33,58,.09);--bh:rgba(16,33,58,.22);--gh:rgba(16,33,58,.055);--hv:rgba(16,33,58,.1);--tx:rgba(16,33,58,.07);--sh:rgba(30,50,90,.22);--ac:#0F766E;--acink:#FFFFFF;--ca:#2563EB;--cb:#0F766E;--cc:#7C3AED;--warn:#B45309;--no:#B91C1C}
