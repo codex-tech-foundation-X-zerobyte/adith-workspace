@@ -15,7 +15,7 @@ export async function peopleRows(companyId?: string): Promise<PersonRow[]> {
   const ids = Array.from(new Set(rows.map((m) => m.user_id)));
   const companyIds = Array.from(new Set(rows.map((m) => m.company_id).filter(Boolean))) as string[];
   const [profs, tasks, md, companies, departments, wids] = await Promise.all([
-    ids.length ? supabase.from('profiles').select('id, full_name, email, job_title').in('id', ids) : Promise.resolve({ data: [] as { id: string; full_name: string | null; email: string | null; job_title: string | null }[], error: null }),
+    ids.length ? supabase.from('profiles').select('id, full_name, email, job_title, avatar_url').in('id', ids) : Promise.resolve({ data: [] as { id: string; full_name: string | null; email: string | null; job_title: string | null; avatar_url: string | null }[], error: null }),
     supabase.from('tasks').select('assignee_id, status'),
     supabase.from('membership_departments').select('membership_id, department_id, is_primary, is_admin'),
     companyIds.length ? supabase.from('companies').select('id, name, accent, slug').in('id', companyIds) : Promise.resolve({ data: [] as { id: string; name: string; accent: string; slug: string }[], error: null }),
@@ -37,7 +37,7 @@ export async function peopleRows(companyId?: string): Promise<PersonRow[]> {
   for (const t of tasks.data ?? []) if (t.assignee_id) { total.set(t.assignee_id, (total.get(t.assignee_id) ?? 0) + 1); if (t.status !== 'done') open.set(t.assignee_id, (open.get(t.assignee_id) ?? 0) + 1); }
   return rows.map((m) => { const co = m.company_id ? coById.get(m.company_id) : undefined, p = byId.get(m.user_id);
     const legacy = m.department_id ? deptName.get(m.department_id) : undefined;
-    return { id: m.id, name: p?.full_name || p?.email || m.user_id.slice(0, 8), email: p?.email ?? '', role: m.role, company: co?.name ?? 'Group (HQ)', accent: co?.accent ?? 'var(--ac)', dept: (deptsOf.get(m.id) ?? (legacy ? [legacy] : [])).join(', '), workerId: widOf.get(m.user_id) ?? '', open: open.get(m.user_id) ?? 0, total: total.get(m.user_id) ?? 0, slug: co?.slug ?? '', since: '' }; });
+    return { id: m.id, name: p?.full_name || p?.email || m.user_id.slice(0, 8), email: p?.email ?? '', role: m.role, company: co?.name ?? 'Group (HQ)', accent: co?.accent ?? 'var(--ac)', dept: (deptsOf.get(m.id) ?? (legacy ? [legacy] : [])).join(', '), workerId: widOf.get(m.user_id) ?? '', avatarUrl: p?.avatar_url ?? null, userId: m.user_id, open: open.get(m.user_id) ?? 0, total: total.get(m.user_id) ?? 0, slug: co?.slug ?? '', since: '' }; });
 }
 
 export async function openRoles(companyId?: string): Promise<number> {

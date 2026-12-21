@@ -6,6 +6,7 @@ const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
 const ahead = (h: number) => new Date(Date.now() + h * 3600000).toISOString();
 const day = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
 export const ME = id(1);
+const pic = (bg: string, fg: string, t: string) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="${bg}"/><circle cx="48" cy="38" r="17" fill="${fg}"/><ellipse cx="48" cy="82" rx="26" ry="18" fill="${fg}"/><text x="48" y="20" font-family="sans-serif" font-size="13" fill="#fff" text-anchor="middle">${t}</text></svg>`);
 const C = [id(101), id(102), id(103)];
 const U = { amara: ME, kunle: id(2), maya: id(3), tade: id(4), client: id(5), seller: id(6) };
 
@@ -16,10 +17,23 @@ const T: Record<string, Row[]> = {
     { id: C[2], group_id: id(900), slug: 'rizzbase', name: 'Rizzbase', accent: '#F87171', created_at: ago(5000) },
   ],
   profiles: [
-    { id: U.amara, full_name: 'Amara Bello', email: 'amara@adith.example' }, { id: U.kunle, full_name: 'Kunle Tade', email: 'kunle@adith.example' },
-    { id: U.maya, full_name: 'Maya Okoye', email: 'maya@adith.example' }, { id: U.tade, full_name: 'Tade Ajayi', email: 'tade@adith.example' },
-    { id: U.client, full_name: 'Ngozi Eze', email: 'ngozi@client.example' }, { id: U.seller, full_name: 'Studio Nine', email: 'hello@studionine.example' },
+    { id: U.amara, full_name: 'Amara Bello', email: 'amara@adith.example', job_title: 'Group owner', phone: '+234 807 413 3702', location: 'Enugu, Nigeria', bio: 'Building ADITH: one workspace for Sephry, Sterling and Rizzbase.', skills: 'Product, software, leadership', avatar_url: pic('#0F766E', '#99F6E4', 'AB') },
+    { id: U.kunle, full_name: 'Kunle Tade', email: 'kunle@adith.example', job_title: 'Company admin', phone: '+234 810 000 0001', location: 'Lagos, Nigeria', bio: 'Keeps the platform safe and boring.', skills: 'Security, backend', avatar_url: pic('#2563EB', '#BFDBFE', 'KT') },
+    { id: U.maya, full_name: 'Maya Okoye', email: 'maya@adith.example', job_title: 'Manager', phone: '+234 810 000 0002', location: 'Abuja, Nigeria', bio: 'Design and delivery.', skills: 'Design systems, React', avatar_url: pic('#7C3AED', '#DDD6FE', 'MO') },
+    { id: U.tade, full_name: 'Tade Ajayi', email: 'tade@adith.example', job_title: 'Member', phone: '', location: 'Ibadan, Nigeria', bio: '', skills: 'Frontend', avatar_url: null },
+    { id: U.client, full_name: 'Ngozi Eze', email: 'ngozi@client.example', avatar_url: null }, { id: U.seller, full_name: 'Studio Nine', email: 'hello@studionine.example', avatar_url: null },
   ],
+  membership_departments: [
+    { membership_id: id(208), department_id: id(301), is_primary: true, is_admin: true },
+    { membership_id: id(202), department_id: id(301), is_primary: true, is_admin: false },
+    { membership_id: id(204), department_id: id(301), is_primary: true, is_admin: false },
+    { membership_id: id(203), department_id: id(302), is_primary: true, is_admin: true },
+  ],
+  chat_reactions: [
+    { id: id(5001), kind: 'channel', message_id: id(611), user_id: U.kunle, emoji: '👍', created_at: ago(4) },
+    { id: id(5002), kind: 'channel', message_id: id(613), user_id: U.maya, emoji: '🎉', created_at: ago(0.5) },
+  ],
+  achievements: [{ id: id(6001), user_id: U.maya, title: 'Shipped the portal demo', description: 'Demo ready a day early.', awarded_at: ago(72) }],
   memberships: [
     { id: id(201), user_id: U.amara, company_id: null, role: 'group_owner', department_id: null, created_at: ago(900) },
     { id: id(208), user_id: U.amara, company_id: C[0], role: 'company_admin', department_id: null, created_at: ago(890) },
@@ -49,7 +63,7 @@ const T: Record<string, Row[]> = {
     { id: id(408), company_id: C[2], name: 'Storefront', description: 'Online store.', status: 'on_hold', client_visible: false, github_repo: null, created_at: ago(90) },
   ],
   tasks: [] as Row[],
-  office_presence:[{user_id:U.amara,company_id:C[0],status:'online',focus:'Office upgrade review',checked_in_at:ago(2),last_seen_at:ago(0)},{user_id:U.kunle,company_id:C[0],status:'break',focus:'Security audit',checked_in_at:ago(3),last_seen_at:ago(0.2)},{user_id:U.maya,company_id:C[2],status:'busy',focus:'Dex Vault documentation',checked_in_at:ago(4),last_seen_at:ago(0.1)}],
+  office_presence:[{user_id:U.tade,company_id:C[0],status:'online',focus:'Frontend',checked_in_at:ago(1),last_seen_at:ago(0.01)},{user_id:U.amara,company_id:C[0],status:'online',focus:'Office upgrade review',checked_in_at:ago(2),last_seen_at:ago(0)},{user_id:U.kunle,company_id:C[0],status:'break',focus:'Security audit',checked_in_at:ago(3),last_seen_at:ago(0.2)},{user_id:U.maya,company_id:C[2],status:'busy',focus:'Dex Vault documentation',checked_in_at:ago(4),last_seen_at:ago(0.1)}],
   daily_reports:[{id:id(3001),user_id:U.kunle,company_id:C[0],report_date:day(0),focus:'Security audit',accomplished:'Checked RLS policies',unfinished:'Attack tests',blockers:'None',tomorrow:'Finish report',checked_in_at:ago(3),checked_out_at:null}],
   office_decisions:[{id:id(3101),company_id:C[0],title:'Move team work into ADITH workspace',body:'WhatsApp is for alerts. Tasks, decisions and daily reports live in the workspace with owner and deadline.',status:'active',created_by:U.amara,created_at:ago(5)}],
   task_comments:[],office_notifications:[{id:id(3201),recipient_id:U.amara,company_id:C[0],title:'Task assigned to you',body:'Review office upgrade',href:'/hq/tasks',read_at:null,created_at:ago(1)}],
@@ -62,9 +76,12 @@ const T: Record<string, Row[]> = {
   ],
   channels: [{ id: id(601), company_id: C[0], name: 'general' }, { id: id(602), company_id: C[0], name: 'project-atlas' }, { id: id(603), company_id: C[1], name: 'general' }, { id: id(604), company_id: C[2], name: 'general' }],
   messages: [
+    { id: id(610), channel_id: id(601), company_id: C[0], author_id: U.kunle, body: 'Yesterday\'s deploy is green across all three companies.', created_at: ago(28) },
     { id: id(611), channel_id: id(601), company_id: C[0], author_id: U.maya, body: 'Good morning team. The portal demo is on Thursday.', created_at: ago(5) },
+    { id: id(614), channel_id: id(601), company_id: C[0], author_id: U.maya, body: 'I will bring the updated screens and the pricing page.', created_at: ago(4.97) },
     { id: id(612), channel_id: id(601), company_id: C[0], author_id: U.kunle, body: 'Thanks Maya. I will prepare the security notes.', created_at: ago(4) },
-    { id: id(613), channel_id: id(601), company_id: C[0], author_id: U.amara, body: 'Please share the draft with Rizzbase before we send it.', created_at: ago(1) },
+    { id: id(613), channel_id: id(601), company_id: C[0], author_id: U.amara, body: 'Please share the draft with Rizzbase before we send it.', created_at: ago(1), attachments: [] },
+    { id: id(615), channel_id: id(604), company_id: C[2], author_id: U.maya, body: 'Rizzbase channel: release notes are ready.', created_at: ago(2), attachments: [] },
   ],
   documents: [
     { id: id(701), company_id: C[0], title: 'Policy handbook', storage_path: 'x', mime_type: 'application/pdf', size_bytes: 1843200, uploaded_by: U.maya, client_visible: true, created_at: ago(40) },
@@ -256,6 +273,9 @@ class Q {
   eq(c: string, v: any) { this.f.push((r) => r[c] === v); return this; } neq(c: string, v: any) { this.f.push((r) => r[c] !== v); return this; }
   gte(c: string, v: any) { this.f.push((r) => r[c] >= v); return this; } lte(c: string, v: any) { this.f.push((r) => r[c] <= v); return this; }
   in(c: string, v: any[]) { this.f.push((r) => v.includes(r[c])); return this; }
+  or(expr: string) { const parts = expr.split(',').map((x) => { const [c, op, ...rest] = x.split('.'); return { c, op, v: rest.join('.') }; });
+    this.f.push((r) => parts.some(({ c, op, v }) => op === 'eq' ? String(r[c]) === v : true)); return this; }
+  ilike(c: string, v: string) { const n = v.replace(/%/g, '').toLowerCase(); this.f.push((r) => String(r[c] ?? '').toLowerCase().includes(n)); return this; }
   is(c: string, v: any) { this.f.push((r) => (v === null ? r[c] == null : r[c] === v)); return this; }
   not(c: string, op: string, v: any) { if (op === 'is') this.f.push((r) => (v === null ? r[c] != null : r[c] !== v)); return this; }
   order(c: string, o?: { ascending?: boolean }) { this.ord.push([c, o?.ascending !== false]); return this; } limit(n: number) { this.lim = n; return this; }
@@ -283,7 +303,7 @@ const RPC: Record<string, (a: any) => any> = {
   hr_headcount: () => [{ company_id: C[0], headcount: 24, new_hires: 2, on_leave: 1 }, { company_id: C[1], headcount: 31, new_hires: 1, on_leave: 0 }, { company_id: C[2], headcount: 12, new_hires: 3, on_leave: 1 }],
   fin_budget_status: () => [{ budget_id: id(1901), pending: 0, approved: 0, paid: 0, reconciled: 480000000 }, { budget_id: id(1902), pending: 0, approved: 85000000, paid: 0, reconciled: 30000000 }, { budget_id: id(1903), pending: 120000000, approved: 0, paid: 0, reconciled: 0 }, { budget_id: id(1904), pending: 0, approved: 0, paid: 62000000, reconciled: 0 }],
   monitor_sweep: () => 0, monitor_update_incident: () => null,
-  is_staff: () => true, can_approve: () => true, is_company_admin: () => true, hq_company_metrics: metrics,
+  is_staff: () => true, can_approve: () => true, is_company_admin: () => true, can_reset_password_for: () => true, is_founder: () => true, is_group_owner: () => true, department_roster: () => T.memberships.filter(m=>m.company_id).map(m=>({membership_id:m.id,user_id:m.user_id,role:m.role,name:T.profiles.find(p=>p.id===m.user_id)?.full_name??'Colleague',email:T.profiles.find(p=>p.id===m.user_id)?.email??null,job_title:T.profiles.find(p=>p.id===m.user_id)?.job_title??null})), department_presence: () => T.office_presence.map(p=>({user_id:p.user_id,name:T.profiles.find(x=>x.id===p.user_id)?.full_name??'Colleague',department_id:id(301),department_name:'Engineering',status:p.status,focus:p.focus,checked_in_at:p.checked_in_at,planned_from:null,planned_until:null,is_founder:p.user_id===ME})), hq_company_metrics: metrics,
   hq_daily_activity: () => Array.from({ length: 14 }, (_, i) => ({ day: day(i - 13), events: [2, 4, 3, 7, 5, 9, 6, 11, 8, 12, 9, 14, 10, 13][i] })),
   office_people: (a) => T.memberships.filter(m=>['group_owner','group_admin','company_admin','manager','member'].includes(m.role)&&(!a.cid||m.company_id===a.cid||m.company_id===null)).map(m=>({id:m.user_id,name:T.profiles.find(p=>p.id===m.user_id)?.full_name??'Colleague',company_id:m.company_id,company_name:T.companies.find(c=>c.id===m.company_id)?.name??null,role:m.role})),
   company_staff_names: () => T.profiles.filter((p) => p.id !== U.client && p.id !== U.seller).map((p) => ({ id: p.id, name: p.full_name })),

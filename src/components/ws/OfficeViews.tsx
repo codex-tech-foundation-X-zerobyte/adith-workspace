@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { PageHead, StatRow, initials } from './Bits';
+import { PageHead, StatRow } from './Bits';
+import Avatar from './Avatar';
 import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent, deleteDecision, deleteTask } from '@/app/office-actions';
 import ConfirmDelete from './ConfirmDelete';
 import { personName, companyName, type Company, type Person } from '@/lib/officeData';
@@ -61,7 +62,7 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
     {members.map(p=>{const pr:any=pres.get(p.id);const st=pr?.status??'offline';const open=d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status!=='done').length;
      const founder=(d.deptPresence as any[]).find((x:any)=>x.user_id===p.id)?.is_founder;
      return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
-     <div style={row}><span className="av" style={{width:42,height:42}}>{initials(p.name)}</span><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
+     <div style={row}><Avatar name={p.name} url={p.avatarUrl} size={42} presence={st} /><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
      <p className="mut" style={{fontSize:13,lineHeight:1.5}}>{pr?.focus||'No focus written yet.'}</p>
      <div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}
       {pr?.planned_from&&pr?.planned_until&&st!=='offline'?` · staying ${time(pr.planned_from)} – ${time(pr.planned_until)}`

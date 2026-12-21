@@ -5,7 +5,9 @@ import { createClient } from '@/lib/supabase/server';
 import { myPlacement } from '@/lib/myDepartments';
 import { TOOLS, TOOL_BY_KEY, toolHref } from '@/lib/departmentTools';
 import { SPECIALIST_TOOLS, SPECIALIST_BY_KEY } from '@/lib/departmentToolCatalog';
-import { PageHead, initials } from '@/components/ws/Bits';
+import { PageHead } from '@/components/ws/Bits';
+import Avatar from '@/components/ws/Avatar';
+import { avatarMap } from '@/lib/avatars';
 import { placeInDepartment, removeFromDepartment, setDepartmentTools } from '@/app/department-actions';
 import { departmentCheckIn, departmentCheckOut } from '@/app/department-tool-actions';
 
@@ -71,7 +73,8 @@ export default async function DepartmentHome({ params, searchParams }: {
     supabase.rpc('is_founder', { uid: a.user.id }),
   ]);
   type Roster = { membership_id: string; user_id: string; role: string; name: string; email: string | null; job_title: string | null };
-  const staff = ((roster ?? []) as Roster[]).map((r) => ({ id: r.membership_id, user_id: r.user_id, role: r.role, name: r.name, job: r.job_title ?? '' }));
+  const avatars = await avatarMap(((roster ?? []) as Roster[]).map((r) => r.user_id));
+  const staff = ((roster ?? []) as Roster[]).map((r) => ({ id: r.membership_id, user_id: r.user_id, role: r.role, name: r.name, job: r.job_title ?? '', avatarUrl: avatars.get(r.user_id) ?? null }));
   const nameOf = (uid: string | null) => staff.find((m) => m.user_id === uid)?.name ?? 'Colleague';
   const jByMem = new Map((junction ?? []).map((j) => [j.membership_id as string, j]));
   const members = staff.filter((m) => jByMem.has(m.id))
@@ -150,7 +153,7 @@ export default async function DepartmentHome({ params, searchParams }: {
       <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
         {inDept.map((p) => (
           <div key={p.user_id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
-            <span className="av">{initials(p.name)}</span>
+            <Avatar name={p.name} url={avatars.get(p.user_id)} size={34} presence={p.status} />
             <span style={{ flex: '1 1 160px', minWidth: 0 }}>{p.name}
               {p.focus && <span className="mut" style={{ fontSize: 12 }}> · {p.focus}</span>}</span>
             <span className="chip" style={{ color: p.status === 'online' ? '#22C55E' : '#EAB308' }}>{p.status}</span>
@@ -188,7 +191,7 @@ export default async function DepartmentHome({ params, searchParams }: {
         <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           {members.map((m) => (
             <div key={m.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
-              <span className="av">{initials(m.name)}</span>
+              <Avatar name={m.name} url={m.avatarUrl} size={34} />
               <div style={{ flex: '1 1 140px', minWidth: 0 }}>
                 <div>{m.name} {m.j.is_admin && <span className="chip">Department admin</span>} {m.j.is_primary && <span className="chip">Primary</span>}</div>
                 <div className="mut" style={{ fontSize: 12 }}>{m.job || m.role.replace('_', ' ')}</div>

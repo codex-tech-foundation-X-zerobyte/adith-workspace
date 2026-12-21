@@ -12,7 +12,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       <div className="w">
         <nav className="nav" aria-label="Account">
           <Link href="/workspace" className="logo"><Logo size={22} />ADITH</Link>
-          <div className="links"><Link href="/account">Your account</Link><Link href="/account/ai">AI and MCP</Link><Link href="/workspace">Back to workspace</Link></div>
+          <div className="links"><Link href="/account">Your profile</Link><Link href="/account/ai">AI and MCP</Link><Link href="/workspace">Back to workspace</Link></div>
           <div style={{ flex: 1 }} /><ThemeToggle />
           <form action="/auth/signout" method="post"><button className="btn">Sign out</button></form>
         </nav>

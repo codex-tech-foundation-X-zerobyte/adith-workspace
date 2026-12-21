@@ -6,11 +6,11 @@ const ROLE: Record<string, string> = { group_owner: 'Group owner', group_admin: 
 async function person(userId: string, email: string | null | undefined, companyId: string | null) {
   const supabase = await createClient();
   const [{ data: p }, { data: m }] = await Promise.all([
-    supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
+    supabase.from('profiles').select('full_name, avatar_url').eq('id', userId).maybeSingle(),
     companyId === null ? supabase.from('memberships').select('role').eq('user_id', userId).is('company_id', null).limit(1)
                        : supabase.from('memberships').select('role').eq('user_id', userId).eq('company_id', companyId).limit(1),
   ]);
-  return { name: p?.full_name?.trim() || email || 'Colleague', role: ROLE[m?.[0]?.role ?? ''] ?? (companyId === null ? 'Group administrator' : 'Group administrator') };
+  return { name: p?.full_name?.trim() || email || 'Colleague', avatarUrl: p?.avatar_url ?? null, role: ROLE[m?.[0]?.role ?? ''] ?? (companyId === null ? 'Group administrator' : 'Group administrator') };
 }
 
 export async function hqShellData(userId: string, email: string | null | undefined) {

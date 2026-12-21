@@ -1,5 +1,7 @@
 // Preview only: stands in for the browser Supabase client. Realtime broadcasts travel between tabs of the same browser
 // through BroadcastChannel, so two tabs can really connect to each other over WebRTC without a Supabase project.
+// Batch C: profile save / picture upload / password change and chat reactions
+// succeed in preview so the screens can be exercised end to end.
 type Handler = (m: { payload: unknown }) => void;
 class Chan {
   bc: BroadcastChannel; handlers: Handler[] = [];
@@ -9,15 +11,53 @@ class Chan {
   send(m: unknown) { this.bc.postMessage(m); return Promise.resolve('ok'); }
 }
 const names: Record<string, string> = { u1: 'Alice Owner', u2: 'Bob Builder', u3: 'Cara Chen' };
+const ME = '00000000-0000-4000-8000-000000000001';
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const reactions = [
+  { message_id: id(611), user_id: id(2), emoji: '👍' },
+  { message_id: id(613), user_id: id(3), emoji: '🎉' },
+];
+function query(table: string) {
+  const q: any = {
+    select: () => q, eq: () => q, gt: () => q, in: () => q, order: () => q,
+    limit: async () => ({ data: [], error: null }),
+    single: async () => ({ data: null, error: { message: 'preview' } }),
+    maybeSingle: async () => ({ data: null, error: null }),
+    insert: (row: any) => {
+      if (table === 'chat_reactions') reactions.push(row);
+      return { select: () => ({ single: async () => ({ data: { id: id(9999), created_at: new Date().toISOString(), attachments: [], ...row }, error: null }) }),
+               then: (res: (v: any) => any) => Promise.resolve({ data: null, error: null }).then(res) };
+    },
+    update: () => ({ eq: () => ({ select: async () => ({ data: [{ id: ME }], error: null }) }) }),
+    delete: () => { const d: any = { eq: () => d, then: (res: (v: any) => any) => Promise.resolve({ data: null, error: null }).then(res) }; return d; },
+    then: (res: (v: any) => any) => Promise.resolve({
+      data: table === 'chat_reactions' ? reactions : [], error: null,
+    }).then(res),
+  };
+  return q;
+}
 const client = {
   channel: (n: string) => new Chan(n),
   removeChannel: (c: Chan) => { c.bc.close(); return Promise.resolve('ok'); },
+  auth: {
+    getUser: async () => ({ data: { user: { id: ME, email: 'amara@adith.example' } }, error: null }),
+    signInWithPassword: async () => ({ data: {}, error: null }),
+    updateUser: async () => ({ data: {}, error: null }),
+  },
   rpc: async (fn: string, a: { p_ids?: string[] }) => {
     if (fn === 'join_meeting') return { data: { signal_key: 'preview-key', is_host: true }, error: null };
     if (fn === 'meeting_info') return { data: { id: 'm1' }, error: null };
-    if (fn === 'meeting_names') return { data: (a.p_ids ?? []).map((id) => ({ id, name: names[id] ?? 'Guest' })), error: null };
+    if (fn === 'meeting_names') return { data: (a.p_ids ?? []).map((x) => ({ id: x, name: names[x] ?? 'Guest' })), error: null };
     return { data: null, error: null };
   },
-  from: () => { const q: any = { select: () => q, eq: () => q, gt: () => q, order: () => q, limit: async () => ({ data: [], error: null }), insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { message: 'preview' } }) }) }) }; return q; },
+  storage: {
+    from: () => ({
+      createSignedUrl: async () => ({ data: { signedUrl: 'https://example.com/x' }, error: null }),
+      upload: async () => ({ data: {}, error: null }),
+      remove: async () => ({ data: [], error: null }),
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://preview.supabase.co/storage/v1/object/public/avatars/${path}` } }),
+    }),
+  },
+  from: (table: string) => query(table),
 };
 export function browserClient() { return client as any; }

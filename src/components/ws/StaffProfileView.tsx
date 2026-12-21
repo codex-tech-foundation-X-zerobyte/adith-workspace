@@ -1,12 +1,13 @@
 import Link from 'next/link';
-import { PageHead, StatRow, Ring, initials } from './Bits';
+import { PageHead, StatRow, Ring } from './Bits';
+import Avatar from './Avatar';
 import type { StaffProfile } from '@/lib/staffProfile';
 
 const LABEL: Record<string, string> = { group_owner: 'Group owner', group_admin: 'Group admin', company_admin: 'Company admin', manager: 'Manager', member: 'Member', client: 'Client', vendor: 'Vendor' };
 const STATUS: Record<string, string> = { todo: 'To do', doing: 'Doing', in_progress: 'Doing', done: 'Done' };
 
 // One person: who they are, how loaded they are, and what is on their plate. Same cards and chips as People and Tasks.
-export default function StaffProfileView({ p, back }: { p: StaffProfile; back: string }) {
+export default function StaffProfileView({ p, back, children }: { p: StaffProfile; back: string; children?: React.ReactNode }) {
   const open = p.tasks.length, total = open + p.done, load = total ? Math.round((open / total) * 100) : 0;
   const today = new Date().toISOString().slice(0, 10);
   const since = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(p.since));
@@ -19,6 +20,7 @@ export default function StaffProfileView({ p, back }: { p: StaffProfile; back: s
           {p.email && <a className="pb" href={`mailto:${p.email}`}>Email</a>}
           <Link className="pb pri" href={p.slug ? `${base}/chat` : '/hq/messages'}>Message</Link></div>} />
       <StatRow stats={[{ label: 'Open tasks', value: open }, { label: 'Completed tasks', value: p.done }, { label: 'Check-ins (30 days)', value: p.attendance.checkins30 }, { label: 'Achievements', value: p.achievements.length }]} />
+      {children}
       <div className="g2 stg" style={{ alignItems: 'start' }}>
         <div className="gl" style={{ overflow: 'hidden' }}>
           <div className="mono mut" style={{ padding: '18px 22px 12px', fontSize: 11 }}>Open tasks</div>
@@ -43,9 +45,10 @@ export default function StaffProfileView({ p, back }: { p: StaffProfile; back: s
         </div>
         <div style={{ display: 'grid', gap: 16 }}>
           <div className="gl cd" style={{ textAlign: 'center' }}>
-            <span className="av" style={{ width: 64, height: 64, fontSize: 20, margin: '0 auto' }}>{initials(p.name)}</span>
+            <span style={{ display: 'grid', placeItems: 'center' }}><Avatar name={p.name} url={p.avatarUrl} size={72} /></span>
             <div style={{ fontSize: 20, marginTop: 12 }}>{p.name}</div>
-            <div className="mut" style={{ fontSize: 13 }}>{p.email}</div>
+            <div className="mut" style={{ fontSize: 13 }}>{p.workerId ? `${p.workerId} · ` : ''}{p.email}</div>
+            {p.bio && <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0' }}>{p.bio}</p>}
           </div>
           <div className="gl cd" style={{ textAlign: 'center' }}>
             <div className="mono mut">Workload</div>

@@ -19,7 +19,32 @@ Deno.serve(async (req) => {
   const { data: u } = await caller.auth.getUser();
   if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
 
-  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false, department_admin = false } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false, department_admin = false } = body;
+
+  // Batch C: admin password reset / resend invite. Same direct
+  // set-password link as an invite, for an existing member, generated now
+  // and handed to the admin to send. The database rule decides who may:
+  // group owner, or a real admin of the member's company
+  // (can_reset_password_for, migration 0056). A read-only co-founder
+  // cannot reset another company's people.
+  if (body.action === 'reset_link') {
+    const target = String(body.user_id ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(target)) return json({ error: 'That person could not be found.', code: 'input' }, 400);
+    const { data: allowed } = await caller.rpc('can_reset_password_for', { target });
+    if (!allowed) return json({ error: 'Only the group owner or this person\'s own company admin can generate a reset link for them.', code: 'forbidden' }, 403);
+    const admin0 = createClient(url, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: prof } = await admin0.from('profiles').select('email').eq('id', target).maybeSingle();
+    const email0 = prof?.email?.toLowerCase();
+    if (!email0) return json({ error: 'That person has no email on their profile, so no link can be generated.', code: 'no_email' }, 400);
+    const redirectTo0 = typeof redirect_to === 'string' && /^https?:\/\//.test(redirect_to) ? redirect_to : undefined;
+    const { data: linkData, error: linkError } = await admin0.auth.admin.generateLink({ type: 'recovery', email: email0, options: { redirectTo: redirectTo0 } });
+    const link = linkData?.properties?.action_link;
+    const { data: widRow } = await admin0.from('worker_ids').select('worker_id').eq('user_id', target).maybeSingle();
+    await caller.rpc('log_event', { p_action: 'user.password_reset_link', p_target_type: 'user', p_target_id: target, p_company: null, p_meta: { link_generated: !!link } });
+    if (linkError || !link) return json({ error: `The reset link could not be generated (${linkError?.message ?? 'no link returned'}). Try again.`, code: 'link' }, 400);
+    return json({ ok: true, email: email0, worker_id: widRow?.worker_id ?? null, set_password_link: link, expires_hours: 24 });
+  }
   const email = String(rawEmail ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !company_id || !ROLES.includes(role))
     return json({ error: 'A valid email, a company and a valid role are required.', code: 'input' }, 400);

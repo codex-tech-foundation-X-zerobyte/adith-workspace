@@ -4,8 +4,9 @@ import SideNav, { type NavGroup, type NavItem } from './SideNav';
 import TopBar from './TopBar';
 import PushBanner from './PushBanner';
 import BottomNav from './BottomNav';
+import Avatar from './Avatar';
 
-export type ShellUser = { name: string; role: string };
+export type ShellUser = { name: string; role: string; avatarUrl?: string | null };
 const ACCENTS: Record<string, { ink: string; light: string }> = {
   '#6D9BFF': { ink: '#071326', light: '#2563EB' }, '#4ADE80': { ink: '#04170A', light: '#16A34A' }, '#F87171': { ink: '#1F0707', light: '#DC2626' },
 };
@@ -32,7 +33,6 @@ export default function WorkspaceShell({ scope, base, groups, user, progress, ne
 }) {
   const acc = accent ? deriveAccent(accent) : null;
   const jump: NavItem[] = groups.flatMap((g) => g.items);
-  const initials = user.name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'A';
   return (
     <div className="ws" data-acc={acc ? '1' : undefined} style={acc ? ({ '--ac-d': acc.d, '--aci-d': acc.ink, '--ac-l': acc.light } as React.CSSProperties) : undefined}>
       <div className="shell">
@@ -48,8 +48,10 @@ export default function WorkspaceShell({ scope, base, groups, user, progress, ne
             <div className="mut" style={{ fontSize: 12 }}>{progress.sub}</div>
           </div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '16px 6px 0' }}>
-            <span className="av" style={{ width: 38, height: 38 }}>{initials}</span>
-            <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div><div className="mut" style={{ fontSize: 12 }}>{user.role}</div></div>
+            <Link href="/account" aria-label="Your profile" title="Your profile" style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
+              <Avatar name={user.name} url={user.avatarUrl} size={38} />
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</span><span className="mut" style={{ display: 'block', fontSize: 12 }}>{user.role}</span></span>
+            </Link>
             <form action="/auth/signout" method="post"><button className="ib" style={{ width: 34, height: 34 }} aria-label="Sign out" title="Sign out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" /></svg></button></form>
           </div>
         </aside>

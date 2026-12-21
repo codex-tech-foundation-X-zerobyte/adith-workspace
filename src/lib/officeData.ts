@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 export type Company={id:string;slug:string;name:string;accent:string};
-export type Person={id:string;name:string;company_id:string|null;company_name:string|null;role:string};
+export type Person={id:string;name:string;company_id:string|null;company_name:string|null;role:string;avatarUrl?:string|null};
 export async function officeData(companyId?:string){
  const supabase=await createClient();
  let cq=supabase.from('companies').select('id,slug,name,accent').order('name');if(companyId)cq=cq.eq('id',companyId);
@@ -18,8 +18,12 @@ export async function officeData(companyId?:string){
   supabase.rpc('department_presence',{cid:companyId??null}),
  ]);
  const ids=(companies??[]).map(c=>c.id);
+ const ppl=(people??[]) as Person[];
+ const {data:avRows}=ppl.length?await supabase.from('profiles').select('id,avatar_url').in('id',[...new Set(ppl.map(p=>p.id))]):{data:[]};
+ const avOf=new Map((avRows??[]).map((r:any)=>[r.id,r.avatar_url]));
+ ppl.forEach(p=>{p.avatarUrl=avOf.get(p.id)??null;});
  const founder=user?!!(await supabase.rpc('is_founder',{uid:user.id})).data:false;
- return{user,founder,companies:(companies??[]) as Company[],people:(people??[]) as Person[],projects:projects??[],departments:departments??[],tasks:tasks??[],presence:presence??[],deptPresence:deptPresence??[],reports:reports??[],decisions:decisions??[],comments:comments??[],notifications:notifications??[],companyIds:ids};
+ return{user,founder,companies:(companies??[]) as Company[],people:ppl,projects:projects??[],departments:departments??[],tasks:tasks??[],presence:presence??[],deptPresence:deptPresence??[],reports:reports??[],decisions:decisions??[],comments:comments??[],notifications:notifications??[],companyIds:ids};
 }
 export const personName=(people:Person[],id:string|null|undefined)=>people.find(p=>p.id===id)?.name??'Unassigned';
 export const companyName=(companies:Company[],id:string|null|undefined)=>companies.find(c=>c.id===id)?.name??'ADITH HQ';

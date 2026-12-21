@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ICON } from '@/lib/icons';
+import Avatar from './Avatar';
 import type { NavGroup, NavItem } from './SideNav';
 
 // Phone navigation: no sidebar below 860px. A bar at the bottom with the four things people reach for most, and a Menu sheet with everything else
@@ -10,7 +11,7 @@ import type { NavGroup, NavItem } from './SideNav';
 const PRIMARY = ['Overview', 'Office', 'Tasks', 'Chat', 'Calendar', 'Meetings', 'Projects', 'Inbox', 'Approvals'];
 const Ico = ({ name }: { name: string }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[name] ?? ICON.overview} /></svg>;
 
-export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: { name: string; role: string } }) {
+export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: { name: string; role: string; avatarUrl?: string | null } }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
@@ -27,7 +28,6 @@ export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: 
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
   }, [open]);
 
-  const initials = user.name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'A';
   return (
     <>
       <nav className="mbn" aria-label="Main">
@@ -42,8 +42,8 @@ export default function BottomNav({ groups, user }: { groups: NavGroup[]; user: 
       {open && (
         <div className="msheet" role="dialog" aria-modal="true" aria-label="Menu"><div aria-hidden="true" style={{width:44,height:5,borderRadius:99,background:"var(--bh)",margin:"0 auto 14px"}} />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}><span className="av" style={{ width: 40, height: 40 }}>{initials}</span>
-              <div style={{ minWidth: 0 }}><div style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div><div className="mut" style={{ fontSize: 12 }}>{user.role}</div></div></div>
+            <Link href="/account" onClick={() => setOpen(false)} style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0, color: 'inherit', textDecoration: 'none' }}><Avatar name={user.name} url={user.avatarUrl} size={40} />
+              <div style={{ minWidth: 0 }}><div style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div><div className="mut" style={{ fontSize: 12 }}>{user.role} · tap to edit profile</div></div></Link>
             <button ref={close} type="button" className="pb" style={{ height: 44 }} onClick={() => setOpen(false)}>Close</button>
           </div>
           {groups.map((g) => (

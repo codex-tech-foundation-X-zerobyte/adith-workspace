@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 import { staffNames } from '@/lib/names';
 import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
-import { PageHead, initials } from '@/components/ws/Bits';
+import { PageHead } from '@/components/ws/Bits';
+import Avatar from '@/components/ws/Avatar';
+import { avatarMap } from '@/lib/avatars';
 import CopyText from '@/components/CopyText';
 import { siteOrigin } from '@/lib/origin';
 import { deleteMeeting, resetMeetingLink, scheduleMeeting, setMeetingAccess, startMeeting } from './actions';
@@ -39,6 +41,7 @@ export default async function Meetings({ params, searchParams }: { params: Promi
   ]);
   const base = `/c/${slug}/meetings`, origin = await siteOrigin();
   const hostName = sel?.created_by ? names.get(sel.created_by) : undefined;
+  const hostAvatars = await avatarMap([sel?.created_by]);
   const selGeneral = sel?.scope === 'general';
   const { data: isHq } = selGeneral ? await supabase.rpc('can_approve', { cid: null }) : { data: false };
   const canManageSel = sel ? sel.created_by === user?.id || (selGeneral ? !!isHq : !!canManage) : false;
@@ -100,7 +103,7 @@ export default async function Meetings({ params, searchParams }: { params: Promi
                   <span>{sel.location ?? 'No room set'}</span>
                   {selGeneral
                     ? <span className="mtg-host"><span className="av" aria-hidden="true">AD</span>Hosted by <b>ADITH general group</b>{hostName ? <> · called by <b>{hostName}</b></> : null}</span>
-                    : hostName && <span className="mtg-host"><span className="av" aria-hidden="true">{initials(hostName)}</span>Hosted by <b>{hostName}</b></span>}
+                    : hostName && <span className="mtg-host"><Avatar name={hostName} url={sel?.created_by ? hostAvatars.get(sel.created_by) : null} size={30} />Hosted by <b>{hostName}</b></span>}
                 </div>
               </div>
               {canManageSel && <form action={deleteMeeting.bind(null, slug, sel.id)}><button className="pb">Delete</button></form>}
