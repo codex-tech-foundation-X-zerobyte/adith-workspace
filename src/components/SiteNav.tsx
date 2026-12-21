@@ -25,7 +25,6 @@ export default function SiteNav() {
         <div className="links">{navLinks.map(([l, h]) => (<Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{l}</Link>))}</div>
         <div style={{ flex: 1 }} />
         <ThemeToggle />
-        <Link className="btn" href="/login">Sign in</Link>
         <Link className="btn pri" href="/contact">Contact us</Link>
         <button type="button" className="ib mnav-btn" aria-expanded={open} aria-controls="site-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((v) => !v)}>
           <span className={`mnav-ico${open ? ' x' : ''}`} aria-hidden="true"><i /><i /></span>

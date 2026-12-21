@@ -18,7 +18,7 @@ export default async function Home() {
         <h1 className="hd" style={{ animationDelay: '.1s' }}>One workspace for <span style={{ color: 'var(--ac)' }}>every company</span> in the group</h1>
         <p className="hd" style={{ animationDelay: '.2s' }}>Departments, projects, chat, documents and meetings for each company, with the group connected and nothing shared by accident.</p>
         <div className="hd" style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 32, animationDelay: '.3s' }}>
-          <Link className="btn pri" href="/login">Enter the workspace</Link>
+          <Link className="btn pri" href="/companies">Meet the companies</Link>
           <Link className="btn" href="/careers">View careers</Link>
         </div>
         <HeroWindow />

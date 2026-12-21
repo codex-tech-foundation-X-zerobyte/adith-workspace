@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AuthShell from '@/components/AuthShell';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
 import { login } from './actions';
 
 const MEET = /^\/meet\/[0-9a-f]{4}(-[0-9a-f]{4}){3}$/i;
@@ -9,6 +11,11 @@ export const metadata: Metadata = { title: 'Sign in' };
 // Sign in board, first step: welcome, work email, password, Continue. Two step verification and company sign in are not set up yet, so those parts of the design are not shown.
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const { error, next } = await searchParams;
+  // Remembered device: a member who is still signed in never sees the
+  // sign-in form again. Straight to HQ (founders) or their dashboard via
+  // /workspace; sign-out is the only way back to this form.
+  const { data: { user } } = await (await createClient()).auth.getUser();
+  if (user) redirect(next?.startsWith('/oauth/authorize?') || (next && MEET.test(next)) ? next : '/workspace');
   return (
     <AuthShell>
       <form action={login} style={{ display: 'grid', gap: 18 }}>
