@@ -12,7 +12,7 @@ export async function monitorData(companyId?: string | null) {
   const supabase = await createClient();
   await supabase.rpc('monitor_sweep'); // opens "no signal" incidents, closes recovered ones, escalates unacknowledged ones
   const since = new Date(Date.now() - 90 * 86400000).toISOString();
-  const [{ data: ps }, { data: cos }, { data: hr }, { data: inc }, { data: keys }, { data: chk }] = await Promise.all([
+  const [psR, cosR, hrR, incR, keysR, chkR] = await Promise.all([
     (companyId === undefined ? supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at') : companyId === null ? supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at').is('company_id', null) : supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at').eq('company_id', companyId)).order('name').limit(200),
     supabase.from('companies').select('id, name, accent'),
     supabase.from('monitor_hourly').select('project_id, hour, heartbeats, latency_sum, latency_n').gte('hour', since).limit(100000),
@@ -20,6 +20,11 @@ export async function monitorData(companyId?: string | null) {
     supabase.from('monitor_keys').select('id, project_id, prefix, created_at, revoked_at').limit(500),
     supabase.from('monitor_checks').select('project_id, checked_at, ok').gte('checked_at', new Date(Date.now() - 30 * 86400000).toISOString()).limit(100000),
   ]);
+  // Never fail silently into an empty monitor: a query error must be
+  // visible in the server logs, not look like "no projects".
+  for (const [label, r] of [['monitor_projects', psR], ['companies', cosR], ['monitor_hourly', hrR], ['monitor_incidents', incR], ['monitor_keys', keysR], ['monitor_checks', chkR]] as const)
+    if (r.error) console.error(`monitorData ${label} failed:`, r.error.message);
+  const ps = psR.data, cos = cosR.data, hr = hrR.data, inc = incR.data, keys = keysR.data, chk = chkR.data;
   const co = new Map((cos ?? []).map((c) => [c.id as string, c]));
   const now = Date.now();
   const rank: Record<string, number> = { critical: 3, high: 2, medium: 1, low: 0 };

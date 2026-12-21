@@ -22,7 +22,7 @@ export type MonitorSp = { tab?: string; i?: string; error?: string; saved?: stri
 type Props = { sp: MonitorSp; a: Awaited<ReturnType<typeof getAccess>>; projects: MProject[]; incidents: MIncident[]; uptime: UptimeDay[]; dash: Awaited<ReturnType<typeof groupDash>>; base?: string; title?: string; sub?: string; fixedCompany?: string | null };
 
 // Super monitor (design view 15) with the Super dashboard rollup on top. Data is loaded by page.tsx; this only draws it.
-export default function MonitorView({ sp, a, projects, incidents, uptime, dash, base = '/hq/monitor', title = 'Super monitor', sub = 'HQ projects the co-founders run together. Each company has its own monitor inside that company.', fixedCompany }: Props) {
+export default function MonitorView({ sp, a, projects, incidents, uptime, dash, base = '/hq/monitor', title = 'Super monitor', sub = 'Every monitored project across all companies. Each company also has its own monitor inside that company.', fixedCompany }: Props) {
   const setup = sp.tab === 'setup', live = incidents.filter((i) => i.status !== 'resolved');
   const sel = incidents.find((i) => i.id === sp.i) ?? live[0];
   const bad = projects.filter((p) => ['critical', 'down'].includes(p.health)).length, warn = projects.filter((p) => p.health === 'degraded').length;

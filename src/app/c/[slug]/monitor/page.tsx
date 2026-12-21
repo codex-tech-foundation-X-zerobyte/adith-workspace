@@ -5,7 +5,7 @@ import { groupDash } from '@/lib/dashData';
 import MonitorView, { type MonitorSp } from '@/app/hq/monitor/MonitorView';
 
 // Each private company has its own Super Monitor showing only its own
-// projects (Samuel, 21 Dec 2026). HQ monitor shows HQ/general projects.
+// projects (Samuel, 21 Dec 2026). HQ Super monitor shows all companies.
 // Access follows the company: members see their company's monitor,
 // co-founders read it when they enter the company (Batch B read-only
 // guard still refuses their writes in the database).
