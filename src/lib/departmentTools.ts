@@ -31,12 +31,16 @@ export const TOOL_BY_KEY = new Map(TOOLS.map((t) => [t.key, t]));
 // Always reachable for placed staff, whatever the tool set says.
 export const ALWAYS_TOOLS = new Set(['overview', 'department', 'notifications']);
 
-// Which tool a company pathname belongs to (first segment under /c/<slug>).
+// Which tool a company pathname belongs to (first segment under /c/<slug>;
+// specialist tools live under /c/<slug>/tools/<key>).
 export function toolForPath(pathname: string, slug: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] !== 'c' || parts[1] !== slug) return null;
   if (!parts[2]) return 'overview';
+  if (parts[2] === 'tools') return parts[3] ?? null;
   return parts[2];
 }
 export const toolHref = (base: string, key: string) =>
-  key === 'ai' ? '/account/ai' : `${base}${TOOL_BY_KEY.get(key)?.path ?? ''}`;
+  key === 'ai' ? '/account/ai'
+    : TOOL_BY_KEY.has(key) ? `${base}${TOOL_BY_KEY.get(key)!.path}`
+    : `${base}/tools/${key}`;

@@ -6,7 +6,8 @@ import { companyShellData } from '@/lib/shellData';
 import { createClient } from '@/lib/supabase/server';
 import { headers } from 'next/headers';
 import { myPlacement } from '@/lib/myDepartments';
-import { toolForPath, TOOL_BY_KEY } from '@/lib/departmentTools';
+import { toolForPath, TOOL_BY_KEY, toolHref } from '@/lib/departmentTools';
+import { SPECIALIST_BY_KEY } from '@/lib/departmentToolCatalog';
 
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -33,7 +34,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const placement = await myPlacement(company.id, a.user.id, a.isHq);
   if (placement.gated) {
     const tool = toolForPath((await headers()).get('x-pathname') ?? '', slug);
-    if (tool && TOOL_BY_KEY.has(tool) && !placement.tools.has(tool))
+    if (tool && (TOOL_BY_KEY.has(tool) || SPECIALIST_BY_KEY.has(tool)) && !placement.tools.has(tool))
       redirect(`${base}/department?denied=${tool}`);
   }
   // Group names, order and item labels follow the design's sidebar; only routes that exist are listed.
@@ -47,6 +48,15 @@ export default async function CompanyLayout({ children, params }: { children: Re
       { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/finance`, label: 'Finance', icon: 'market' }, { href: `${base}/hr`, label: 'Human resources', icon: 'people' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
     ...(a.isHq ? [{ label: 'Admin', open: false, items: [{ href: '/hq', label: 'Back to HQ', icon: 'back' }] }] : []),
   ];
+  // Specialist department tools the member's departments carry, as their own
+  // sidebar group (developer/marketing/security tools, not module links).
+  const specialist = [...placement.tools]
+    .map((k) => SPECIALIST_BY_KEY.get(k)).filter((t): t is NonNullable<typeof t> => !!t)
+    .sort((x, y) => x.group.localeCompare(y.group) || x.label.localeCompare(y.label));
+  if (specialist.length) groups.splice(1, 0, {
+    label: 'Department tools', open: false,
+    items: specialist.map((t) => ({ href: toolHref(base, t.key), label: t.label, icon: 'engineering' })),
+  });
   const navGroups = placement.gated
     ? groups.map((g) => ({ ...g, items: g.items.filter((i) => {
         const key = i.href === '/account/ai' ? 'ai' : toolForPath(i.href, slug);

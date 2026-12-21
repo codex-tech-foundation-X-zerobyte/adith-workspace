@@ -4,8 +4,10 @@ import { getAccess } from '@/lib/access';
 import { createClient } from '@/lib/supabase/server';
 import { myPlacement } from '@/lib/myDepartments';
 import { TOOLS, TOOL_BY_KEY, toolHref } from '@/lib/departmentTools';
+import { SPECIALIST_TOOLS, SPECIALIST_BY_KEY } from '@/lib/departmentToolCatalog';
 import { PageHead, initials } from '@/components/ws/Bits';
 import { placeInDepartment, removeFromDepartment, setDepartmentTools } from '@/app/department-actions';
+import { departmentCheckIn, departmentCheckOut } from '@/app/department-tool-actions';
 
 // My department: the department-customized workspace (Codex model). The
 // primary department opens first; switcher chips when placed in several.
@@ -28,7 +30,7 @@ export default async function DepartmentHome({ params, searchParams }: {
   const depts = allDepts ?? [];
   const mine = new Map(placement.departments.map((d) => [d.id, d]));
   const selected = depts.find((d) => d.id === sp.d) ?? depts.find((d) => d.id === placement.departments[0]?.id) ?? null;
-  const deniedTool = sp.denied ? TOOL_BY_KEY.get(sp.denied) : undefined;
+  const deniedTool = sp.denied ? (TOOL_BY_KEY.get(sp.denied) ?? SPECIALIST_BY_KEY.get(sp.denied)) : undefined;
 
   const banner = (
     <>
@@ -61,10 +63,12 @@ export default async function DepartmentHome({ params, searchParams }: {
   }
 
   const canManage = !!companyAdmin || !!mine.get(selected.id)?.isAdmin;
-  const [{ data: junction }, { data: roster }, { data: tasks }] = await Promise.all([
+  const [{ data: junction }, { data: roster }, { data: tasks }, { data: presence }, { data: founder }] = await Promise.all([
     supabase.from('membership_departments').select('membership_id, department_id, is_admin, is_primary').eq('department_id', selected.id),
     supabase.rpc('department_roster', { cid: company.id }),
     supabase.from('tasks').select('id, title, status, priority, assignee_id, due_date').eq('company_id', company.id).eq('department_id', selected.id).order('due_date', { ascending: true, nullsFirst: false }).limit(50),
+    supabase.rpc('department_presence', { cid: company.id }),
+    supabase.rpc('is_founder', { uid: a.user.id }),
   ]);
   type Roster = { membership_id: string; user_id: string; role: string; name: string; email: string | null; job_title: string | null };
   const staff = ((roster ?? []) as Roster[]).map((r) => ({ id: r.membership_id, user_id: r.user_id, role: r.role, name: r.name, job: r.job_title ?? '' }));
@@ -74,15 +78,102 @@ export default async function DepartmentHome({ params, searchParams }: {
     .map((m) => ({ ...m, j: jByMem.get(m.id)! }))
     .sort((x, y) => Number(y.j.is_admin) - Number(x.j.is_admin) || x.name.localeCompare(y.name));
   const candidates = staff.filter((m) => !jByMem.has(m.id));
-  const tools = (Array.isArray(selected.tools) ? selected.tools as string[] : []).filter((k) => TOOL_BY_KEY.has(k) && k !== 'department');
+  const allTools = Array.isArray(selected.tools) ? selected.tools as string[] : [];
+  const tools = allTools.filter((k) => TOOL_BY_KEY.has(k) && k !== 'department');
+  const specialist = allTools.map((k) => SPECIALIST_BY_KEY.get(k)).filter((t): t is NonNullable<typeof t> => !!t);
   const back = `${base}/department?d=${selected.id}`;
   const openTasks = (tasks ?? []).filter((t) => t.status !== 'done');
+
+  // Department office: check in here, stating how long you will stay.
+  // The three founders are exempt; everyone else checks in by department.
+  type Presence = { user_id: string; name: string; department_id: string | null; department_name: string | null;
+    status: string; focus: string | null; checked_in_at: string | null;
+    planned_from: string | null; planned_until: string | null; is_founder: boolean };
+  const pres = ((presence ?? []) as Presence[]);
+  const inDept = pres.filter((p) => p.department_id === selected.id && p.status !== 'offline');
+  const myPres = pres.find((p) => p.user_id === a.user.id);
+  const checkedInHere = !!myPres && myPres.department_id === selected.id && myPres.status !== 'offline';
+  const lagosTime = (iso: string | null) => iso
+    ? new Date(iso).toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' }) : '';
+  const lagosInput = (d: Date) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d).replace(', ', 'T').replace(' ', 'T');
+  const nowInput = lagosInput(new Date());
+  const laterInput = lagosInput(new Date(Date.now() + 4 * 3600_000));
+  const isMemberHere = mine.has(selected.id);
 
   return (<>
     <PageHead title={selected.name} sub={selected.tagline || selected.description || `Your department in ${company.name}.`}
       right={mine.get(selected.id)?.isAdmin ? <span className="chip" style={{ padding: '7px 13px', fontSize: 12 }}>Department admin</span> : undefined} />
     {banner}{switcher}
 
+    <section className="gl cd stg" style={{ marginBottom: 16, minWidth: 0 }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <h3 style={{ fontSize: 20, margin: 0, flex: '1 1 200px' }}>{selected.name} office</h3>
+        <span className="chip">{inDept.length} checked in</span>
+        {founder && <span className="chip">Founder — no check-in needed</span>}
+      </div>
+      {founder
+        ? <p className="mut" style={{ fontSize: 14, lineHeight: 1.6 }}>
+            Founders do not check in by department. Presence below is this department;
+            the <Link href={`${base}/office`}>office floor</Link> shows every department.</p>
+        : checkedInHere
+          ? <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+              <span style={{ fontSize: 14 }}>
+                You are checked in{myPres?.planned_from && myPres?.planned_until
+                  ? <> from <b>{lagosTime(myPres.planned_from)}</b> to <b>{lagosTime(myPres.planned_until)}</b></> : ''}
+                {myPres?.focus ? <span className="mut"> · {myPres.focus}</span> : ''}</span>
+              <form action={departmentCheckOut.bind(null, back)}>
+                <button className="pb" type="submit">Check out</button></form>
+              <Link href={`${base}/office`} className="pb" style={{ textDecoration: 'none' }}>Daily report</Link>
+            </div>
+          : isMemberHere
+            ? <form action={departmentCheckIn.bind(null, back)} style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+                <input type="hidden" name="department_id" value={selected.id} />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 12 }}>
+                  <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                    <span className="mono mut">From</span>
+                    <input name="planned_from" type="datetime-local" required defaultValue={nowInput} /></label>
+                  <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                    <span className="mono mut">To — how long will you stay?</span>
+                    <input name="planned_until" type="datetime-local" required defaultValue={laterInput} /></label>
+                  <label style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+                    <span className="mono mut">Status</span>
+                    <select name="status" style={{ width: '100%' }}>
+                      <option value="online">Online</option><option value="busy">Busy</option><option value="break">On break</option>
+                    </select></label>
+                </div>
+                <input name="focus" maxLength={300} placeholder="What are you working on in this department today?" aria-label="Focus" />
+                <button className="pb pri" type="submit" style={{ justifySelf: 'start' }}>Check in to {selected.name}</button>
+              </form>
+            : <p className="mut" style={{ fontSize: 14 }}>You are viewing this department as a company admin. Members check in here.</p>}
+      <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
+        {inDept.map((p) => (
+          <div key={p.user_id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
+            <span className="av">{initials(p.name)}</span>
+            <span style={{ flex: '1 1 160px', minWidth: 0 }}>{p.name}
+              {p.focus && <span className="mut" style={{ fontSize: 12 }}> · {p.focus}</span>}</span>
+            <span className="chip" style={{ color: p.status === 'online' ? '#22C55E' : '#EAB308' }}>{p.status}</span>
+            {p.planned_until && <span className="mut" style={{ fontSize: 12 }}>
+              {lagosTime(p.planned_from)} – {lagosTime(p.planned_until)}</span>}
+          </div>))}
+        {inDept.length === 0 && <p className="mut" style={{ margin: 0, fontSize: 14 }}>Nobody is checked in to this department yet.</p>}
+      </div>
+    </section>
+
+    {specialist.length > 0 && <>
+      <div className="mono mut" style={{ margin: '4px 8px 12px' }}>{selected.name} tools</div>
+      <div className="stg" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', gap: 16, marginBottom: 20 }}>
+        {specialist.map((t) => (
+          <Link key={t.key} href={`${base}/tools/${t.key}?d=${selected.id}`} className="gl cd" style={{ textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
+            <div style={{ fontSize: 17 }}>{t.label}</div>
+            <p className="mut" style={{ fontSize: 13, lineHeight: 1.55, margin: '8px 0 0' }}>{t.sub}</p>
+            <div className="mono mut" style={{ fontSize: 11, marginTop: 10 }}>{t.group}</div>
+          </Link>))}
+      </div>
+    </>}
+
+    <div className="mono mut" style={{ margin: '4px 8px 12px' }}>Workspace</div>
     <div className="stg" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', gap: 16 }}>
       {tools.map((k) => { const t = TOOL_BY_KEY.get(k)!; return (
         <Link key={k} href={toolHref(base, k)} className="gl cd" style={{ textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
@@ -160,6 +251,14 @@ export default async function DepartmentHome({ params, searchParams }: {
         <summary style={{ cursor: 'pointer', fontSize: 15 }}>Department tools — what {selected.name} members can open</summary>
         <form action={setDepartmentTools.bind(null, back)} style={{ marginTop: 16 }}>
           <input type="hidden" name="department_id" value={selected.id} />
+          <div className="mono mut" style={{ marginBottom: 8 }}>Specialist tools</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 10 }}>
+            {SPECIALIST_TOOLS.map((t) => (
+              <label key={t.key} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+                <input type="checkbox" name="tools" value={t.key} defaultChecked={allTools.includes(t.key)} style={{ width: 18, height: 18 }} /> {t.label}
+              </label>))}
+          </div>
+          <div className="mono mut" style={{ margin: '16px 0 8px' }}>Workspace modules</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 10 }}>
             {TOOLS.filter((t) => t.key !== 'department').map((t) => (
               <label key={t.key} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>

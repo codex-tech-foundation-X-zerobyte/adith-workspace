@@ -22,14 +22,24 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
  const breakCount=people.filter(p=>['break','busy'].includes(pres.get(p.id)?.status)).length;
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
  const reportsToday=d.reports.filter((r:any)=>r.report_date===today);
- return <><PageHead title="Office floor" sub="Check in when you come online. Green is online, yellow is break or busy, red is offline."/>
+ const deptName=(id:string|null)=>d.departments.find((x:any)=>x.id===id)?.name;
+ const time=(iso:string|null)=>iso?new Date(iso).toLocaleTimeString('en-NG',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'}):'';
+ const deptHref=path.startsWith('/c/')?path.replace('/office','/department'):null;
+ return <><PageHead title="Office floor" sub="Check-in is by department: go to your department, open your office, state how long you will stay. The three founders do not check in."/>
  <Notice sp={sp}/><StatRow stats={[{label:'People',value:people.length},{label:'Online now',value:online,color:'#22C55E'},{label:'Break / busy',value:breakCount,color:'#EAB308'},{label:'Reports today',value:reportsToday.length}]}/>
  <div className="g2 stg" style={{alignItems:'start'}}>
-  <form action={setPresence.bind(null,path)} className="gl cd" style={grid}>
-   <h3 style={{fontSize:20}}>Check in</h3><CompanySelect companies={d.companies}/>
-   <input name="focus" maxLength={300} placeholder="What are you working on today?" aria-label="Today focus"/>
-   <div style={row}><button className="pb pri" name="status" value="online">Check in online</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button><button className="pb" name="status" value="offline">Offline</button></div>
-  </form>
+  <div className="gl cd" style={grid}>
+   <h3 style={{fontSize:20}}>Department check-in</h3>
+   {d.founder
+    ? <p className="mut" style={{lineHeight:1.6,margin:0}}>You are a founder — no department check-in for you. Below is every department&rsquo;s presence and planned stay.</p>
+    : <><p className="mut" style={{lineHeight:1.6,margin:0}}>Check in from your department office, with your planned stay from time to time. Presence here is grouped by department.</p>
+      {deptHref&&<Link href={deptHref} className="pb pri" style={{textDecoration:'none',justifySelf:'start'}}>Open my department office</Link>}</>}
+   <form action={setPresence.bind(null,path)} style={grid}>
+    <span className="mono mut">Quick status (no department)</span><CompanySelect companies={d.companies}/>
+    <input name="focus" maxLength={300} placeholder="What are you working on today?" aria-label="Today focus"/>
+    <div style={row}><button className="pb" name="status" value="online">Online</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button><button className="pb" name="status" value="offline">Offline</button></div>
+   </form>
+  </div>
   <form action={submitDailyReport.bind(null,path)} className="gl cd" style={grid}>
    <h3 style={{fontSize:20}}>Check out + daily report</h3><CompanySelect companies={d.companies}/>
    <textarea name="accomplished" rows={3} placeholder="What did you accomplish today?" aria-label="Accomplished"/>
@@ -39,16 +49,29 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
    <button className="pb pri">Submit report and check out</button>
   </form>
  </div>
- <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:16}}>Desks</h3>
-  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(240px,100%),1fr))',gap:12}}>
-  {people.map(p=>{const pr:any=pres.get(p.id);const st=pr?.status??'offline';const open=d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status!=='done').length;return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
-   <div style={row}><span className="av" style={{width:42,height:42}}>{initials(p.name)}</span><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
-   <p className="mut" style={{fontSize:13,lineHeight:1.5}}>{pr?.focus||'No focus written yet.'}</p><div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}{pr?.checked_in_at?` · checked in ${new Date(pr.checked_in_at).toLocaleTimeString('en-NG',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'})}`:''}</div>
-  </div>})}
+ <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:6}}>Presence by department</h3>
+  <p className="mut" style={{fontSize:13,margin:'0 0 16px'}}>Who is in which department office, and until when. Founders are exempt from check-in.</p>
+  {(()=>{const groups=new Map<string,Person[]>();
+   people.forEach(p=>{const pr:any=pres.get(p.id);const key=pr?.department_id&&pr.status!=='offline'?(deptName(pr.department_id)??'Department'):'Not checked in';
+    groups.set(key,[...(groups.get(key)??[]),p])});
+   const ordered=[...groups.entries()].sort((x,y)=>x[0]==='Not checked in'?1:y[0]==='Not checked in'?-1:x[0].localeCompare(y[0]));
+   return ordered.map(([dept,members])=><div key={dept} style={{marginBottom:18}}>
+    <div className="mono mut" style={{marginBottom:10}}>{dept} · {members.length}</div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(240px,100%),1fr))',gap:12}}>
+    {members.map(p=>{const pr:any=pres.get(p.id);const st=pr?.status??'offline';const open=d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status!=='done').length;
+     const founder=(d.deptPresence as any[]).find((x:any)=>x.user_id===p.id)?.is_founder;
+     return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
+     <div style={row}><span className="av" style={{width:42,height:42}}>{initials(p.name)}</span><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
+     <p className="mut" style={{fontSize:13,lineHeight:1.5}}>{pr?.focus||'No focus written yet.'}</p>
+     <div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}
+      {pr?.planned_from&&pr?.planned_until&&st!=='offline'?` · staying ${time(pr.planned_from)} – ${time(pr.planned_until)}`
+       :pr?.checked_in_at&&st!=='offline'?` · checked in ${time(pr.checked_in_at)}`:''}</div>
+    </div>})}
+    </div></div>)})()}
   {people.length===0&&<p className="mut">No staff found yet. Add people in Users and access.</p>}
-  </div></div>
+  </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
-  {d.reports.slice(0,30).map((r:any)=><article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}><b>{personName(d.people,r.user_id)}</b> <span className="mut">· {companyName(d.companies,r.company_id)} · {r.report_date}{r.checked_out_at?' · checked out':''}</span>
+  {d.reports.slice(0,30).map((r:any)=><article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}><b>{personName(d.people,r.user_id)}</b> <span className="mut">· {companyName(d.companies,r.company_id)}{r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · {r.report_date}{r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}{r.checked_out_at?' · checked out':''}</span>
   {r.focus&&<p><span className="mut">Focus:</span> {r.focus}</p>}{r.accomplished&&<p><span className="mut">Done:</span> {r.accomplished}</p>}{r.unfinished&&<p><span className="mut">Unfinished:</span> {r.unfinished}</p>}{r.blockers&&<p><span className="mut">Blockers:</span> {r.blockers}</p>}{r.tomorrow&&<p><span className="mut">Tomorrow:</span> {r.tomorrow}</p>}</article>)}
   {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
  </>;
