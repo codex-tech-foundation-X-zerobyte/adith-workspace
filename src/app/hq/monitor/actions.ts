@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getAccess } from '@/lib/access';
-import { checkUrlShape, runDueProbes } from '@/lib/probe';
+import { checkUrlShape, runDueProbes, runProbeForProject } from '@/lib/probe';
 
 const uuid = /^[0-9a-f-]{36}$/i;
 const STATUS = ['acknowledged', 'investigating', 'fixing', 'monitoring', 'resolved'];
@@ -63,6 +63,20 @@ export async function checkNow() {
   let msg = 'checked=0';
   try { const r = await runDueProbes(true); msg = `checked=${r.checked}&down=${r.down}`; } catch { redirect('/hq/monitor?error=' + encodeURIComponent('The checks could not run. Check SUPABASE_SERVICE_ROLE_KEY.')); }
   revalidatePath('/hq/monitor'); redirect(`/hq/monitor?${msg}`);
+}
+
+// "Ping": checks this one project right now instead of waiting for the schedule. HQ only, like Check now.
+export async function pingProject(id: string) {
+  if (!uuid.test(id)) redirect('/hq/monitor?error=1');
+  const a = await getAccess();
+  if (!a?.isHq) redirect(`/hq/monitor/p/${id}?error=ping`);
+  let msg: string;
+  try {
+    const r = await runProbeForProject(id);
+    msg = r.ok ? `ping=ok&ms=${r.latency ?? ''}&code=${r.status ?? ''}` : `ping=down&why=${encodeURIComponent((r.error ?? 'No answer.').slice(0, 160))}`;
+  } catch { msg = 'ping=down&why=' + encodeURIComponent('The check could not run. Check SUPABASE_SERVICE_ROLE_KEY.'); }
+  revalidatePath(`/hq/monitor/p/${id}`); revalidatePath('/hq/monitor');
+  redirect(`/hq/monitor/p/${id}?${msg}`);
 }
 
 // The date a domain renews (it cannot be read reliably from outside, so an admin types it in). Company admins and HQ only; the database checks.

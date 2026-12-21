@@ -51,8 +51,10 @@ export type Summary = { checks_24h: number; up_24h: number | null; up_7d: number
 
 const lagosHour = (iso: string) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: true, timeZone: 'Africa/Lagos' }).format(new Date(iso)).replace(' ', '').toLowerCase();
 
-/** The plain-language read: numbers first, then one line of verdict. */
-export function analyse(s: Summary | null, hourly: Bucket[]): { lines: string[]; verdict: string; tone: 'good' | 'warn' | 'bad' | 'none' } {
+/** The plain-language read: numbers first, then one line of verdict. The verdict follows the LATEST check:
+    a site that is answering now is healthy even if earlier checks in the last day failed (those stay in the
+    uptime numbers and are mentioned as history, not as the current state). */
+export function analyse(s: Summary | null, hourly: Bucket[], latest?: { ok: boolean } | null): { lines: string[]; verdict: string; tone: 'good' | 'warn' | 'bad' | 'none' } {
   if (!s || s.checks_24h === 0) return { lines: [], verdict: 'No checks yet. Add a website address in Setup and the first result appears within five minutes.', tone: 'none' };
   const lines: string[] = [];
   const sp = spikes(hourly), failed = hourly.reduce((n, b) => n + b.failed_n, 0);
@@ -65,7 +67,15 @@ export function analyse(s: Summary | null, hourly: Bucket[]): { lines: string[];
   }
   const up = s.up_24h ?? 1;
   let verdict: string, tone: 'good' | 'warn' | 'bad';
-  if (up < 0.95) { verdict = `Not healthy: ${failed} failed check${failed === 1 ? '' : 's'} in the last day.`; tone = 'bad'; }
+  if (latest && !latest.ok) { verdict = `Down: the latest check failed${failed > 1 ? ` (${failed} failed checks in the last day)` : ''}.`; tone = 'bad'; }
+  else if (latest?.ok) {
+    if (failed > 0) lines.push(`${failed} earlier check${failed === 1 ? '' : 's'} failed in the last day, but the latest check passed — it has recovered.`);
+    if (sp.length > 2 || (s.p95_ms != null && s.p95_ms > 2500)) { verdict = `Healthy now, but response times are uneven (${sp.length} spikes).`; tone = 'warn'; }
+    else if (sp.length > 0) { verdict = `Healthy now, ${sp.length === 1 ? 'one brief spike' : sp.length + ' brief spikes'} in the last day.`; tone = 'good'; }
+    else { verdict = 'Healthy: the latest check passed, fast and steady.'; tone = 'good'; }
+    return { lines, verdict, tone };
+  }
+  else if (up < 0.95) { verdict = `Not healthy: ${failed} failed check${failed === 1 ? '' : 's'} in the last day.`; tone = 'bad'; }
   else if (failed > 0 || sp.length > 2 || (s.p95_ms != null && s.p95_ms > 2500)) { verdict = failed > 0 ? `Mostly healthy, with ${failed} failed check${failed === 1 ? '' : 's'}.` : `Mostly healthy, but response times are uneven (${sp.length} spikes).`; tone = 'warn'; }
   else if (sp.length > 0) { verdict = `Healthy, ${sp.length === 1 ? 'one brief spike' : sp.length + ' brief spikes'}${sp.length <= 2 ? ' at ' + sp.map((b) => lagosHour(b.bucket)).join(' and ') : ''}.`; tone = 'good'; }
   else { verdict = 'Healthy: fast and steady, no spikes.'; tone = 'good'; }

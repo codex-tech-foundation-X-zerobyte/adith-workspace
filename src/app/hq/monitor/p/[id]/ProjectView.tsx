@@ -3,7 +3,7 @@ import { PageHead } from '@/components/ws/Bits';
 import { PulseChart, Bars, DayBars } from '@/components/ws/DashCharts';
 import type { ProjectDetail } from '@/lib/dashData';
 import { analyse, bytesText, lagosDay, lagosTime, minutesText, naira, nairaShort, pctText, RANGES, spikes, sumPeriods, type Range } from '@/lib/dashMath';
-import { setDomainExpiry } from '../../actions';
+import { setDomainExpiry, pingProject } from '../../actions';
 
 const TONE = { good: 'var(--cb)', warn: '#F5B544', bad: 'var(--no)', none: 'var(--mut)' } as const;
 const SEV: Record<string, string> = { critical: 'var(--no)', high: 'var(--no)', medium: '#F5B544', low: 'var(--mut)' };
@@ -28,9 +28,9 @@ function Usage({ label, used, limit }: { label: string; used: number | null; lim
 }
 
 // One project in full: pulse, uptime, errors, revenue, visitors, security and infrastructure (Super dashboard).
-export default function ProjectView({ d, sp }: { d: ProjectDetail; sp: { saved?: string; error?: string } }) {
+export default function ProjectView({ d, sp }: { d: ProjectDetail; sp: { saved?: string; error?: string; ping?: string; ms?: string; code?: string; why?: string } }) {
   const range = d.range;
-  const { project: p, summary: s } = d, sp2 = spikes(d.pulse), spikeAt = new Set(sp2.map((b) => b.bucket)), an = analyse(s, d.hourly24);
+  const { project: p, summary: s } = d, sp2 = spikes(d.pulse), spikeAt = new Set(sp2.map((b) => b.bucket)), an = analyse(s, d.hourly24, d.latestCheck);
   const checks = !!p.url, today = lagosDay();
   // the last 30 Lagos days, filled in so a quiet day still shows
   const dayKeys = Array.from({ length: 30 }, (_, i) => lagosDay(Date.now() - (29 - i) * 86400000));
@@ -52,8 +52,10 @@ export default function ProjectView({ d, sp }: { d: ProjectDetail; sp: { saved?:
   return (
     <>
       <PageHead title={p.name} sub={`${d.company.name} · ${p.kind}${p.url ? ' · ' + p.url.replace(/^https:\/\//, '') : ''}`}
-        right={<div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><Link href="/hq/monitor" className="pb">All projects</Link></div>} />
+        right={<div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{p.url && !p.paused && <form action={pingProject.bind(null, p.id)}><button className="pb pri" type="submit">Ping now</button></form>}<Link href="/hq/monitor" className="pb">All projects</Link></div>} />
       {sp.saved && <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Saved.</p>}
+      {sp.ping === 'ok' && <p role="status" style={{ color: 'var(--cb)', margin: '0 8px' }}>Ping passed just now{sp.code ? ` — site answered ${sp.code}` : ''}{sp.ms ? ` in ${sp.ms} ms` : ''}.</p>}
+      {sp.ping === 'down' && <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>Ping failed just now{sp.why ? ` — ${sp.why}` : ''}</p>}
       {sp.error && <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>That date was not accepted. Use a real date, or leave it empty to clear it.</p>}
 
       <div className="gl cd stg" style={{ display: 'flex', gap: 14, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>

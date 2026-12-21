@@ -33,6 +33,10 @@ const down = analyse(S({ up_24h: 0.8 }), hours([...Array(22).fill(120), null, nu
 t('low uptime is bad', down.tone === 'bad' && down.verdict.startsWith('Not healthy'), down.verdict);
 const some = analyse(S({ up_24h: 0.99 }), hours(Array(24).fill(120), [5]));
 t('a failed check makes it a warning', some.tone === 'warn' && some.verdict.includes('1 failed check') && !some.verdict.includes('checks'), some.verdict);
+const recovered = analyse(S({ up_24h: 0.9063 }), hours(Array(24).fill(120), [5, 6, 7]), { ok: true });
+t('latest pass beats old failures', recovered.tone === 'good' && recovered.verdict.startsWith('Healthy') && recovered.lines.some((l) => l.includes('recovered')), recovered.verdict);
+const stillDown = analyse(S({ up_24h: 0.99 }), hours(Array(24).fill(120), [23]), { ok: false });
+t('latest failure is down now', stillDown.tone === 'bad' && stillDown.verdict.startsWith('Down'), stillDown.verdict);
 t('faster / slower than yesterday', analyse(S({ avg_ms: 100, avg_prev_ms: 200 }), steady).lines.some((l) => l.includes('50% faster')) && analyse(S({ avg_ms: 300, avg_prev_ms: 200 }), steady).lines.some((l) => l.includes('50% slower')) && analyse(S({ avg_ms: 205, avg_prev_ms: 200 }), steady).lines.some((l) => l.includes('About the same')));
 t('no yesterday means no comparison line', !analyse(S({ avg_prev_ms: null }), steady).lines.some((l) => l.includes('day before')));
 t('slowest hour is in Lagos time (UTC+1)', analyse(S(), hours([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 400])).lines.some((l) => l.includes('Slowest hour: 12am')), analyse(S(), spiky).lines.join('|'));

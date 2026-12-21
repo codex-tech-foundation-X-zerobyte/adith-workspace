@@ -80,6 +80,17 @@ async function refreshSsl(db: ReturnType<typeof adminClient>, id: string, url: s
   if (exp) await db.rpc('monitor_record_ssl', { p_project: id, p_expires: exp.toISOString() });
 }
 
+// "Ping": checks one project right now and stores the result like a scheduled check.
+export async function runProbeForProject(id: string): Promise<ProbeResult & { found: boolean }> {
+  const db = adminClient();
+  const { data: p } = await db.from('monitor_projects').select('id, url, keyword, paused').eq('id', id).maybeSingle();
+  if (!p?.url || p.paused) return { found: false, ok: false, status: null, latency: null, error: p ? 'This project has no website address, or it is paused.' : 'Project not found.' };
+  const r = await probeOnce(p.url as string, p.keyword as string | null);
+  await db.rpc('monitor_record_check', { p_project: p.id, p_ok: r.ok, p_status: r.status, p_latency: r.latency, p_error: r.error });
+  if (r.ok) await refreshSsl(db, p.id as string, p.url as string);
+  return { found: true, ...r };
+}
+
 // Visits every project that is due (or all of them when forced) and stores each result. Five at a time.
 export async function runDueProbes(force = false): Promise<{ checked: number; down: number }> {
   const db = adminClient();
