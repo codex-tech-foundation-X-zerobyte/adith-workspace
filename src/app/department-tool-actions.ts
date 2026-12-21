@@ -98,6 +98,31 @@ export async function departmentCheckIn(back: string, formData: FormData) {
   redirect(join(b, error ? `error=1&msg=${encodeURIComponent(error.message.slice(0, 160))}` : 'saved=1'));
 }
 
+// Extra hours: after official checkout, working again is not a second
+// official check-in. It is tracked separately (not paid hourly) for a
+// possible bonus/award, and never touches the daily report.
+export async function departmentStartExtraHours(back: string, formData: FormData) {
+  const b = safeBack(back);
+  const department = s(formData, 'department_id', 80);
+  if (!uuid.test(department)) redirect(join(b, 'error=1&msg=Department%20not%20found.'));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('dept_start_extra_hours', {
+    p_department: department, p_focus: s(formData, 'focus', 300) || null,
+  });
+  revalidatePath(b.split('?')[0]);
+  redirect(join(b, error ? `error=1&msg=${encodeURIComponent(error.message.slice(0, 200))}` : 'saved=1'));
+}
+
+export async function departmentStopExtraHours(back: string, formData: FormData) {
+  const b = safeBack(back);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('dept_stop_extra_hours', {
+    p_note: s(formData, 'note', 8000) || null,
+  });
+  revalidatePath(b.split('?')[0]);
+  redirect(join(b, error ? `error=1&msg=${encodeURIComponent(error.message.slice(0, 200))}` : 'saved=1'));
+}
+
 export async function departmentCheckOut(back: string) {
   const b = safeBack(back);
   const supabase = await createClient();

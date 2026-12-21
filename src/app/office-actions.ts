@@ -42,19 +42,49 @@ export async function scheduleEvent(path:string,f:FormData){
  else{const starts=new Date(`${date}T${time}:00+01:00`);({error}=await supabase.from('meetings').insert({company_id:company,title,agenda:s(f,'agenda')||null,starts_at:starts.toISOString(),duration_min:Math.min(720,Math.max(5,Number(s(f,'duration',10))||30)),location:s(f,'location',300)||null,created_by:u.id}));}
  refresh();back(path,!error,error?'Scheduling refused. Check access.':'Scheduled and documented.');
 }
+// Official check-in is once per day per company (pay comes from that
+// session). After official checkout, coming back online starts Extra
+// hours instead: tracked separately, not paid hourly, and the daily
+// report is never touched by it. See migration 0066.
 export async function setPresence(path:string,f:FormData){
  const{supabase,user:u}=await user();const status=s(f,'status',20);const company=s(f,'company_id',80)||null;const focus=s(f,'focus',300)||null;
  if(!['online','break','busy','offline'].includes(status))back(path,false,'Invalid status.');
- const now=new Date().toISOString();
- const{error}=await supabase.from('office_presence').upsert({user_id:u.id,company_id:company,status,focus,checked_in_at:status==='offline'?null:now,last_seen_at:now,updated_at:now});
- if(!error&&status!=='offline'){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});await supabase.from('daily_reports').upsert({user_id:u.id,company_id:company,report_date:today,focus,checked_in_at:now,updated_at:now},{onConflict:'user_id,company_id,report_date'});}
- refresh();back(path,!error,error?'Check-in refused.':'Presence updated.');
+ const now=new Date().toISOString();const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
+ const{data:openExtra}=await supabase.from('extra_hours_sessions').select('id,company_id').eq('user_id',u.id).is('ended_at',null).maybeSingle();
+ if(status==='offline'){
+  if(openExtra){const{error}=await supabase.rpc('stop_extra_hours',{p_note:null});refresh();back(path,!error,error?`Stop extra hours refused: ${error.message.slice(0,160)}`:'Extra hours stopped. Official session and daily report unchanged.');}
+  const{error}=await supabase.from('office_presence').upsert({user_id:u.id,company_id:company,status,focus:null,checked_in_at:null,checked_out_at:now,extra_hours_started_at:null,last_seen_at:now,updated_at:now});
+  refresh();back(path,!error,error?`Presence refused: ${error.message.slice(0,160)}`:'Presence updated.');
+ }
+ if(openExtra){
+  const{error}=await supabase.from('office_presence').update({status,focus:focus??undefined,last_seen_at:now,updated_at:now}).eq('user_id',u.id);
+  refresh();back(path,!error,error?`Presence refused: ${error.message.slice(0,160)}`:'Extra hours still running — status updated. Extra hours are not paid hourly.');
+ }
+ const{data:report}=company?await supabase.from('daily_reports').select('focus,checked_in_at,checked_out_at').eq('user_id',u.id).eq('company_id',company).eq('report_date',today).maybeSingle():{data:null};
+ if(report?.checked_out_at){
+  const{error}=await supabase.rpc('start_extra_hours',{p_company:company,p_focus:focus});
+  if(!error&&status!=='online')await supabase.from('office_presence').update({status,updated_at:now}).eq('user_id',u.id);
+  refresh();back(path,!error,error?`Start extra hours refused: ${error.message.slice(0,160)}`:'Extra hours started. Official check-in is once per day, so this is tracked separately and is not paid hourly.');
+ }
+ const{data:pres}=await supabase.from('office_presence').select('status,checked_in_at,focus').eq('user_id',u.id).maybeSingle();
+ const keepIn=pres?.status!=='offline'&&pres?.checked_in_at&&new Date(pres.checked_in_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})===today?pres.checked_in_at:now;
+ const{error}=await supabase.from('office_presence').upsert({user_id:u.id,company_id:company,status,focus:focus??pres?.focus??null,checked_in_at:keepIn,checked_out_at:null,extra_hours_started_at:null,last_seen_at:now,updated_at:now});
+ if(!error&&company){await supabase.from('daily_reports').upsert({user_id:u.id,company_id:company,report_date:today,focus:focus??report?.focus??null,checked_in_at:report?.checked_in_at??now,updated_at:now},{onConflict:'user_id,company_id,report_date'});}
+ refresh();back(path,!error,error?`Check-in refused: ${error.message.slice(0,160)}`:'Presence updated.');
 }
 export async function submitDailyReport(path:string,f:FormData){
  const{supabase,user:u}=await user();const company=s(f,'company_id',80)||null;const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});const now=new Date().toISOString();
- const{error}=await supabase.from('daily_reports').upsert({user_id:u.id,company_id:company,report_date:today,focus:s(f,'focus',1000)||null,accomplished:s(f,'accomplished',8000)||null,unfinished:s(f,'unfinished')||null,blockers:s(f,'blockers')||null,tomorrow:s(f,'tomorrow')||null,checked_out_at:now,updated_at:now},{onConflict:'user_id,company_id,report_date'});
- if(!error)await supabase.from('office_presence').upsert({user_id:u.id,company_id:company,status:'offline',focus:null,checked_in_at:null,last_seen_at:now,updated_at:now});
- refresh();back(path,!error,error?'Daily report refused.':'Checked out. Daily report documented.');
+ const{data:openExtra}=await supabase.from('extra_hours_sessions').select('id').eq('user_id',u.id).is('ended_at',null).maybeSingle();
+ if(openExtra){
+  const{error}=await supabase.rpc('stop_extra_hours',{p_note:s(f,'accomplished',8000)||null});
+  refresh();back(path,!error,error?`Stop extra hours refused: ${error.message.slice(0,160)}`:'Extra hours stopped. Your official daily report was not changed.');
+ }
+ const{data:old}=company?await supabase.from('daily_reports').select('focus,accomplished,unfinished,blockers,tomorrow,checked_in_at,checked_out_at').eq('user_id',u.id).eq('company_id',company).eq('report_date',today).maybeSingle():{data:null};
+ const acc=s(f,'accomplished',8000)||null;
+ const accomplished=acc&&old?.accomplished&&old.checked_out_at&&!old.accomplished.includes(acc)?`${old.accomplished}\n${acc}`.slice(0,8000):acc??old?.accomplished??null;
+ const{error}=await supabase.from('daily_reports').upsert({user_id:u.id,company_id:company,report_date:today,focus:s(f,'focus',1000)||old?.focus||null,accomplished,unfinished:s(f,'unfinished')||old?.unfinished||null,blockers:s(f,'blockers')||old?.blockers||null,tomorrow:s(f,'tomorrow')||old?.tomorrow||null,checked_in_at:old?.checked_in_at??null,checked_out_at:old?.checked_out_at??now,updated_at:now},{onConflict:'user_id,company_id,report_date'});
+ if(!error)await supabase.from('office_presence').upsert({user_id:u.id,company_id:company,status:'offline',focus:null,checked_in_at:null,checked_out_at:now,extra_hours_started_at:null,last_seen_at:now,updated_at:now});
+ refresh();back(path,!error,error?`Daily report refused: ${error.message.slice(0,160)}`:'Checked out. Daily report documented.');
 }
 export async function createDecision(path:string,f:FormData){
  const{supabase,user:u}=await user();const{error}=await supabase.from('office_decisions').insert({company_id:s(f,'company_id',80),title:s(f,'title',200),body:s(f,'body',20000),created_by:u.id});

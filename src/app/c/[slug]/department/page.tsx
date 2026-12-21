@@ -9,7 +9,7 @@ import { PageHead } from '@/components/ws/Bits';
 import Avatar from '@/components/ws/Avatar';
 import { avatarMap } from '@/lib/avatars';
 import { placeInDepartment, removeFromDepartment, setDepartmentTools } from '@/app/department-actions';
-import { departmentCheckIn, departmentCheckOut } from '@/app/department-tool-actions';
+import { departmentCheckIn, departmentCheckOut, departmentStartExtraHours, departmentStopExtraHours } from '@/app/department-tool-actions';
 
 // My department: the department-customized workspace (Codex model). The
 // primary department opens first; switcher chips when placed in several.
@@ -65,12 +65,15 @@ export default async function DepartmentHome({ params, searchParams }: {
   }
 
   const canManage = !!companyAdmin || !!mine.get(selected.id)?.isAdmin;
-  const [{ data: junction }, { data: roster }, { data: tasks }, { data: presence }, { data: founder }] = await Promise.all([
+  const todayLagos = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  const [{ data: junction }, { data: roster }, { data: tasks }, { data: presence }, { data: founder }, { data: myReport }, { data: myExtraRows }] = await Promise.all([
     supabase.from('membership_departments').select('membership_id, department_id, is_admin, is_primary').eq('department_id', selected.id),
     supabase.rpc('department_roster', { cid: company.id }),
     supabase.from('tasks').select('id, title, status, priority, assignee_id, due_date').eq('company_id', company.id).eq('department_id', selected.id).order('due_date', { ascending: true, nullsFirst: false }).limit(50),
     supabase.rpc('department_presence', { cid: company.id }),
     supabase.rpc('is_founder', { uid: a.user.id }),
+    supabase.from('daily_reports').select('checked_in_at, checked_out_at').eq('user_id', a.user.id).eq('company_id', company.id).eq('report_date', todayLagos).maybeSingle(),
+    supabase.from('extra_hours_sessions').select('id, started_at, ended_at, focus').eq('user_id', a.user.id).eq('company_id', company.id).eq('report_date', todayLagos).order('started_at'),
   ]);
   type Roster = { membership_id: string; user_id: string; role: string; name: string; email: string | null; job_title: string | null };
   const avatars = await avatarMap(((roster ?? []) as Roster[]).map((r) => r.user_id));
@@ -91,7 +94,7 @@ export default async function DepartmentHome({ params, searchParams }: {
   // The three founders are exempt; everyone else checks in by department.
   type Presence = { user_id: string; name: string; department_id: string | null; department_name: string | null;
     status: string; focus: string | null; checked_in_at: string | null;
-    planned_from: string | null; planned_until: string | null; is_founder: boolean };
+    planned_from: string | null; planned_until: string | null; is_founder: boolean; extra_hours_started_at: string | null };
   const pres = ((presence ?? []) as Presence[]);
   const inDept = pres.filter((p) => p.department_id === selected.id && p.status !== 'offline');
   const myPres = pres.find((p) => p.user_id === a.user.id);
@@ -104,6 +107,28 @@ export default async function DepartmentHome({ params, searchParams }: {
   const nowInput = lagosInput(new Date());
   const laterInput = lagosInput(new Date(Date.now() + 4 * 3600_000));
   const isMemberHere = mine.has(selected.id);
+  const officialDone = !!myReport?.checked_out_at;
+  const myExtra = (myExtraRows ?? []).find((x) => !x.ended_at) ?? null;
+  const extraDur = (from: string, to: string | null) => { const m = Math.max(0, Math.round(((to ? new Date(to).getTime() : Date.now()) - new Date(from).getTime()) / 60000)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+  const extraForm = (isMemberHere || founder) && (
+    <form action={departmentStartExtraHours.bind(null, back)} style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+      <input type="hidden" name="department_id" value={selected.id} />
+      <input name="focus" maxLength={300} placeholder="What are you working on in extra hours?" aria-label="Extra hours focus" />
+      <button className="pb pri" type="submit" style={{ justifySelf: 'start' }}>Start extra hours</button>
+    </form>
+  );
+  const extraRunning = myExtra && (
+    <div style={{ marginTop: 12 }}>
+      <p style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>
+        <b>Extra hours running</b> since {lagosTime(myExtra.started_at)} · {extraDur(myExtra.started_at, null)} so far.
+        <span className="mut"> This is not an official check-in and is not paid hourly; it is tracked separately for a possible bonus or award. Your official session and daily report stay untouched.</span>
+      </p>
+      <form action={departmentStopExtraHours.bind(null, back)} style={{ display: 'grid', gap: 12, marginTop: 12 }}>
+        <input name="note" maxLength={8000} placeholder="Note on this extra work (optional)" aria-label="Extra hours note" />
+        <button className="pb pri" type="submit" style={{ justifySelf: 'start' }}>Stop extra hours</button>
+      </form>
+    </div>
+  );
 
   return (<>
     <PageHead title={selected.name} sub={selected.tagline || selected.description || `Your department in ${company.name}.`}
@@ -116,10 +141,21 @@ export default async function DepartmentHome({ params, searchParams }: {
         <span className="chip">{inDept.length} checked in</span>
         {founder && <span className="chip">Founder — no check-in needed</span>}
       </div>
-      {founder
-        ? <p className="mut" style={{ fontSize: 14, lineHeight: 1.6 }}>
+      {myExtra
+        ? extraRunning
+        : founder
+        ? <><p className="mut" style={{ fontSize: 14, lineHeight: 1.6 }}>
             Founders do not check in by department. Presence below is this department;
-            the <Link href={`${base}/office`}>office floor</Link> shows every department.</p>
+            the <Link href={`${base}/office`}>office floor</Link> shows every department.
+            {officialDone ? ' Your official session for today is done; working again is extra hours.' : ' Working beyond the day is extra hours, tracked separately and not paid hourly.'}</p>
+            {extraForm}</>
+        : officialDone
+          ? <><p style={{ fontSize: 14, lineHeight: 1.6, margin: '12px 0 0' }}>
+              Official session done for today{myReport?.checked_in_at ? <> · <b>{lagosTime(myReport.checked_in_at)}</b> to <b>{lagosTime(myReport.checked_out_at)}</b></> : ''}.
+              <span className="mut"> Official check-in is once per day and pay comes from that session. Working again now is <b>Extra hours</b> — not paid hourly, tracked separately for a possible bonus or award.</span></p>
+              {(myExtraRows ?? []).filter((x) => x.ended_at).map((x) => (
+                <p key={x.id} className="mut" style={{ fontSize: 13, margin: '8px 0 0' }}>Extra hours today: {lagosTime(x.started_at)} – {lagosTime(x.ended_at)} · {extraDur(x.started_at, x.ended_at)}</p>))}
+              {isMemberHere ? extraForm : <p className="mut" style={{ fontSize: 14 }}>Members start extra hours here.</p>}</>
         : checkedInHere
           ? <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
               <span style={{ fontSize: 14 }}>
@@ -156,8 +192,10 @@ export default async function DepartmentHome({ params, searchParams }: {
             <Avatar name={p.name} url={avatars.get(p.user_id)} size={34} presence={p.status} />
             <span style={{ flex: '1 1 160px', minWidth: 0 }}>{p.name}
               {p.focus && <span className="mut" style={{ fontSize: 12 }}> · {p.focus}</span>}</span>
-            <span className="chip" style={{ color: p.status === 'online' ? '#22C55E' : '#EAB308' }}>{p.status}</span>
-            {p.planned_until && <span className="mut" style={{ fontSize: 12 }}>
+            <span className="chip" style={{ color: p.extra_hours_started_at ? 'var(--warn)' : p.status === 'online' ? '#22C55E' : '#EAB308' }}>{p.extra_hours_started_at ? 'Extra hours' : p.status}</span>
+            {p.extra_hours_started_at
+              ? <span className="mut" style={{ fontSize: 12 }}>extra since {lagosTime(p.extra_hours_started_at)} · not paid hourly</span>
+              : p.planned_until && <span className="mut" style={{ fontSize: 12 }}>
               {lagosTime(p.planned_from)} – {lagosTime(p.planned_until)}</span>}
           </div>))}
         {inDept.length === 0 && <p className="mut" style={{ margin: 0, fontSize: 14 }}>Nobody is checked in to this department yet.</p>}

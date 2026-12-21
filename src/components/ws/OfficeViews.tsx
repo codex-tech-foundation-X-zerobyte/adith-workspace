@@ -27,7 +27,13 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
  const deptName=(id:string|null)=>d.departments.find((x:any)=>x.id===id)?.name;
  const time=(iso:string|null)=>iso?new Date(iso).toLocaleTimeString('en-NG',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'}):'';
  const deptHref=path.startsWith('/c/')?path.replace('/office','/department'):null;
- return <><PageHead title="Office floor" sub="Check-in is by department: go to your department, open your office, state how long you will stay. The three founders do not check in."/>
+ const dur=(a:string,b:string|null)=>{const m=Math.max(0,Math.round(((b?new Date(b).getTime():Date.now())-new Date(a).getTime())/60000));return m<60?`${m}m`:`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;};
+ const myPres:any=d.user?pres.get(d.user.id):null;
+ const myExtra=(d.extraHours as any[]).find((x:any)=>x.user_id===d.user?.id&&!x.ended_at);
+ const myReportToday=d.reports.find((r:any)=>r.user_id===d.user?.id&&r.report_date===today);
+ const officialDone=!!myReportToday?.checked_out_at;
+ const extraFor=(r:any)=>(d.extraHours as any[]).filter((x:any)=>x.user_id===r.user_id&&x.company_id===r.company_id&&x.report_date===r.report_date);
+ return <><PageHead title="Office floor" sub="Official check-in is once per day and pay comes from that session. Working again after checkout is Extra hours: tracked separately, not paid hourly. The three founders do not check in."/>
  <Notice sp={sp}/><StatRow stats={[{label:'People',value:people.length},{label:'Online now',value:online,color:'#22C55E'},{label:'Break / busy',value:breakCount,color:'#EAB308'},{label:'Reports today',value:reportsToday.length}]}/>
  <div className="g2 stg" style={{alignItems:'start'}}>
   <div className="gl cd" style={grid}>
@@ -36,20 +42,40 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
     ? <p className="mut" style={{lineHeight:1.6,margin:0}}>You are a founder — no department check-in for you. Below is every department&rsquo;s presence and planned stay.</p>
     : <><p className="mut" style={{lineHeight:1.6,margin:0}}>Check in from your department office, with your planned stay from time to time. Presence here is grouped by department.</p>
       {deptHref&&<Link href={deptHref} className="pb pri" style={{textDecoration:'none',justifySelf:'start'}}>Open my department office</Link>}</>}
-   <form action={setPresence.bind(null,path)} style={grid}>
-    <span className="mono mut">Quick status (no department)</span><CompanySelect companies={d.companies}/>
-    <input name="focus" maxLength={300} placeholder="What are you working on today?" aria-label="Today focus"/>
-    <div style={row}><button className="pb" name="status" value="online">Online</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button><button className="pb" name="status" value="offline">Offline</button></div>
-   </form>
+   {myExtra
+    ? <form action={setPresence.bind(null,path)} style={grid}>
+       <span className="mono mut">Extra hours running since {time(myExtra.started_at)} · {dur(myExtra.started_at,null)} so far</span>
+       <p className="mut" style={{lineHeight:1.6,margin:0}}>This is not an official check-in and is not paid hourly. It is tracked separately for a possible bonus or award. Your official session and daily report stay untouched.</p>
+       <input type="hidden" name="company_id" value={myExtra.company_id}/>
+       <div style={row}><button className="pb pri" name="status" value="offline">Stop extra hours</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button></div>
+      </form>
+    : officialDone
+    ? <form action={setPresence.bind(null,path)} style={grid}>
+       <span className="mono mut">Official session done for today{myReportToday?.checked_in_at?` · ${time(myReportToday.checked_in_at)} – ${time(myReportToday.checked_out_at)}`:''}</span>
+       <p className="mut" style={{lineHeight:1.6,margin:0}}>Official check-in is once per day. Working again now is <b>Extra hours</b> — not paid hourly, tracked separately for a possible bonus or award.</p>
+       <CompanySelect companies={d.companies}/>
+       <input name="focus" maxLength={300} placeholder="What are you working on in extra hours?" aria-label="Extra hours focus"/>
+       <div style={row}><button className="pb pri" name="status" value="online">Start extra hours</button></div>
+      </form>
+    : <form action={setPresence.bind(null,path)} style={grid}>
+       <span className="mono mut">Quick status (no department)</span><CompanySelect companies={d.companies}/>
+       <input name="focus" maxLength={300} placeholder="What are you working on today?" aria-label="Today focus"/>
+       <div style={row}><button className="pb" name="status" value="online">Online</button><button className="pb" name="status" value="busy">Busy</button><button className="pb" name="status" value="break">On break</button><button className="pb" name="status" value="offline">Offline</button></div>
+      </form>}
   </div>
-  <form action={submitDailyReport.bind(null,path)} className="gl cd" style={grid}>
+  {myExtra
+   ? <div className="gl cd" style={grid}>
+      <h3 style={{fontSize:20}}>Daily report already saved</h3>
+      <p className="mut" style={{lineHeight:1.6,margin:0}}>Your official check-out and daily report are done for today and will not be changed by extra hours. Stop extra hours from the card beside this one when you finish; add a note there through your department office if needed.</p>
+     </div>
+   : <form action={submitDailyReport.bind(null,path)} className="gl cd" style={grid}>
    <h3 style={{fontSize:20}}>Check out + daily report</h3><CompanySelect companies={d.companies}/>
    <textarea name="accomplished" rows={3} placeholder="What did you accomplish today? One item per line (- item)." aria-label="Accomplished"/>
    <textarea name="unfinished" rows={2} placeholder="What is unfinished?" aria-label="Unfinished"/>
    <textarea name="blockers" rows={2} placeholder="Blockers" aria-label="Blockers"/>
    <textarea name="tomorrow" rows={2} placeholder="Tomorrow plan" aria-label="Tomorrow"/>
    <button className="pb pri">Submit report and check out</button>
-  </form>
+  </form>}
  </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:6}}>Presence by department</h3>
   <p className="mut" style={{fontSize:13,margin:'0 0 16px'}}>Who is in which department office, and until when. Founders are exempt from check-in.</p>
@@ -63,25 +89,38 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
     {members.map(p=>{const pr:any=pres.get(p.id);const st=pr?.status??'offline';const open=d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status!=='done').length;
      const founder=(d.deptPresence as any[]).find((x:any)=>x.user_id===p.id)?.is_founder;
      return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
-     <div style={row}><Avatar name={p.name} url={p.avatarUrl} size={42} presence={st} /><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
+     <div style={row}><Avatar name={p.name} url={p.avatarUrl} size={42} presence={st} /><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:pr?.extra_hours_started_at?'var(--warn)':statusColor(st)}}>{pr?.extra_hours_started_at?'Extra hours':statusLabel(st)}</span></div>
      {pr?.focus?<div className="mut" style={{fontSize:13,lineHeight:1.5}}><RichText text={pr.focus}/></div>:<p className="mut" style={{fontSize:13,lineHeight:1.5}}>No focus written yet.</p>}
      <div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}
-      {pr?.planned_from&&pr?.planned_until&&st!=='offline'?` · staying ${time(pr.planned_from)} – ${time(pr.planned_until)}`
+      {pr?.extra_hours_started_at&&st!=='offline'?` · extra hours since ${time(pr.extra_hours_started_at)} · not paid hourly`
+       :pr?.planned_from&&pr?.planned_until&&st!=='offline'?` · staying ${time(pr.planned_from)} – ${time(pr.planned_until)}`
        :pr?.checked_in_at&&st!=='offline'?` · checked in ${time(pr.checked_in_at)}`:''}</div>
     </div>})}
     </div></div>)})()}
   {people.length===0&&<p className="mut">No staff found yet. Add people in Users and access.</p>}
   </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
-  {d.reports.slice(0,30).map((r:any)=>{const meta=`${companyName(d.companies,r.company_id)}${r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · ${r.report_date}${r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}${r.checked_out_at?' · checked out':''}`;
+  {d.reports.slice(0,30).map((r:any)=>{const meta=`${companyName(d.companies,r.company_id)}${r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · ${r.report_date}${r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}${r.checked_in_at?` · official ${time(r.checked_in_at)}${r.checked_out_at?` – ${time(r.checked_out_at)}`:''}`:''}${r.checked_out_at?' · checked out':''}`;
    const sections=[['Focus',r.focus],['Done',r.accomplished],['Unfinished',r.unfinished],['Blockers',r.blockers],['Tomorrow',r.tomorrow]].filter(([,v]:any)=>v);
    const preview=String(r.accomplished||r.focus||r.tomorrow||'').replace(/\s+/g,' ').trim();
    return <article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}>
     <ReadingModal compact label="Read report" title={`${personName(d.people,r.user_id)} — daily report`} meta={meta} body={sections.map(([k,v]:any)=>`## ${k}\n${v}`).join('\n\n')||'No report text.'}/>
     <p className="mut" style={{fontSize:12,margin:'6px 0 0'}}>{meta}</p>
     {preview&&<p className="mut tsk-clamp" style={{fontSize:13.5,lineHeight:1.55,margin:'6px 0 0'}}>{preview}</p>}
+   {extraFor(r).length>0&&<p className="mut" style={{fontSize:12.5,margin:'6px 0 0'}}>Extra hours (not paid hourly): {extraFor(r).map((x:any)=>`${time(x.started_at)} – ${x.ended_at?time(x.ended_at):'now'} (${dur(x.started_at,x.ended_at)})`).join(' · ')}</p>}
    </article>})}
   {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
+  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:6}}>Extra hours</h3>
+  <p className="mut" style={{fontSize:13,margin:'0 0 14px'}}>Work after official checkout. Not an official check-in, not paid hourly, and excluded from official paid hours — tracked separately for a possible bonus or award.</p>
+  <div style={grid}>
+  {(d.extraHours as any[]).slice(0,30).map((x:any)=><div key={x.id} style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',borderTop:'1px solid var(--gb)',paddingTop:10,fontSize:13.5}}>
+    <b>{personName(d.people,x.user_id)}</b>
+    <span className="chip" style={{color:'var(--warn)'}}>Extra hours</span>
+    <span className="mut">{companyName(d.companies,x.company_id)}{x.department_id?` · ${deptName(x.department_id)??'Department'}`:''} · {x.report_date} · {time(x.started_at)} – {x.ended_at?time(x.ended_at):'running'} · {dur(x.started_at,x.ended_at)}</span>
+    {x.focus&&<span className="mut">{x.focus}</span>}
+   </div>)}
+  {(d.extraHours as any[]).length===0&&<p className="mut" style={{margin:0}}>No extra hours recorded yet.</p>}
+  </div></div>
  </>;
 }
 
