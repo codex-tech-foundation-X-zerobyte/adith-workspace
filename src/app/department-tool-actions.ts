@@ -30,12 +30,14 @@ export async function createDepartmentRecord(back: string, toolKey: string, form
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const assignee = s(formData, 'assignee_id', 80);
+  const { data: dept } = await supabase.from('departments').select('company_id').eq('id', department).maybeSingle();
+  if (!dept) redirect(join(b, 'error=1&msg=Department%20not%20found.'));
   const { error } = await supabase.from('department_records').insert({
     department_id: department, kind: tool!.kind, title,
     stage: tool!.stages?.[0] ?? 'New', fields,
     assignee_id: uuid.test(assignee) ? assignee : null,
     due_date: s(formData, 'due_date', 20) || null, created_by: user!.id,
-    company_id: '00000000-0000-0000-0000-000000000000', // guard trigger sets the real company
+    company_id: dept!.company_id,
   });
   revalidatePath(b.split('?')[0]);
   redirect(join(b, error ? `error=1&msg=${encodeURIComponent(error.message.slice(0, 160))}` : 'saved=1'));

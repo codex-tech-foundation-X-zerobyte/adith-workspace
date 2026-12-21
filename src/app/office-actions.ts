@@ -27,8 +27,12 @@ export async function updateTask(path:string,id:string,f:FormData){
 }
 export async function commentTask(path:string,id:string,f:FormData){
  const{supabase,user:u}=await user();const body=s(f,'body');if(!body)back(path,false,'Write a comment first.');
- const{error}=await supabase.from('task_comments').insert({task_id:id,company_id:'00000000-0000-0000-0000-000000000000',author_id:u.id,body});
- refresh();back(path,!error,error?'Comment refused.':'Comment documented.');
+ // Send the task's real company: a placeholder company_id made the
+ // read-only guard refuse HQ users even in their own company (0060).
+ const{data:task}=await supabase.from('tasks').select('company_id').eq('id',id).maybeSingle();
+ if(!task)back(path,false,'That task could not be found.');
+ const{error}=await supabase.from('task_comments').insert({task_id:id,company_id:task!.company_id,author_id:u.id,body});
+ refresh();back(path,!error,error?`Comment refused: ${error.message.slice(0,160)}`:'Comment documented.');
 }
 export async function scheduleEvent(path:string,f:FormData){
  const{supabase,user:u}=await user();const company=s(f,'company_id',80),title=s(f,'title',200),date=s(f,'date',20),time=s(f,'time',10)||'09:00',kind=s(f,'kind',20);
