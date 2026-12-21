@@ -40,9 +40,18 @@ export async function createHqProjectTask(id: string, formData: FormData) {
   redirect(`/hq/projects/${id}${error ? '?error=1' : ''}`);
 }
 
-export async function deleteHqProject(id: string) {
+// Soft-delete via the database RPC (0064): group owner only for HQ/general
+// projects, name typed to confirm, notified, audited, restorable.
+export async function deleteHqProject(id: string, formData: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect('/hq/projects?error=1');
-  const { data, error } = await (await createClient()).from('projects').delete().eq('id', id).eq('scope', 'general').select('id');
+  const { error } = await (await createClient()).rpc('delete_project', { p_id: id, p_confirm_name: text(formData, 'confirm_name') });
   revalidatePath('/hq/projects');
-  redirect(`/hq/projects${error || !data?.length ? '?error=1' : ''}`);
+  redirect(`/hq/projects${error ? '?error=delete' : '?deleted=1'}`);
+}
+
+export async function restoreHqProject(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect('/hq/projects?error=1');
+  const { error } = await (await createClient()).rpc('restore_project', { p_id: id });
+  revalidatePath('/hq/projects');
+  redirect(`/hq/projects${error ? '?error=delete' : '?restored=1'}`);
 }

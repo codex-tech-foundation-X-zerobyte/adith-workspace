@@ -10,7 +10,7 @@ const COLS = 24, CELLS = 96;
 
 // Developer centre (design view 12): repositories linked to projects, with CI, open pull requests, deployments and commit activity, all read from GitHub.
 export default async function DeveloperCentre() {
-  const { data } = await (await createClient()).from('projects').select('id, name, github_repo, companies(slug, name, accent)').eq('scope', 'general').not('github_repo', 'is', null).order('name').limit(12);
+  const { data } = await (await createClient()).from('projects').select('id, name, github_repo, companies(slug, name, accent)').eq('scope', 'general').is('deleted_at', null).not('github_repo', 'is', null).order('name').limit(12);
   const rows = data ?? [];
   const co = (c: unknown) => (Array.isArray(c) ? c[0] : c) as { slug: string; name: string; accent: string } | undefined;
   const res = await Promise.all(rows.map((r) => repoDevStatus(r.github_repo as string)));

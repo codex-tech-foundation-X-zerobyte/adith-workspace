@@ -61,10 +61,20 @@ export async function unlinkRepo(slug: string, id: string) {
   redirect(`${back}${error ? '?error=1' : ''}`);
 }
 
-export async function deleteProject(slug: string, id: string, returnTo?: string) {
-  const back = returnTo === '/hq/projects' ? returnTo : `/c/${slug}/projects`;
+// Soft-delete via the database RPC (0064): only this company's own admin,
+// name typed to confirm, notified, audited, restorable from Deleted projects.
+export async function deleteProject(slug: string, id: string, formData: FormData) {
+  const back = `/c/${slug}/projects`;
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(`${back}?error=1`);
-  const { data, error } = await (await createClient()).from('projects').delete().eq('id', id).select('id');
-  revalidatePath(back); revalidatePath('/hq/projects');
-  redirect(`${back}${error || !data?.length ? '?error=1' : ''}`);
+  const { error } = await (await createClient()).rpc('delete_project', { p_id: id, p_confirm_name: text(formData, 'confirm_name') });
+  revalidatePath(back); revalidatePath(`/c/${slug}`);
+  redirect(`${back}${error ? '?error=delete' : '?deleted=1'}`);
+}
+
+export async function restoreProject(slug: string, id: string) {
+  const back = `/c/${slug}/projects`;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(`${back}?error=1`);
+  const { error } = await (await createClient()).rpc('restore_project', { p_id: id });
+  revalidatePath(back); revalidatePath(`/c/${slug}`);
+  redirect(`${back}${error ? '?error=delete' : '?restored=1'}`);
 }

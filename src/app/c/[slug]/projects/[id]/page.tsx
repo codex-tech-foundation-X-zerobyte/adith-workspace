@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 import { statusLabel } from '@/components/ProjectBits';
 import GithubCard from '@/components/GithubCard';
 import { PageHead, Ring } from '@/components/ws/Bits';
-import { createTask, linkRepo, setProjectStatus, setTaskStatus, unlinkRepo } from '../actions';
+import { createTask, deleteProject, linkRepo, setProjectStatus, setTaskStatus, unlinkRepo } from '../actions';
+import { DeleteProjectCard } from '@/components/ws/DeleteProject';
+import { getAccess } from '@/lib/access';
 import { shareProject } from '../../../../portal/actions';
 
 const TASK: Record<string, string> = { todo: 'To do', doing: 'Doing', done: 'Done' };
@@ -13,8 +15,10 @@ const TASK: Record<string, string> = { todo: 'To do', doing: 'Doing', done: 'Don
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ error?: string }> }) {
   const [{ slug, id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const { data: project } = await supabase.from('projects').select('id, name, description, status, client_visible, github_repo').eq('id', id).maybeSingle();
-  if (!project) notFound();
+  const { data: project } = await supabase.from('projects').select('id, name, description, status, client_visible, github_repo, company_id, deleted_at').eq('id', id).maybeSingle();
+  if (!project || project.deleted_at) notFound();
+  const access = await getAccess();
+  const canDelete = !!access && !!project.company_id && access.adminIds.has(project.company_id);
   const { data: tasks } = await supabase.from('tasks').select('id, title, status, due_date').eq('project_id', id).order('created_at');
   const list = tasks ?? [], done = list.filter((t) => t.status === 'done').length, pct = list.length ? Math.round((done / list.length) * 100) : 0, today = new Date().toISOString().slice(0, 10);
   return (
@@ -52,6 +56,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <label htmlFor="repo" className="mut" style={{ fontSize: 13 }}>Link a repository (owner/name or its GitHub address)</label>
                 <input id="repo" name="repo" className="in" placeholder="your-org/your-repo" required maxLength={200} /><button className="pb" type="submit" style={{ width: 'fit-content' }}>Link</button></form>)}
           </div>
+          {canDelete && <DeleteProjectCard action={deleteProject.bind(null, slug, id)} name={project.name} taskCount={list.length} scopeLabel="this company" />}
         </div>
       </div>
     </>

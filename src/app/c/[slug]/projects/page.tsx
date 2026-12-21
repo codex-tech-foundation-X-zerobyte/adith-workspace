@@ -4,16 +4,18 @@ import { tally } from '@/components/ProjectBits';
 import { boardExtras } from '@/lib/boardExtras';
 import ProjectsBoard from '@/components/ws/ProjectsBoard';
 import { PageHead, StatRow } from '@/components/ws/Bits';
-import { createProject } from './actions';
+import { createProject, restoreProject } from './actions';
+import { DeletedProjects } from '@/components/ws/DeleteProject';
 
-export default async function Projects({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function Projects({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ error?: string; deleted?: string; restored?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const { data: company } = await supabase.from('companies').select('id, name, accent').eq('slug', slug).maybeSingle();
   if (!company) notFound();
-  const [{ data: projects }, { data: tasks }] = await Promise.all([
-    supabase.from('projects').select('id, name, status, created_at').eq('company_id', company.id).order('created_at', { ascending: false }),
+  const [{ data: projects }, { data: tasks }, { data: deleted }] = await Promise.all([
+    supabase.from('projects').select('id, name, status, created_at').eq('company_id', company.id).is('deleted_at', null).order('created_at', { ascending: false }),
     supabase.from('tasks').select('project_id, status, due_date, assignee_id').eq('company_id', company.id),
+    supabase.from('projects').select('id, name, deleted_at').eq('company_id', company.id).not('deleted_at', 'is', null).order('deleted_at', { ascending: false }),
   ]);
   const ex = await boardExtras(supabase, tasks ?? []);
   const t = tally(tasks ?? []), ts = tasks ?? [], today = new Date().toISOString().slice(0, 10);
@@ -34,7 +36,11 @@ export default async function Projects({ params, searchParams }: { params: Promi
       <StatRow stats={[
         { label: 'Active projects', value: list.filter((p) => p.status === 'active').length }, { label: 'Open tasks', value: ts.length - done },
         { label: 'Overdue', value: ts.filter((x) => x.status !== 'done' && x.due_date && x.due_date < today).length, color: 'var(--no)' }, { label: 'Tasks done', value: ts.length ? `${Math.round((done / ts.length) * 100)}%` : '0%' }]} />
+      {sp.deleted && <div role="status" className="gl cd" style={{ marginBottom: 16 }}>Project deleted. It is hidden everywhere and can be restored below from Deleted projects.</div>}
+      {sp.restored && <div role="status" className="gl cd" style={{ marginBottom: 16 }}>Project restored.</div>}
+      {sp.error === 'delete' && <div role="alert" className="gl cd" style={{ color: 'var(--no)', marginBottom: 16 }}>That did not work. Only this company&rsquo;s own admin can delete or restore its projects, and the name must match exactly.</div>}
       <ProjectsBoard projects={list} />
+      <DeletedProjects projects={deleted ?? []} restoreAction={restoreProject.bind(null, slug)} />
     </>
   );
 }

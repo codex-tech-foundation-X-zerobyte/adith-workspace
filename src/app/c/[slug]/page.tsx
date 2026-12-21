@@ -14,7 +14,7 @@ export default async function CompanyHome({ params }: { params: Promise<{ slug: 
   const [{ data: prof }, { count: people }, { data: projects }, { data: tasks }, { data: mt }, { data: aps }, { data: canApprove }, { data: log }, { data: depts }] = await Promise.all([
     supabase.from('profiles').select('full_name').eq('id', user!.id).maybeSingle(),
     supabase.from('memberships').select('*', { count: 'exact', head: true }).eq('company_id', company.id),
-    supabase.from('projects').select('status').eq('company_id', company.id),
+    supabase.from('projects').select('status').eq('company_id', company.id).is('deleted_at', null),
     supabase.from('tasks').select('status, due_date, created_at').eq('company_id', company.id).limit(5000),
     supabase.from('meetings').select('id, title, starts_at, duration_min, location').eq('company_id', company.id).gte('starts_at', new Date(Date.now() - 3600000).toISOString()).order('starts_at').limit(5),
     supabase.from('approvals').select('id, title, requested_by').eq('company_id', company.id).eq('status', 'pending').order('created_at').limit(3),
