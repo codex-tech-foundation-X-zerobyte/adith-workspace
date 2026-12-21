@@ -11,6 +11,7 @@ import { adminClient } from '@/lib/supabase/admin';
 // identifier and per IP so IDs cannot be probed. Signing in grants nothing
 // by itself: memberships and grants decide access after login.
 const WORKER_ID = /^[A-Z]{2,10}-[A-Z0-9]{6}$/;
+const CLIENT_ID = /^[A-Z]{2,10}-CLI-[A-Z0-9]{6}$/;
 const MAX_FAILURES = 10;
 const WINDOW_MIN = 15;
 
@@ -48,8 +49,10 @@ export async function login(formData: FormData) {
   let email = identifier;
   if (!identifier.includes('@')) {
     const workerId = identifier.toUpperCase().replace(/\s+/g, '');
-    if (!WORKER_ID.test(workerId) || !admin) { await record(false); fail(); }
-    const { data } = await admin!.rpc('worker_login_email', { p_worker_id: workerId });
+    if ((!WORKER_ID.test(workerId) && !CLIENT_ID.test(workerId)) || !admin) { await record(false); fail(); }
+    const { data } = CLIENT_ID.test(workerId)
+      ? await admin!.rpc('client_login_email', { p_client_id: workerId })
+      : await admin!.rpc('worker_login_email', { p_worker_id: workerId });
     if (!data) { await record(false); fail(); }
     email = String(data);
   }

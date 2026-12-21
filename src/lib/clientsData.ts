@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 
-export type ClientRow = { id: string; userId: string; companyId: string; name: string; email: string; company: string; accent: string; slug: string; since: string };
+export type ClientRow = { id: string; userId: string; companyId: string; name: string; email: string; company: string; accent: string; slug: string; since: string; clientId: string; disabled: boolean };
 export type ClientPreview = {
   projects: { id: string; name: string; status: string; done: number; total: number }[];
   files: { id: string; title: string }[];
@@ -16,11 +16,15 @@ export async function clientRows(companyId?: string): Promise<ClientRow[]> {
   if (companyId) q = q.eq('company_id', companyId);
   const { data: ms } = await q;
   const ids = Array.from(new Set<string>((ms ?? []).map((m) => m.user_id as string)));
-  const { data: ps } = ids.length ? await supabase.from('profiles').select('id, full_name, email').in('id', ids) : { data: [] as { id: string; full_name: string | null; email: string | null }[] };
+  const [{ data: ps }, { data: cids }] = await Promise.all([
+    ids.length ? supabase.from('profiles').select('id, full_name, email').in('id', ids) : Promise.resolve({ data: [] as { id: string; full_name: string | null; email: string | null }[] }),
+    ids.length ? supabase.from('client_ids').select('user_id, client_id, status').in('user_id', ids) : Promise.resolve({ data: [] as { user_id: string; client_id: string; status: string }[] }),
+  ]);
   const p = new Map((ps ?? []).map((x) => [x.id as string, x]));
+  const cidOf = new Map((cids ?? []).map((x) => [x.user_id as string, x]));
   return (ms ?? []).map((m) => {
     const c = one(m.companies as Co | Co[] | null), pr = p.get(m.user_id as string);
-    return { id: m.id, userId: m.user_id, companyId: m.company_id, name: pr?.full_name || pr?.email || 'Client', email: pr?.email ?? '', company: c?.name ?? '', accent: c?.accent ?? 'var(--ac)', slug: c?.slug ?? '', since: m.created_at };
+    const ci = cidOf.get(m.user_id as string); return { id: m.id, userId: m.user_id, companyId: m.company_id, name: pr?.full_name || pr?.email || 'Client', email: pr?.email ?? '', company: c?.name ?? '', accent: c?.accent ?? 'var(--ac)', slug: c?.slug ?? '', since: m.created_at, clientId: ci?.client_id ?? '', disabled: ci?.status === 'disabled' };
   });
 }
 

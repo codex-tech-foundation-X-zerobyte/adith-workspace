@@ -3,9 +3,10 @@ import { createClient } from '@/lib/supabase/server';
 import PresentationBoard from '@/components/ws/PresentationBoard';
 import { sessionsList } from '@/lib/presentationData';
 import { createDeck, deleteDeck, startSession } from './actions';
+import { clientRows } from '@/lib/clientsData';
 
 export default async function PresentationBoardPage({ searchParams }: { searchParams: Promise<{ error?: string; deck?: string }> }) {
-  const [sp, a, sessions, { data: decks }] = await Promise.all([searchParams, getAccess(), sessionsList(), (await createClient()).from('presentations').select('id, title, slides').order('created_at', { ascending: false }).limit(50)]);
+  const [sp, a, sessions, clients, { data: decks }] = await Promise.all([searchParams, getAccess(), sessionsList(), clientRows(), (await createClient()).from('presentations').select('id, title, slides').order('created_at', { ascending: false }).limit(50)]);
   return (
     <PresentationBoard base="/hq/presentations" sessions={sessions} empty="Nothing is live. Start a session below and your teams can join.">
       {sp.error && <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>That did not work. A session needs a title (3 or more letters) and a deck needs at least one slide.</p>}
@@ -14,6 +15,8 @@ export default async function PresentationBoardPage({ searchParams }: { searchPa
           <label className="mono mut" htmlFor="st">Title</label><input id="st" name="title" required minLength={3} maxLength={120} placeholder="Q4 board review" />
           <label className="mono mut" htmlFor="sa">Who can watch</label>
           <select id="sa" name="audience"><option value="group">The whole group</option>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} only</option>)}</select>
+          <label className="mono mut" htmlFor="sc">Invite a client (company sessions only)</label>
+          <select id="sc" name="client"><option value="">No client</option>{clients.filter((c) => !c.disabled).map((c) => <option key={c.id} value={c.userId}>{c.name} — {c.company}</option>)}</select>
           <label className="mono mut" htmlFor="sd">Deck</label>
           <select id="sd" name="deck"><option value="">No deck (use Dashboard, Browser or Console)</option>{(decks ?? []).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
           <button className="pb pri" type="submit">Go live</button></form>

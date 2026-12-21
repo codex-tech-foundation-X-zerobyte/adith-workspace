@@ -57,10 +57,13 @@ Deno.serve(async (req) => {
     const redirectTo0 = typeof redirect_to === 'string' && /^https?:\/\//.test(redirect_to) ? redirect_to : undefined;
     const { data: linkData, error: linkError } = await admin0.auth.admin.generateLink({ type: 'recovery', email: email0, options: { redirectTo: redirectTo0 } });
     const link = linkData?.properties?.action_link;
-    const { data: widRow } = await admin0.from('worker_ids').select('worker_id').eq('user_id', target).maybeSingle();
+    const [{ data: widRow }, { data: cidRow }] = await Promise.all([
+      admin0.from('worker_ids').select('worker_id').eq('user_id', target).maybeSingle(),
+      admin0.from('client_ids').select('client_id').eq('user_id', target).maybeSingle(),
+    ]);
     await caller.rpc('log_event', { p_action: 'user.password_reset_link', p_target_type: 'user', p_target_id: target, p_company: null, p_meta: { link_generated: !!link } });
     if (linkError || !link) return json({ error: `The reset link could not be generated (${linkError?.message ?? 'no link returned'}). Try again.`, code: 'link' }, 400);
-    return json({ ok: true, email: email0, worker_id: widRow?.worker_id ?? null, set_password_link: link, expires_hours: 24 });
+    return json({ ok: true, email: email0, worker_id: cidRow ? null : widRow?.worker_id ?? null, client_id: cidRow?.client_id ?? null, set_password_link: link, expires_hours: 24 });
   }
   const email = String(rawEmail ?? '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !company_id || !ROLES.includes(role))
@@ -152,9 +155,15 @@ Deno.serve(async (req) => {
     await admin.from('memberships').update({ department_id }).eq('id', mem.id);
   }
 
-  // Every invited worker gets their worker ID now; the admin sends it with
-  // the set-password link. Existing members keep the ID they already have.
-  const { data: workerId } = await admin.rpc('ensure_worker_id', { p_user: userId, p_company: company_id });
+  // Every invited worker gets their worker ID now; a client gets a client
+  // ID (PREFIX-CLI-XXXXXX, Batch F) instead. The admin sends it with the
+  // set-password link. Existing members keep the ID they already have.
+  const { data: workerId } = role === 'client'
+    ? { data: null }
+    : await admin.rpc('ensure_worker_id', { p_user: userId, p_company: company_id });
+  const { data: clientId } = role === 'client'
+    ? await admin.rpc('ensure_client_id', { p_user: userId, p_company: company_id })
+    : { data: null };
 
   // Direct set-password link, generated now and shown to the admin to copy.
   // It expires in 24 hours (auth mailer_otp_exp).
@@ -164,6 +173,6 @@ Deno.serve(async (req) => {
   const setPasswordLink = linkData?.properties?.action_link;
   if (mcpUid) await admin.rpc('mcp_invite_audit', { p_hash: mcpHash, p_target: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
   else await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
-  if (linkError || !setPasswordLink) return json({ ok: true, existing, worker_id: workerId ?? null, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
-  return json({ ok: true, existing, email, worker_id: workerId ?? null, set_password_link: setPasswordLink, expires_hours: 24 });
+  if (linkError || !setPasswordLink) return json({ ok: true, existing, worker_id: workerId ?? null, client_id: clientId ?? null, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
+  return json({ ok: true, existing, email, worker_id: workerId ?? null, client_id: clientId ?? null, set_password_link: setPasswordLink, expires_hours: 24 });
 });

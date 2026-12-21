@@ -35,6 +35,7 @@ export async function resetPasswordLink(back: string, targetUserId: string) {
     jar.set('invite_link', String(data.set_password_link), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600, path: '/' });
     jar.set('invite_email', String(data.email ?? ''), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600, path: '/' });
     if (data?.worker_id) jar.set('invite_worker_id', String(data.worker_id), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600, path: '/' });
+    if (data?.client_id) jar.set('invite_client_id', String(data.client_id), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600, path: '/' });
   }
   go(back, 'reset=1');
 }

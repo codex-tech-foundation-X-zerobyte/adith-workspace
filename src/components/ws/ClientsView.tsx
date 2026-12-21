@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PageHead, initials } from './Bits';
-import { revokeClient } from '@/app/clients-actions';
+import { resetClientPassword, revokeClient, setClientAccess } from '@/app/clients-actions';
+import CopyText from '@/components/CopyText';
 import type { ClientRow, ClientPreview } from '@/lib/clientsData';
 
 const STATUS: Record<string, string> = { planning: 'Planning', active: 'Active', on_hold: 'On hold', done: 'Done', open: 'Open', in_progress: 'In progress', closed: 'Closed' };
@@ -20,16 +21,20 @@ export default function ClientsView({ base, rows, sel, preview, flash, invite }:
           {rows.map((c) => (
             <Link key={c.id} href={`${base}?c=${c.id}`} className={`fo${sel?.id === c.id ? ' on' : ''}`} style={{ padding: 12, textDecoration: 'none' }}>
               <span className="av">{initials(c.name)}</span>
-              <span style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div><div style={{ fontSize: 12 }}>{c.company}</div></span>
+              <span style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div><div style={{ fontSize: 12 }}>{c.company}{c.clientId ? ` · ${c.clientId}` : ''}{c.disabled ? ' · Disabled' : ''}</div></span>
               <i className="dot" style={{ background: c.accent }} />
             </Link>))}
         </div>
         {sel && preview && (
           <div className="gl cd" style={{ padding: 28 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-              <div><div className="mono mut">Portal preview</div><h3 style={{ fontSize: 28, marginTop: 10 }}>{sel.name}</h3><div className="mut" style={{ fontSize: 13, marginTop: 4 }}>{sel.email}</div></div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <div><div className="mono mut">Portal preview</div><h3 style={{ fontSize: 28, marginTop: 10 }}>{sel.name}</h3><div className="mut" style={{ fontSize: 13, marginTop: 4 }}>{sel.email}</div>
+                {sel.clientId && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}><span className="mut" style={{ fontSize: 13 }}>Client ID</span><input readOnly value={sel.clientId} aria-label="Client ID" style={{ flex: '0 1 220px', marginBottom: 0, fontFamily: 'monospace' }} /><CopyText text={sel.clientId} label="Copy ID" />{sel.disabled && <span className="chip" style={{ color: 'var(--no)' }}>Access disabled</span>}</div>}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <span className="chip mut">Client since {since}</span>
+                <form action={resetClientPassword.bind(null, base, sel.userId)}><button className="pb" style={{ height: 34 }} type="submit">Reset password link</button></form>
+                <form action={setClientAccess.bind(null, base, sel.userId, sel.companyId, sel.disabled)}><button className="pb" style={{ height: 34, color: sel.disabled ? 'var(--ac)' : 'var(--no)' }} type="submit">{sel.disabled ? 'Enable access' : 'Disable access'}</button></form>
                 <details className="npd">
                   <summary className="pb" style={{ height: 34 }}>Revoke</summary>
                   <form action={revokeClient.bind(null, base, sel.id)} className="npf" style={{ display: 'grid', gap: 10 }}>

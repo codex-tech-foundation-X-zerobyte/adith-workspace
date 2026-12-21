@@ -51,6 +51,8 @@ const T: Record<string, Row[]> = {
     { user_id: U.maya, worker_id: 'RIZZBASE-9T3W6N', company_id: C[2] }, { user_id: U.tade, worker_id: 'SEPHRY-7B5K9R', company_id: C[0] },
   ],
   company_write_grants: [] as Row[],
+  client_ids: [{ user_id: U.client, client_id: 'SEPHRY-CLI-8K2M4Q', company_id: C[0], status: 'active', created_at: ago(500) }],
+  presentation_client_invites: [{ session_id: id(993), client_user_id: U.client, invited_by: ME, created_at: ago(0.2) }],
   departments: [{ id: id(301), company_id: C[0], name: 'Engineering' }, { id: id(302), company_id: C[0], name: 'Design' }, { id: id(303), company_id: C[0], name: 'Finance' }, { id: id(304), company_id: C[1], name: 'Operations' }, { id: id(305), company_id: C[2], name: 'Marketing' }],
   projects: [
     { id: id(401), company_id: C[0], name: 'Client portal', description: 'A secure portal where clients follow their projects and send requests.', status: 'active', client_visible: true, github_repo: 'vercel/next.js', created_at: ago(300) },
@@ -73,6 +75,8 @@ const T: Record<string, Row[]> = {
     {id:id(3204),recipient_id:U.amara,company_id:C[0],kind:'documents',title:'Tade Ajayi uploaded a document',body:'Launch checklist · Sephry Tech Corp',href:'/hq/documents',read_at:ago(3),created_at:ago(5)},
     {id:id(3205),recipient_id:U.amara,company_id:null,kind:'meetings',title:'General group meeting scheduled',body:'ADITH weekly sync',href:'/hq/meetings',read_at:ago(8),created_at:ago(9)},
     {id:id(3206),recipient_id:U.amara,company_id:C[0],kind:'people',title:'Tade Ajayi joined Sephry Tech Corp',body:'New member',href:'/hq/people',read_at:ago(20),created_at:ago(26)},
+    {id:id(3207),recipient_id:U.client,company_id:C[0],kind:'presentations',title:'Amara Bello invited you to a presentation',body:'Portal walkthrough for Ngozi',href:`/portal/sephry-tech/presentations/${id(993)}`,read_at:null,created_at:ago(0.2)},
+    {id:id(3208),recipient_id:U.client,company_id:C[0],kind:'requests',title:'Reply on your request',body:'Add export to the report page: Thanks Ngozi, we will look at this.',href:'/portal/sephry-tech/requests',read_at:ago(4),created_at:ago(5)},
   ],
   github_repositories:[{id:id(3301),company_id:C[0],repo:'codex-tech-foundation-X-zerobyte/adith-workspace',branch:'main',access_level:'write',connected_by:U.amara,last_synced_at:ago(1),last_commit_sha:'6bb8465',created_at:ago(10)}],
   approvals: [
@@ -209,6 +213,7 @@ const T: Record<string, Row[]> = {
   monitor_keys: [{ id: id(1401), project_id: id(1101), prefix: 'mk_a1B2c', created_at: ago(2000), revoked_at: null }],
   presentation_sessions: [
     { id: id(991), title: 'Q4 board review', presenter_id: ME, company_id: null, deck_id: id(981), status: 'live', started_at: ago(0.5), ended_at: null, state_version: 2, updated_at: ago(0.1), state: { tab: 'slides', n: 1, slides: [{ title: 'Q4 results', subtitle: 'Revenue up 18% on last quarter' }, { title: 'Hiring plan', subtitle: 'Three roles open across the group' }, { title: 'Portal launch', subtitle: 'Demo on Thursday' }], url: '', lines: [] } },
+    { id: id(993), title: 'Portal walkthrough for Ngozi', presenter_id: ME, company_id: C[0], deck_id: null, status: 'live', started_at: ago(0.2), ended_at: null, state_version: 1, updated_at: ago(0.05), state: { tab: 'slides', n: 0, slides: [{ title: 'Your new portal', subtitle: 'Projects, files and requests in one place' }, { title: 'What happens next', subtitle: 'We reply to requests within one working day' }], url: '', lines: [] } },
     { id: id(992), title: 'Design system walkthrough', presenter_id: id(3), company_id: C[0], deck_id: null, status: 'ended', started_at: ago(30), ended_at: ago(29), state_version: 1, updated_at: ago(29), state: { tab: 'console', n: 0, slides: [], url: '', lines: ['npm run build'] } },
   ],
   finance_settings: [{ id: 1, currency: 'NGN' }],
@@ -316,10 +321,12 @@ const RPC: Record<string, (a: any) => any> = {
   company_staff_names: () => T.profiles.filter((p) => p.id !== U.client && p.id !== U.seller).map((p) => ({ id: p.id, name: p.full_name })),
   client_portal_projects: (a) => T.projects.filter((p) => p.company_id === a.cid && p.client_visible).map((p) => ({ id: p.id, name: p.name, description: p.description, status: p.status, tasks_done: T.tasks.filter((t) => t.project_id === p.id && t.status === 'done').length, tasks_total: T.tasks.filter((t) => t.project_id === p.id).length })),
 };
-export async function createClient() {
+function makeClient() {
   return {
-    auth: { getUser: async () => { const guest = (await cookies()).get('as_guest'); return { data: { user: guest ? null : { id: ME, email: 'amara@adith.example' } }, error: null }; }, signOut: async () => ({ error: null }) },
+    auth: { getUser: async () => { const jar = await cookies(); const guest = jar.get('as_guest'); const asClient = jar.get('as_client'); return { data: { user: guest ? null : asClient ? { id: U.client, email: 'ngozi@client.example' } : { id: ME, email: 'amara@adith.example' } }, error: null }; }, signOut: async () => ({ error: null }) },
     from: (t: string) => new Q(t), rpc: async (fn: string, a: any) => ({ data: RPC[fn] ? RPC[fn](a ?? {}) : null, error: null }),
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'https://example.com/x' } }), upload: async () => ({ error: null }) }) },
   } as any;
 }
+export async function createClient() { return makeClient(); }
+export function publicClient() { return makeClient(); }

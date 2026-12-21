@@ -18,11 +18,16 @@ export default async function PortalLayout({ children, params }: { children: Rea
       <div className="w">
         <nav className="nav" aria-label="Client portal">
           <span className="logo"><span className="mark" style={{ background: company.accent }} />{company.name}</span>
-          <div className="links"><Link href={`/portal/${slug}`}>Overview</Link><Link href={`/portal/${slug}/requests`}>Requests</Link></div>
           <div style={{ flex: 1 }} />
           <ThemeToggle />
           <form action="/auth/signout" method="post"><button className="btn">Sign out</button></form>
         </nav>
+      </div>
+      <div className="w" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 0 8px' }}>
+        <Link className="btn" href={`/portal/${slug}`}>Overview</Link>
+        <Link className="btn" href={`/portal/${slug}/presentations`}>Presentations</Link>
+        <Link className="btn" href={`/portal/${slug}/requests`}>Requests</Link>
+        <Link className="btn" href={`/portal/${slug}/notifications`}>Notifications</Link>
       </div>
       <main>{children}</main>
     </>

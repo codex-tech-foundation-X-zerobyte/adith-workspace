@@ -19,8 +19,9 @@ export default async function AccountPage() {
   const a = await getAccess();
   if (!a) redirect('/login');
   const supabase = await createClient();
-  const [{ data: wid }, { data: profile }, { data: placements }, { data: departments }, { data: myMs }] = await Promise.all([
+  const [{ data: wid }, { data: cidRow }, { data: profile }, { data: placements }, { data: departments }, { data: myMs }] = await Promise.all([
     supabase.from('worker_ids').select('worker_id').eq('user_id', a.user.id).maybeSingle(),
+    supabase.from('client_ids').select('client_id, status').eq('user_id', a.user.id).maybeSingle(),
     supabase.from('profiles').select('full_name, job_title, phone, location, bio, skills, avatar_url').eq('id', a.user.id).maybeSingle(),
     supabase.from('membership_departments').select('membership_id, department_id, is_primary, is_admin'),
     supabase.from('departments').select('id, name, company_id'),
@@ -52,9 +53,17 @@ export default async function AccountPage() {
         bio: profile?.bio ?? '', skills: profile?.skills ?? '', avatar_url: profile?.avatar_url ?? null,
       }} />
 
-      <section className="gl" style={{ display: 'grid', gap: 10, border: '1px solid var(--bd)', borderRadius: 16, padding: 20 }} aria-label="Worker ID">
-        <h2 style={{ fontSize: 18, margin: 0 }}>Your worker ID</h2>
-        {wid?.worker_id ? (
+      <section className="gl" style={{ display: 'grid', gap: 10, border: '1px solid var(--bd)', borderRadius: 16, padding: 20 }} aria-label={cidRow?.client_id ? 'Client ID' : 'Worker ID'}>
+        <h2 style={{ fontSize: 18, margin: 0 }}>{cidRow?.client_id ? 'Your client ID' : 'Your worker ID'}</h2>
+        {cidRow?.client_id ? (
+          <>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input readOnly value={cidRow.client_id} aria-label="Your client ID" style={{ flex: '0 1 260px', marginBottom: 0, fontFamily: 'monospace', fontSize: 17 }} />
+              <CopyText text={cidRow.client_id} label="Copy ID" />
+            </div>
+            <p className="mut" style={{ fontSize: 14, margin: 0 }}>Sign in with this client ID and your password, or with your email and the same password.{cidRow.status === 'disabled' ? ' Your client access is currently disabled; contact the company.' : ''}</p>
+          </>
+        ) : wid?.worker_id ? (
           <>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <input readOnly value={wid.worker_id} aria-label="Your worker ID" style={{ flex: '0 1 240px', marginBottom: 0, fontFamily: 'monospace', fontSize: 17 }} />
@@ -63,7 +72,7 @@ export default async function AccountPage() {
             <p className="mut" style={{ fontSize: 14, margin: 0 }}>Sign in with this ID and your password, or with your email and the same password. Keep your password private; the ID alone cannot sign anyone in.</p>
           </>
         ) : (
-          <p className="mut" style={{ fontSize: 14, margin: 0 }}>No worker ID yet. Ask your company admin or HQ to issue one; email sign-in still works.</p>
+          <p className="mut" style={{ fontSize: 14, margin: 0 }}>No ID yet. Ask your company admin or HQ to issue one; email sign-in still works.</p>
         )}
       </section>
 

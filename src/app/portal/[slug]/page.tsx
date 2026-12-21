@@ -9,16 +9,25 @@ export default async function PortalHome({ params }: { params: Promise<{ slug: s
   const supabase = await createClient();
   const { data: company } = await supabase.from('companies').select('id, name').eq('slug', slug).maybeSingle();
   if (!company) notFound();
-  const [{ data: projects }, { data: docs }, { data: reqs }] = await Promise.all([
+  const { data: { user } } = await supabase.auth.getUser();
+  const [{ data: projects }, { data: docs }, { data: reqs }, { data: cid }, { data: livePres }] = await Promise.all([
     supabase.rpc('client_portal_projects', { cid: company.id }),
     supabase.from('documents').select('id, title, created_at').eq('company_id', company.id).eq('client_visible', true).order('created_at', { ascending: false }).limit(20),
     supabase.from('client_requests').select('id, title, status').eq('company_id', company.id).order('created_at', { ascending: false }).limit(5),
+    user ? supabase.from('client_ids').select('client_id').eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('presentation_sessions').select('id, title').eq('company_id', company.id).eq('status', 'live').order('started_at', { ascending: false }).limit(3),
   ]);
   const ps = (projects ?? []) as { id: string; name: string; description: string | null; status: string; tasks_done: number; tasks_total: number }[];
   return (
     <>
       <h1 style={{ fontSize: 36 }}>Welcome</h1>
       <p className="mut">Everything {company.name} has shared with you, in one place.</p>
+      {cid?.client_id && <p className="mut" style={{ fontSize: 14 }}>Your client ID is <b style={{ fontFamily: 'monospace', color: 'var(--ink)' }}>{cid.client_id}</b>. Sign in with it (or your email) and your password.</p>}
+      {(livePres ?? []).map((s) => (
+        <div key={s.id} className="card" style={{ marginTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span><span className="tag" style={{ color: 'var(--no)' }}>Live</span> <strong style={{ fontWeight: 500 }}>{s.title}</strong></span>
+          <Link className="btn pri" href={`/portal/${slug}/presentations/${s.id}`}>Join presentation</Link>
+        </div>))}
       <h2 style={{ fontSize: 22, marginTop: 36 }}>Your projects</h2>
       {ps.length === 0 ? <p className="mut">Nothing shared yet.</p> : (
         <div className="grid">{ps.map((p) => (
