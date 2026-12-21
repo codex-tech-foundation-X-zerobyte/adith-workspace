@@ -28,7 +28,7 @@ export type Progress = { label: string; pct: number; sub: string };
 
 // The app frame from the design: floating glass sidebar (logo, groups, progress card, person) and a floating top bar above the page.
 export default function WorkspaceShell({ scope, base, groups, user, progress, newHref, newLabel, bellHref, bellDot, accent, children }: {
-  scope: string; base: string; groups: NavGroup[]; user: ShellUser; progress: Progress; newHref: string; newLabel: string; bellHref: string; bellDot: boolean; accent?: string; children: React.ReactNode;
+  scope: string; base: string; groups: NavGroup[]; user: ShellUser; progress: Progress; newHref?: string; newLabel?: string; bellHref: string; bellDot: boolean; accent?: string; children: React.ReactNode;
 }) {
   const acc = accent ? deriveAccent(accent) : null;
   const jump: NavItem[] = groups.flatMap((g) => g.items);

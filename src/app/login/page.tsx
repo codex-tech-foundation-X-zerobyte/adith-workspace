@@ -13,11 +13,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <AuthShell>
       <form action={login} style={{ display: 'grid', gap: 18 }}>
         {(next?.startsWith('/oauth/authorize?') || (next && MEET.test(next))) && <input type="hidden" name="next" value={next} />}
-        <div><div className="mono kick">Sign in</div><h1 style={{ fontSize: 32, marginTop: 10 }}>Welcome back</h1><p className="mut" style={{ fontSize: 15, margin: '8px 0 0' }}>Sign in to your ADITH workspace.</p></div>
-        <label className="lb">Work email<input className="in" id="email" name="email" type="email" required autoComplete="email" /></label>
+        <div><div className="mono kick">Sign in</div><h1 style={{ fontSize: 32, marginTop: 10 }}>Welcome back</h1><p className="mut" style={{ fontSize: 15, margin: '8px 0 0' }}>Sign in with your work email or your worker ID.</p></div>
+        <label className="lb">Work email or worker ID<input className="in" id="identifier" name="identifier" type="text" required autoComplete="username" placeholder="you@company.com or SEPHRY-XXXXXX" /></label>
         <label className="lb">Password<input className="in" id="password" name="password" type="password" required autoComplete="current-password" /></label>
         <Link href="/auth/forgot" className="mut" style={{ fontSize: 13, justifySelf: 'start' }}>Forgot password?</Link>
-        {error && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, margin: 0 }}>That email or password did not work.</p>}
+        {error && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, margin: 0 }}>That sign-in did not work. Check your email or worker ID and password, then try again.</p>}
         <button className="pb pri" style={{ height: 48 }} type="submit">Continue</button>
         <span className="mut" style={{ fontSize: 13, textAlign: 'center' }}>Access is by invitation. Need help? <Link href="/contact" style={{ color: 'var(--ac)' }}>Contact IT</Link></span>
       </form>

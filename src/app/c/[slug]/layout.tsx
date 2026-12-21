@@ -63,8 +63,17 @@ export default async function CompanyLayout({ children, params }: { children: Re
         return !key || placement.tools.has(key);
       }) })).filter((g) => g.items.length > 0)
     : groups;
+  const readOnly = a.readOnlyIds.has(company.id);
   return (
     <WorkspaceShell scope={company.name} base={base} groups={navGroups} user={d.who} progress={{ label: 'Task completion', pct: d.pct, sub: `${d.done} of ${d.total} tasks done` }}
-      newHref={`${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellDot={notifUnread > 0} accent={company.accent}>{children}</WorkspaceShell>
+      newHref={readOnly ? undefined : `${base}/projects`} newLabel="New project" bellHref={`${base}/notifications`} bellDot={notifUnread > 0} accent={company.accent}>
+      {readOnly && (
+        <div role="status" style={{ border: '1px solid var(--bd)', borderRadius: 12, padding: '12px 16px', marginBottom: 16, display: 'grid', gap: 4 }}>
+          <b>Read-only view</b>
+          <span className="mut" style={{ fontSize: 14 }}>You are viewing {company.name} as a co-founder. You can see everything here, but you cannot change anything unless the {company.name} owner grants you read and write access, or invites you in as staff.</span>
+        </div>
+      )}
+      {children}
+    </WorkspaceShell>
   );
 }

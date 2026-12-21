@@ -11,6 +11,9 @@ type Dest = { href: string; name: string; role: string; color: string };
 export default async function WorkspaceEntry() {
   const a = await getAccess();
   if (!a) redirect('/login');
+  // Founders/CEOs land straight in HQ and choose where to go from there;
+  // no organization/company picker. Workers land in their own company.
+  if (a.isHq) redirect('/hq');
   const supabase = await createClient();
   const [{ data: mem }, { data: seller }] = await Promise.all([
     supabase.from('memberships').select('company_id, role').eq('user_id', a.user.id),

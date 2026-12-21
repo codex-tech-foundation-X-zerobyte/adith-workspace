@@ -24,14 +24,23 @@ Deno.serve(async (req) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !company_id || !ROLES.includes(role))
     return json({ error: 'A valid email, a company and a valid role are required.', code: 'input' }, 400);
 
-  const { data: ok } = await caller.rpc('is_company_admin', { cid: company_id });
-  if (!ok) return json({ error: 'You are not allowed to invite people to this company.', code: 'forbidden' }, 403);
-
+  // Access model (Batch B): inviting is writing in that company. A real
+  // admin of the company may invite; a co-founder with an owner read+write
+  // grant may invite staff (not admins); the group owner may bootstrap a
+  // company that has no admin yet (Sterling before Ekpo is set up) and may
+  // invite a co-founder with HQ access. A read-only co-founder cannot.
   const admin = createClient(url, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  if (role === 'company_admin') {
-    const { data: hq } = await caller.rpc('is_hq');
-    if (!hq) return json({ error: 'Only HQ can invite a company admin. Invite them as manager or member.', code: 'admin_forbidden' }, 403);
-  }
+  const [{ data: realAdmin }, { data: canWrite }, { data: groupOwner }, { count: adminCount }] = await Promise.all([
+    caller.rpc('is_real_company_admin', { cid: company_id }),
+    caller.rpc('can_write_company', { cid: company_id }),
+    caller.rpc('is_group_owner'),
+    admin.from('memberships').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('role', 'company_admin'),
+  ]);
+  const bootstrap = !!groupOwner && (adminCount ?? 0) === 0;
+  if (!realAdmin && !canWrite && !bootstrap && !(hq_access && groupOwner))
+    return json({ error: 'You are read-only in this company, so you cannot invite people here. Ask the company owner to grant write access or invite them.', code: 'forbidden' }, 403);
+  if (role === 'company_admin' && !realAdmin && !bootstrap && !(hq_access && groupOwner))
+    return json({ error: 'Only this company\'s own admin can invite a company admin. Invite them as manager or member.', code: 'admin_forbidden' }, 403);
   // HQ access = co-founder: group_admin (HQ + every company via is_hq) plus
   // company_admin of their own main company. Never group_owner, and only the
   // group owner may grant it — a company/HQ admin cannot escalate anyone.
@@ -101,12 +110,17 @@ Deno.serve(async (req) => {
     await admin.from('memberships').update({ department_id }).eq('id', mem.id);
   }
 
+  // Every invited worker gets their worker ID now; the admin sends it with
+  // the set-password link. Existing members keep the ID they already have.
+  const { data: workerId } = await admin.rpc('ensure_worker_id', { p_user: userId, p_company: company_id });
+
   // Direct set-password link, generated now and shown to the admin to copy.
+  // It expires in 24 hours (auth mailer_otp_exp).
   // generateLink does NOT send any email. Single-use recovery token; expiry is
   // the project's auth email-link expiry. Never log the link.
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
   const setPasswordLink = linkData?.properties?.action_link;
   await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
-  if (linkError || !setPasswordLink) return json({ ok: true, existing, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
-  return json({ ok: true, existing, email, set_password_link: setPasswordLink });
+  if (linkError || !setPasswordLink) return json({ ok: true, existing, worker_id: workerId ?? null, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
+  return json({ ok: true, existing, email, worker_id: workerId ?? null, set_password_link: setPasswordLink, expires_hours: 24 });
 });

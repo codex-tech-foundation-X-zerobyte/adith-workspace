@@ -38,6 +38,7 @@ export default async function InviteForm({ companies, back, fixedCompany }: { co
           <input type="checkbox" name="hq_access" value="1" style={{ width: 18, height: 18, marginTop: 2 }} />
           <span><b>HQ access — co-founder</b><br /><span className="mut">Group HQ plus all three companies (Sephry, Sterling, Rizzbase). Choose their own company above and Company admin role. Only the group owner can grant this; it does not make them group owner.</span></span>
         </label>)}
+      <span className="mut" style={{ fontSize: 13, flex: '1 1 100%' }}>They get a worker ID to sign in with, plus a set-password link that expires in 24 hours. You copy and send both; no email is sent.</span>
       <button className="btn pri" type="submit">Create invite link</button>
     </form>
   );

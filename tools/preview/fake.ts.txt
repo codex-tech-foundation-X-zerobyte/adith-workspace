@@ -21,7 +21,10 @@ const T: Record<string, Row[]> = {
     { id: U.client, full_name: 'Ngozi Eze', email: 'ngozi@client.example' }, { id: U.seller, full_name: 'Studio Nine', email: 'hello@studionine.example' },
   ],
   memberships: [
-    { id: id(201), user_id: U.amara, company_id: null, role: 'group_admin', department_id: null, created_at: ago(900) },
+    { id: id(201), user_id: U.amara, company_id: null, role: 'group_owner', department_id: null, created_at: ago(900) },
+    { id: id(208), user_id: U.amara, company_id: C[0], role: 'company_admin', department_id: null, created_at: ago(890) },
+    { id: id(209), user_id: U.maya, company_id: null, role: 'group_admin', department_id: null, created_at: ago(880) },
+    { id: id(210), user_id: U.maya, company_id: C[2], role: 'company_admin', department_id: null, created_at: ago(870) },
     { id: id(202), user_id: U.kunle, company_id: C[0], role: 'company_admin', department_id: id(301), created_at: ago(800) },
     { id: id(203), user_id: U.maya, company_id: C[0], role: 'manager', department_id: id(302), created_at: ago(700) },
     { id: id(204), user_id: U.tade, company_id: C[0], role: 'member', department_id: id(301), created_at: ago(600) },
@@ -29,6 +32,11 @@ const T: Record<string, Row[]> = {
     { id: id(206), user_id: U.kunle, company_id: C[1], role: 'member', department_id: null, created_at: ago(400) },
     { id: id(207), user_id: U.maya, company_id: C[2], role: 'manager', department_id: null, created_at: ago(300) },
   ],
+  worker_ids: [
+    { user_id: U.amara, worker_id: 'SEPHRY-K7M2QX', company_id: C[0] }, { user_id: U.kunle, worker_id: 'SEPHRY-4H8D2P', company_id: C[0] },
+    { user_id: U.maya, worker_id: 'RIZZBASE-9T3W6N', company_id: C[2] }, { user_id: U.tade, worker_id: 'SEPHRY-7B5K9R', company_id: C[0] },
+  ],
+  company_write_grants: [] as Row[],
   departments: [{ id: id(301), company_id: C[0], name: 'Engineering' }, { id: id(302), company_id: C[0], name: 'Design' }, { id: id(303), company_id: C[0], name: 'Finance' }, { id: id(304), company_id: C[1], name: 'Operations' }, { id: id(305), company_id: C[2], name: 'Marketing' }],
   projects: [
     { id: id(401), company_id: C[0], name: 'Client portal', description: 'A secure portal where clients follow their projects and send requests.', status: 'active', client_visible: true, github_repo: 'vercel/next.js', created_at: ago(300) },

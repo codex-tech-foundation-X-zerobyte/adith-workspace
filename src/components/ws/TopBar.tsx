@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = {
 };
 
 // Floating pill bar from the design: page title and breadcrumb, "Search or jump to" with the command palette, bell, theme, primary action.
-export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref, bellDot }: { scope: string; base: string; jump: NavItem[]; newHref: string; newLabel: string; bellHref: string; bellDot: boolean }) {
+export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref, bellDot }: { scope: string; base: string; jump: NavItem[]; newHref?: string; newLabel?: string; bellHref: string; bellDot: boolean }) {
   const path = usePathname(), router = useRouter();
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -41,7 +41,7 @@ export default function TopBar({ scope, base, jump, newHref, newLabel, bellHref,
           {bellDot && <i className="dot" style={{ position: 'absolute', top: 9, right: 10, background: 'var(--ac)', animation: 'ping 2s infinite' }} />}
         </Link>
         <ThemeButton />
-        {rest[0] === 'projects' && rest.length === 1 && (<Link href={newHref} className="pb pri"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{newLabel}</Link>)}
+        {newHref && rest[0] === 'projects' && rest.length === 1 && (<Link href={newHref} className="pb pri"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{newLabel}</Link>)}
       </div>
       {open && (
         <div className="ov" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
