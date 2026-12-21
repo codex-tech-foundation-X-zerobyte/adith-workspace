@@ -92,3 +92,39 @@ export async function resetMeetingLink(slug: string, id: string) {
   revalidatePath(`/c/${slug}/meetings`);
   redirect(`/c/${slug}/meetings?m=${id}${error ? '&error=1' : '&saved=1'}`);
 }
+
+// ---- In-place variants for the documenting island: no redirect, no page
+// refresh, so typing/scroll/focus are never lost. Row security still decides
+// who may write; these only report the result back to the island. ----
+export async function saveNotesInline(slug: string, id: string, notes: string): Promise<{ ok: boolean; error?: string }> {
+  if (!uuid.test(id)) return { ok: false, error: 'That meeting was not found.' };
+  const { error } = await (await createClient()).from('meetings').update({ notes: notes.trim() ? notes.slice(0, 20000) : null }).eq('id', id);
+  return error ? { ok: false, error: 'The notes were not saved. Try again.' } : { ok: true };
+}
+
+export async function addActionInline(slug: string, id: string, title: string, due: string | null) {
+  const t = title.trim().slice(0, 200);
+  if (!uuid.test(id) || !t) return { ok: false as const, error: 'Write the action item first.' };
+  const { data, error } = await (await createClient()).from('meeting_actions')
+    .insert({ meeting_id: id, title: t, due_date: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null })
+    .select('id, title, assignee_id, due_date, done').single();
+  return error || !data ? { ok: false as const, error: 'The action item was not saved. Try again.' } : { ok: true as const, action: data };
+}
+
+export async function toggleActionInline(slug: string, id: string, actionId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!uuid.test(id) || !uuid.test(actionId)) return { ok: false, error: 'That action item was not found.' };
+  const { error } = await (await createClient()).from('meeting_actions').update({ done }).eq('id', actionId).eq('meeting_id', id);
+  return error ? { ok: false, error: 'That was not saved. Try again.' } : { ok: true };
+}
+
+// Live record for in-place updates while documenting (notes + action items).
+export async function meetingLiveState(slug: string, id: string) {
+  if (!uuid.test(id)) return { ok: false as const };
+  const supabase = await createClient();
+  const [{ data: m }, { data: acts }] = await Promise.all([
+    supabase.from('meetings').select('notes').eq('id', id).maybeSingle(),
+    supabase.from('meeting_actions').select('id, title, assignee_id, due_date, done').eq('meeting_id', id).order('created_at'),
+  ]);
+  if (!m) return { ok: false as const };
+  return { ok: true as const, notes: m.notes ?? '', actions: acts ?? [] };
+}

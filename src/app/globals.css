@@ -206,6 +206,67 @@ a.card:hover{transform:translateY(-4px)}.stat:hover{transform:translateY(-2px)}
 @media (max-width:860px){.ws .side{display:none}.ws .main{margin-left:0}.ws .shell{padding:10px}.ws .top{padding:0 10px 0 18px}.ws .top .srch{display:none}}
 @media (prefers-reduced-motion:reduce){.ws *{animation:none!important;transition:none!important}.ws .ln{stroke-dashoffset:0}}
 
+/* ===================== Meetings (Samuel, 21 Dec: "too plain, no borders in the cards") =====================
+   Meeting surfaces get their own bordered, layered cards instead of the near-invisible .gl border.
+   Scoped to .mtg so the rest of the workspace is untouched; also defines its own variables so the
+   standalone /meet lobby (outside .ws) is bordered too. */
+.mtg{--mtg-bd:rgba(255,255,255,.16);--mtg-bd2:rgba(255,255,255,.3);--mtg-bg:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));--mtg-in:rgba(255,255,255,.045);--mtg-sh:inset 0 1px 0 rgba(255,255,255,.07),0 24px 48px -28px rgba(0,0,0,.75)}
+:root[data-theme=light] .mtg{--mtg-bd:rgba(16,33,58,.18);--mtg-bd2:rgba(16,33,58,.34);--mtg-bg:linear-gradient(180deg,#FFFFFF,#F7F9FC);--mtg-in:rgba(16,33,58,.04);--mtg-sh:inset 0 1px 0 #FFFFFF,0 24px 44px -28px rgba(30,50,90,.35)}
+.mtg-card{background:var(--mtg-bg);border:1px solid var(--mtg-bd);border-radius:22px;box-shadow:var(--mtg-sh)}
+.mtg-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr);gap:16px;align-items:start}
+@media (max-width:900px){.mtg-grid{grid-template-columns:minmax(0,1fr)}}
+.mtg-item{display:flex;gap:16px;padding:18px;border-radius:20px;border:1px solid var(--mtg-bd);background:var(--mtg-bg);box-shadow:var(--mtg-sh);transition:border-color .25s,transform .25s,background .25s}
+.mtg-item:hover{border-color:var(--mtg-bd2);transform:translateY(-2px)}
+.mtg-item:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.mtg-item.on{border-color:var(--ac);box-shadow:inset 3px 0 0 var(--ac),var(--mtg-sh)}
+.mtg-date{flex:none;width:58px;height:64px;border-radius:16px;border:1px solid var(--mtg-bd);background:var(--mtg-in);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.mtg-date b{font-size:24px;font-weight:500;letter-spacing:-.03em;line-height:1}
+.mtg-date span{font-family:'Geist Mono',ui-monospace,monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.mtg-item.on .mtg-date{border-color:var(--ac);color:var(--ac)}
+.mtg-chip{display:inline-flex;align-items:center;gap:6px;font-family:'Geist Mono',ui-monospace,monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:9999px;border:1px solid var(--mtg-bd2);color:var(--mut);white-space:nowrap}
+.mtg-chip i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.mtg-chip.live{color:var(--ac);border-color:var(--ac)}
+.mtg-chip.live i{animation:ping 1.6s ease-out infinite}
+.mtg-chip.soon{color:var(--warn);border-color:var(--warn)}
+.mtg-panel{border:1px solid var(--mtg-bd);border-radius:18px;background:var(--mtg-in);padding:20px}
+.mtg-sec{display:flex;align-items:center;gap:12px;margin:28px 0 14px}
+.mtg-sec h3{font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:400;margin:0;white-space:nowrap}
+.mtg-sec::after{content:'';flex:1;border-top:1px solid var(--mtg-bd)}
+.mtg-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mut);font-size:13.5px}
+.mtg-meta b{color:var(--ink);font-weight:500}
+.mtg-host{display:inline-flex;align-items:center;gap:9px}
+.mtg-host .av{width:30px;height:30px;border-radius:50%;border:1px solid var(--mtg-bd2);background:var(--mtg-in);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--ac);flex:none}
+.mtg-action{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--mtg-bd);border-radius:14px;background:var(--mtg-in);transition:border-color .2s}
+.mtg-action:hover{border-color:var(--mtg-bd2)}
+.mtg-empty{border:1.5px dashed var(--mtg-bd2);border-radius:20px;padding:34px 24px;text-align:center;color:var(--mut);background:var(--mtg-in)}
+.mtg-empty b{display:block;color:var(--ink);font-size:17px;font-weight:500;margin-bottom:6px;letter-spacing:-.01em}
+.mtg-link{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--mtg-bd);border-radius:14px;background:var(--mtg-in);padding:10px 12px}
+.mtg-link code{font-size:12.5px;overflow-wrap:anywhere;color:var(--mut);flex:1 1 200px;min-width:0}
+.mtg-row{display:flex;gap:16px;align-items:center;padding:16px 18px;border:1px solid var(--mtg-bd);border-radius:18px;background:var(--mtg-bg);box-shadow:var(--mtg-sh);flex-wrap:wrap;transition:border-color .25s}
+.mtg-row:hover{border-color:var(--mtg-bd2)}
+.mtg-room{width:min(980px,100%);margin:auto;padding:28px;border-radius:26px;border:1px solid var(--mtg-bd);background:var(--mtg-bg);box-shadow:var(--mtg-sh)}
+.mtg-notice{width:min(520px,100%);padding:40px 34px;border-radius:26px;border:1px solid var(--mtg-bd);background:var(--mtg-bg);box-shadow:var(--mtg-sh);text-align:center;display:grid;gap:14px;justify-items:center}
+.ws .mtg .npd[open]>.npf{border:1px solid var(--mtg-bd2);box-shadow:var(--mtg-sh);padding:22px}
+@media (max-width:640px){.mtg-room{padding:20px}.mtg-notice{padding:32px 22px}.mtg-item{padding:16px;gap:13px}.mtg-date{width:52px;height:58px}}
+@media (prefers-reduced-motion:reduce){.mtg *{animation:none!important;transition:none!important}.mtg-item:hover{transform:none}}
+/* Floating live-meeting bar: follows Samuel across workspace pages while the
+   call stays connected. Bottom-right on desktop, full-width above the bottom
+   nav on phone; collapsible to just its header row. */
+.mtg-bar-wrap{position:fixed;right:18px;bottom:18px;z-index:60;width:min(420px,calc(100vw - 24px))}
+.mtg-bar{border:1px solid var(--mtg-bd2);border-radius:22px;background:var(--mtg-bg);box-shadow:var(--mtg-sh);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);overflow:hidden}
+:root[data-theme=dark] .mtg-bar{background:linear-gradient(180deg,rgba(28,30,34,.96),rgba(16,17,20,.96))}
+:root[data-theme=light] .mtg-bar{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(247,249,252,.97))}
+.mtg-bar-head{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;background:transparent;border:0;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.mtg-bar-title{flex:1;min-width:0;font-weight:500;font-size:15px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtg-bar-clock{font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;color:var(--mut);white-space:nowrap}
+.mtg-bar-body{display:grid;gap:14px;padding:2px 16px 16px;border-top:1px solid var(--mtg-bd);padding-top:14px;max-height:min(62dvh,560px);overflow-y:auto}
+.mtg-bar-links{display:flex;gap:8px;flex-wrap:wrap}
+.mtg-bar-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--mtg-bd);padding-top:14px}
+.mtg .pill2{height:34px;padding:0 14px;border-radius:9999px;border:1px solid var(--mtg-bd2);background:transparent;color:var(--mut);font:inherit;font-size:13px;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center}
+.mtg .pill2:hover{color:var(--ink);border-color:var(--ac)}
+.mtg .pill2.on{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+@media (max-width:860px){.mtg-bar-wrap{right:12px;left:12px;width:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px))}.mtg-bar-body{max-height:52dvh}}
+
 /* ===================== Landing page, ported from the "Landing" design (scoped so nothing else changes) ===================== */
 @keyframes rise{from{opacity:0;transform:translateY(60px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes toast{0%,12%{opacity:0;transform:translateY(16px)}18%,70%{opacity:1;transform:none}78%,100%{opacity:0;transform:translateY(16px)}}

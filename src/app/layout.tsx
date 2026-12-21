@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import Feedback from '@/components/Feedback';
 import AuthHashRescue from '@/components/AuthHashRescue';
 import PwaRegister from '@/components/PwaRegister';
+import LiveMeetingProvider from '@/components/LiveMeeting';
 
 export const metadata: Metadata = {
   title: { default: 'ADITH', template: '%s | ADITH' },
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" /><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
       </head>
-      <body><AuthHashRescue /><PwaRegister />{children}<Feedback /></body>
+      <body><AuthHashRescue /><PwaRegister /><LiveMeetingProvider>{children}</LiveMeetingProvider><Feedback /></body>
     </html>
   );
 }
