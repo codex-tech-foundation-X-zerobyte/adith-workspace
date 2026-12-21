@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 type R = { k: string; t: string; d: string; h: string };
 const TABS = ['All', 'Page', 'News', 'Role', 'Template'];
 const PAGES: R[] = [
-  ...[...navLinks, ...footerConnect.filter(([l]) => l !== 'Sign in' && l !== 'Search')].map(([t, h]) => ({ k: 'Page', t: t as string, d: 'Page', h: h as string })),
+  ...[...navLinks, ...footerConnect.filter(([l]) => l !== 'Search')].map(([t, h]) => ({ k: 'Page', t: t as string, d: 'Page', h: h as string })),
   ...companies.map((c) => ({ k: 'Page', t: c.name, d: 'Company', h: `/companies/${c.slug}` })),
 ];
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
