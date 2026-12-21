@@ -5,7 +5,8 @@ import type { Health, MProject, MIncident, UptimeDay } from '@/lib/monitorData';
 import type { groupDash } from '@/lib/dashData';
 import { lagosTime as when, naira, nairaShort, sumPeriods } from '@/lib/dashMath';
 import NewKeyForm from './NewKeyForm';
-import { registerProject, setPaused, revokeKey, updateIncident, checkNow, deleteMonitorProject } from './actions';
+import { registerProject, setPaused, revokeKey, updateIncident, checkNow, deleteMonitorProject, saveTelegram, testTelegram, deleteTelegram } from './actions';
+import type { TelegramChannel } from '@/lib/telegramAlerts';
 import ConfirmDelete from '@/components/ws/ConfirmDelete';
 
 const HC: Record<Health, { t: string; c: string }> = { healthy: { t: 'Healthy', c: 'var(--cb)' }, degraded: { t: 'Degraded', c: '#F5B544' }, critical: { t: 'Critical', c: 'var(--no)' }, down: { t: 'No signal', c: 'var(--no)' }, nodata: { t: 'No data yet', c: 'var(--mut)' }, paused: { t: 'Paused', c: 'var(--mut)' } };
@@ -18,11 +19,11 @@ function Spark({ v }: { v: number[] }) {
   return <svg viewBox="0 0 100 30" width="100%" height="30" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} fill="none" stroke="var(--ac)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
-export type MonitorSp = { tab?: string; i?: string; error?: string; saved?: string; added?: string; checked?: string; down?: string };
-type Props = { sp: MonitorSp; a: Awaited<ReturnType<typeof getAccess>>; projects: MProject[]; incidents: MIncident[]; uptime: UptimeDay[]; dash: Awaited<ReturnType<typeof groupDash>>; base?: string; title?: string; sub?: string; fixedCompany?: string | null };
+export type MonitorSp = { tab?: string; i?: string; error?: string; saved?: string; added?: string; checked?: string; down?: string; telegram?: string };
+type Props = { sp: MonitorSp; a: Awaited<ReturnType<typeof getAccess>>; projects: MProject[]; incidents: MIncident[]; uptime: UptimeDay[]; dash: Awaited<ReturnType<typeof groupDash>>; base?: string; title?: string; sub?: string; fixedCompany?: string | null; telegram?: TelegramChannel | null };
 
 // Super monitor (design view 15) with the Super dashboard rollup on top. Data is loaded by page.tsx; this only draws it.
-export default function MonitorView({ sp, a, projects, incidents, uptime, dash, base = '/hq/monitor', title = 'Super monitor', sub = 'Every monitored project across all companies. Each company also has its own monitor inside that company.', fixedCompany }: Props) {
+export default function MonitorView({ sp, a, projects, incidents, uptime, dash, base = '/hq/monitor', title = 'Super monitor', sub = 'Every monitored project across all companies. Each company also has its own monitor inside that company.', fixedCompany, telegram }: Props) {
   const setup = sp.tab === 'setup', live = incidents.filter((i) => i.status !== 'resolved');
   const sel = incidents.find((i) => i.id === sp.i) ?? live[0];
   const bad = projects.filter((p) => ['critical', 'down'].includes(p.health)).length, warn = projects.filter((p) => p.health === 'degraded').length;
@@ -36,7 +37,7 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash, 
   const activeUsers = [...lastActive.values()].reduce((n, v) => n + v, 0), reporting = dash.rows.some((r) => r.revenue_txn > 0 || r.visits > 0 || r.signups > 0);
   const todayBy = (id: string) => { const r = dash.rows.filter((x) => x.project_id === id && x.day === dash.today); return { rev: r.reduce((n, x) => n + x.revenue_kobo, 0), visits: r.reduce((n, x) => n + x.visits, 0) }; };
   const attention = dash.signals.filter((g) => names.has(g.project_id)).sort((x, y) => RANK[x.severity] - RANK[y.severity]);
-  const flash = sp.checked ? <p role="status" style={{ color: sp.down && sp.down !== '0' ? 'var(--no)' : 'var(--ac)', margin: '0 8px' }}>Checked {sp.checked} site{sp.checked === '1' ? '' : 's'}{sp.down && sp.down !== '0' ? `; ${sp.down} did not answer properly.` : '; all answered.'}</p> : sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
+  const flash = sp.telegram ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.telegram === 'connected' ? 'Telegram connected. A confirmation message was sent to your bot chat.' : sp.telegram === 'tested' ? 'Test message sent to Telegram.' : 'Telegram alerts disconnected. The bot token was deleted.'}</p> : sp.checked ? <p role="status" style={{ color: sp.down && sp.down !== '0' ? 'var(--no)' : 'var(--ac)', margin: '0 8px' }}>Checked {sp.checked} site{sp.checked === '1' ? '' : 's'}{sp.down && sp.down !== '0' ? `; ${sp.down} did not answer properly.` : '; all answered.'}</p> : sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
   return (
     <>
       <PageHead title={title} sub={sub}
@@ -150,6 +151,26 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash, 
               <label className="mono mut" htmlFor="pw">Page must contain (optional)</label><input id="pw" name="keyword" maxLength={80} placeholder="A word that is always on the page" />
               <label className="mono mut" htmlFor="pi">Check or expect a signal every (minutes)</label><input id="pi" name="interval" type="number" min={1} max={60} defaultValue={5} />
               <button className="pb pri" type="submit">Register</button></form>
+
+            {base === '/hq/monitor' && a?.isHq && (
+            <div className="gl cd" style={{ display: 'grid', gap: 10 }}><h3 style={{ fontSize: 19 }}>Telegram alerts</h3>
+              {telegram ? <>
+                <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>Connected{telegram.bot_name ? ` to “${telegram.bot_name}”` : ''} (token {telegram.token_hint}) for chat {telegram.telegram_chat_id}. You get a Telegram message when a site goes down (two failed checks in a row) and when it recovers.</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <form action={testTelegram}><button className="pb" style={{ height: 36 }}>Send test message</button></form>
+                  <form action={deleteTelegram}><button className="pb" style={{ height: 36, color: 'var(--no)' }}>Disconnect</button></form>
+                </div>
+                <p className="mut" style={{ fontSize: 12, lineHeight: 1.6, margin: 0 }}>To change the bot or chat, connect again below — it replaces this one.</p>
+              </> : <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>Same bot connection as the Dex console: paste the bot token from BotFather and your numeric Telegram ID, press Start on the bot, then connect. A test message is sent before anything is saved. The token is stored encrypted and never shown again.</p>}
+              <form action={saveTelegram} style={{ display: 'grid', gap: 10 }}>
+                <label className="mono mut" htmlFor="tb">Bot name (optional)</label><input id="tb" name="bot_name" maxLength={80} placeholder="dex by adith" />
+                <label className="mono mut" htmlFor="tt">Bot token from BotFather</label><input id="tt" name="bot_token" type="password" required autoComplete="off" placeholder="123456789:AA…" />
+                <label className="mono mut" htmlFor="tc">Your numeric Telegram ID</label><input id="tc" name="telegram_chat_id" required inputMode="numeric" placeholder="Your Telegram user ID" />
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="alert_down" defaultChecked={telegram?.alert_down !== false} /> Alert when a site goes down</label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="alert_recovery" defaultChecked={telegram?.alert_recovery !== false} /> Alert when it recovers</label>
+                <button className="pb pri" type="submit">{telegram ? 'Reconnect Telegram' : 'Connect Telegram'}</button>
+              </form>
+            </div>)}
             <div className="gl cd"><h3 style={{ fontSize: 19, marginBottom: 12 }}>API key and injection file</h3><NewKeyForm projects={projects.map((p) => ({ id: p.id, name: p.name, company: p.company }))} />
               <p className="mut" style={{ fontSize: 12, lineHeight: 1.6, margin: '12px 0 0' }}>Events: heartbeat, error (add fatal: true for a critical incident), latency. Error text is cleaned of emails, tokens and numbers before it is stored. For the dashboard a project can also send revenue (amount_kobo, refund, new_subscriber, churned), visitor (visits, unique, page, source), signup (count, paying), security (kind, count) and infra (database, storage and bandwidth sizes, jobs, dependencies). Amounts and counts only: never customer names, emails or card details. Add an id to an event and a retry is counted once. Money is in kobo (naira times 100). Deploy the receiver again after this update with <code>npx supabase functions deploy monitor-ingest --no-verify-jwt</code>.</p></div>
           </div>

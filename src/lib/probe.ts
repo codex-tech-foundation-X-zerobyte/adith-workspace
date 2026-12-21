@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { adminClient } from '@/lib/supabase/admin';
+import { notifyProbeTransition, probeIncidentOpen } from '@/lib/telegramAlerts';
 
 const TIMEOUT_MS = 10000, MAX_HOPS = 3, MAX_BODY = 300000;
 
@@ -85,8 +86,10 @@ export async function runProbeForProject(id: string): Promise<ProbeResult & { fo
   const db = adminClient();
   const { data: p } = await db.from('monitor_projects').select('id, url, keyword, paused').eq('id', id).maybeSingle();
   if (!p?.url || p.paused) return { found: false, ok: false, status: null, latency: null, error: p ? 'This project has no website address, or it is paused.' : 'Project not found.' };
+  const wasOpen = await probeIncidentOpen(p.id as string).catch(() => false);
   const r = await probeOnce(p.url as string, p.keyword as string | null);
   await db.rpc('monitor_record_check', { p_project: p.id, p_ok: r.ok, p_status: r.status, p_latency: r.latency, p_error: r.error });
+  await notifyProbeTransition(p.id as string, wasOpen, r);
   if (r.ok) await refreshSsl(db, p.id as string, p.url as string);
   return { found: true, ...r };
 }
@@ -99,9 +102,12 @@ export async function runDueProbes(force = false): Promise<{ checked: number; do
   let down = 0, i = 0;
   const worker = async () => {
     while (i < due.length) {
-      const p = due[i++], r = await probeOnce(p.url, p.keyword);
+      const p = due[i++];
+      const wasOpen = await probeIncidentOpen(p.id).catch(() => false);
+      const r = await probeOnce(p.url, p.keyword);
       if (!r.ok) down++;
       await db.rpc('monitor_record_check', { p_project: p.id, p_ok: r.ok, p_status: r.status, p_latency: r.latency, p_error: r.error });
+      await notifyProbeTransition(p.id, wasOpen, r);
       if (r.ok) await refreshSsl(db, p.id, p.url);
     }
   };
