@@ -16,10 +16,27 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
   const caller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
-  const { data: u } = await caller.auth.getUser();
-  if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
-
   const body = await req.json().catch(() => ({}));
+
+  // Batch E: an MCP token may invite too. The database authorises it
+  // (mcp_invite_authorize: token, tool switch, autonomy, role, company
+  // scope, Batch B invite rules) before anything is created. Only the
+  // invite itself is available this way, never password resets.
+  const mcpToken = req.headers.get('x-adith-mcp-token') ?? '';
+  let mcpHash = '', mcpUid = '';
+  if (mcpToken) {
+    if (body.action) return json({ error: 'That action is not available through MCP.', code: 'forbidden' }, 403);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mcpToken));
+    mcpHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const svc = createClient(url, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: uid, error: authErr } = await svc.rpc('mcp_invite_authorize', {
+      p_hash: mcpHash, p_company: String(body.company_id ?? ''), p_role: String(body.role ?? ''),
+      p_hq_access: !!body.hq_access });
+    if (authErr || !uid) return json({ error: authErr?.message ?? 'This token cannot invite people.', code: 'forbidden' }, 403);
+    mcpUid = String(uid);
+  }
+  const { data: u } = mcpUid ? { data: { user: { id: mcpUid } } } : await caller.auth.getUser();
+  if (!u.user) return json({ error: 'You are not signed in.', code: 'auth' }, 401);
   const { email: rawEmail, company_id, department_id = null, role, redirect_to, full_name = '', job_title = '', hq_access = false, department_admin = false } = body;
 
   // Batch C: admin password reset / resend invite. Same direct
@@ -62,9 +79,9 @@ Deno.serve(async (req) => {
     admin.from('memberships').select('id', { count: 'exact', head: true }).eq('company_id', company_id).eq('role', 'company_admin'),
   ]);
   const bootstrap = !!groupOwner && (adminCount ?? 0) === 0;
-  if (!realAdmin && !canWrite && !bootstrap && !(hq_access && groupOwner))
+  if (!mcpUid && !realAdmin && !canWrite && !bootstrap && !(hq_access && groupOwner))
     return json({ error: 'You are read-only in this company, so you cannot invite people here. Ask the company owner to grant write access or invite them.', code: 'forbidden' }, 403);
-  if (role === 'company_admin' && !realAdmin && !bootstrap && !(hq_access && groupOwner))
+  if (!mcpUid && role === 'company_admin' && !realAdmin && !bootstrap && !(hq_access && groupOwner))
     return json({ error: 'Only this company\'s own admin can invite a company admin. Invite them as manager or member.', code: 'admin_forbidden' }, 403);
   // HQ access = co-founder: group_admin (HQ + every company via is_hq) plus
   // company_admin of their own main company. Never group_owner, and only the
@@ -145,7 +162,8 @@ Deno.serve(async (req) => {
   // the project's auth email-link expiry. Never log the link.
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
   const setPasswordLink = linkData?.properties?.action_link;
-  await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
+  if (mcpUid) await admin.rpc('mcp_invite_audit', { p_hash: mcpHash, p_target: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
+  else await caller.rpc('log_event', { p_action: 'user.invited', p_target_type: 'user', p_target_id: userId, p_company: company_id, p_meta: { email, role, hq_access: !!hq_access, department_id, department_admin: !!department_admin, existing, link_generated: !!setPasswordLink } });
   if (linkError || !setPasswordLink) return json({ ok: true, existing, worker_id: workerId ?? null, warning: `Access is ready, but the set-password link could not be generated (${linkError?.message ?? 'no link returned'}). Invite again to get a fresh link.` });
   return json({ ok: true, existing, email, worker_id: workerId ?? null, set_password_link: setPasswordLink, expires_hours: 24 });
 });

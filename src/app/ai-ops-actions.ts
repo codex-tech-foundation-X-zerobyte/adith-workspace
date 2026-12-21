@@ -66,7 +66,7 @@ export async function setStyle(f: FormData) {
   if (!['professional', 'friendly', 'direct'].includes(tone) || !['brief', 'normal', 'detailed'].includes(length)) done(undefined, 'Choose a tone and a length.');
   await change('style', () => ({ tone, length, note }), 'Response style saved. Connected assistants and the careers interviewer use it from their next conversation.');
 }
-const CONFIRMABLE = ['add_task', 'set_task_status', 'submit_application', 'update_application_status', 'update_recruitment_config'];
+const CONFIRMABLE = ['add_task', 'set_task_status', 'submit_task', 'submit_application', 'update_application_status', 'update_recruitment_config', 'create_invite', 'add_decision', 'check_in', 'check_out', 'mark_notification_read', 'record_interview_review'];
 export async function toggleConfirmTool(tool: string) {
   if (!CONFIRMABLE.includes(tool)) done(undefined, 'Unknown tool.');
   await change('escalation', (v) => { const c: string[] = v.confirm_tools ?? []; v.confirm_tools = c.includes(tool) ? c.filter((x) => x !== tool) : [...c, tool]; return v; }, 'Escalation rule updated.');

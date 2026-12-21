@@ -42,7 +42,31 @@ export async function POST(req: Request) {
     return json({ jsonrpc: '2.0', id: null, error: { code: bad ? -32001 : -32603, message: bad ? 'This token is not valid, has expired or was revoked.' : 'Service unavailable' } }, bad ? 401 : 503, bad ? { 'WWW-Authenticate': `${challenge}, error="invalid_token"` } : {});
   }
   const access = (who.data as { access?: string })?.access === 'read_write' ? 'read_write' : 'read';
-  const out = await handleMessage(body, { hash, access, call });
+  // create_invite: only the invite-user edge function can create the auth
+  // account. It re-authorises the token in the database (mcp_invite_authorize)
+  // before doing anything; the raw token travels only to our own function.
+  const invite = async (args: Record<string, unknown>) => {
+    const target = await call('mcp_invite_target', { p_hash: hash, p_company: args.company ?? null, p_department: args.department ?? null });
+    if (target.error) return { data: null, error: target.error };
+    const t = target.data as { company_id: string; company: string; department_id: string | null };
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/invite-user`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!}`, 'x-adith-mcp-token': m[1] },
+        body: JSON.stringify({ email: args.email, company_id: t.company_id, department_id: t.department_id,
+          role: args.role, full_name: args.full_name, job_title: args.job_title,
+          hq_access: args.hq_access, department_admin: args.department_admin,
+          redirect_to: `${await siteOrigin()}/auth/set-password` }),
+      });
+      const data = await res.json().catch(() => null) as Record<string, unknown> | null;
+      if (!res.ok || !data?.ok) return { data: null, error: { message: String(data?.error ?? 'The invite could not be completed.') } };
+      return { data: { invited: true, existing: !!data.existing, email: data.email, company: t.company,
+        role: args.role, worker_id: data.worker_id ?? null, set_password_link: data.set_password_link ?? null,
+        expires_hours: data.expires_hours ?? 24, warning: data.warning ?? null,
+        note: 'No email or WhatsApp was sent. Give the worker ID and the set-password link to the person yourself; the link is single-use and expires in 24 hours.' }, error: null };
+    } catch { return { data: null, error: { message: 'The invite function could not be reached. Nothing was created; check list_people before trying again.' } }; }
+  };
+  const out = await handleMessage(body, { hash, access, call, invite });
   return out === null ? new Response(null, { status: 202 }) : json(out);
 }
 
