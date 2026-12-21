@@ -3,7 +3,7 @@
 // with --no-verify-jwt: the secret header is the authentication.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...), PUSH_WEBHOOK_SECRET.
 // Without them it answers 503 and nothing is sent; in-app notifications are unaffected.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { sendWebPush, validateVapid, type PushSubscriptionLike } from '../_shared/webpush.ts';
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });

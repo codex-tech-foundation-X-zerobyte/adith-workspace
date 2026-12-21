@@ -80,6 +80,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
   const [files, setFiles] = useState<File[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [unseen, setUnseen] = useState(0);
   const pick = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -128,11 +129,11 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
       if (document.visibilityState !== 'visible') return;
       const { data } = await supabase.from(table).select('id, author_id, body, created_at, attachments').eq(column, threadId).gt('created_at', lastAt.current).order('created_at').limit(100);
       if (data?.length) add(data as Msg[]);
-    }, 5000);
+    }, 15000);
     const reactPoll = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       setMsgs((cur) => { void loadReactions(cur.map((m) => m.id)); return cur; });
-    }, 8000);
+    }, 20000);
     return () => { clearInterval(poll); clearInterval(reactPoll); void supabase.removeChannel(ch); chanRef.current = null; };
   }, [supabase, table, column, threadId, live, add, loadReactions, meId]);
 
@@ -142,7 +143,8 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
     const el = box.current;
     if (!el) return;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
-    if (firstRender.current || nearBottom) end.current?.scrollIntoView({ block: 'end' });
+    if (firstRender.current || nearBottom) { end.current?.scrollIntoView({ block: 'end' }); setUnseen(0); }
+    else setUnseen((n) => n + 1);
     firstRender.current = false;
   }, [msgs.length]);
 
@@ -174,7 +176,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
   const onType = (v: string) => {
     setText(v);
     const el = area.current;
-    if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(140, el.scrollHeight)}px`; }
+    if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(168, el.scrollHeight)}px`; }
     const now = Date.now();
     if (v && now - lastTypingSent.current > 2000) {
       lastTypingSent.current = now;
@@ -201,7 +203,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
     sendRef.current = false; setSending(false);
     if (err || !data) { if (uploaded.length) await supabase.storage.from('chat-files').remove(uploaded.map((u) => u.path)); setError('Your message was not sent. Check your connection and try again.'); return; }
     setText(''); setFiles([]);
-    if (area.current) area.current.style.height = 'auto';
+    if (area.current) { area.current.style.height = 'auto'; area.current.focus(); }
     add([data as Msg]);
   };
 
@@ -220,8 +222,8 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
   let lastDay = '';
   return (
     <>
-      <section ref={box} aria-label={`Messages in ${label}`} aria-live="polite" className="chat-scroll"
-        style={{ padding: '18px 18px 10px', display: 'grid', gap: 14, alignContent: 'start' }}>
+      <section ref={box} aria-label={`Messages in ${label}`} aria-live="polite" className="chat-scroll chat-msgs"
+        onScroll={() => { const el = box.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) setUnseen(0); }}>
         {msgs.length === 0 && <div className="mut" style={{ textAlign: 'center', padding: '28px 12px' }}>{live ? 'No messages yet. Say hello.' : 'No messages match.'}</div>}
         {msgs.map((m, i) => {
           const mine = m.author_id === meId, who = mine ? 'You' : names[m.author_id] ?? 'Colleague';
@@ -260,24 +262,31 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
             </div>);
         })}
         <div ref={end} />
+        {unseen > 0 && <button type="button" className="chat-newpill" onClick={() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); setUnseen(0); }}>{unseen} new message{unseen === 1 ? '' : 's'} — jump down</button>}
       </section>
       <div className="chat-typing" aria-live="polite">
         {typing.length > 0 && `${typing.join(', ')} ${typing.length === 1 ? 'is' : 'are'} typing…`}
       </div>
       {live && (canPost ? (
         <form onSubmit={send} className="chat-composer">
-          {files.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{files.map((f, i) => <span key={`${f.name}${i}`} className="chip" style={{ maxWidth: 220 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span><button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, k) => k !== i))} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: '0 0 0 8px' }}>&times;</button></span>)}</div>}
-          <div className="row">
-            <input ref={pick} type="file" multiple accept={ACCEPT} onChange={choose} className="sr" tabIndex={-1} aria-hidden="true" />
-            <button type="button" className="pb" style={{ height: 46, padding: '0 14px' }} onClick={() => pick.current?.click()} aria-label="Attach files" title="Attach files (up to 5, 10 MB each)">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8L13 5a3.7 3.7 0 015.2 5.2l-8.2 8.2a1.85 1.85 0 01-2.6-2.6L14 9" /></svg>
-              <span className="attach-label">Attach</span>
-            </button>
+          <div className="cbox">
+            {files.length > 0 && <div className="files">{files.map((f, i) => <span key={`${f.name}${i}`} className="chip" style={{ maxWidth: 240 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span><button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, k) => k !== i))} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: '0 0 0 8px' }}>&times;</button></span>)}</div>}
             <label htmlFor="live-body" className="sr">Message</label>
-            <textarea id="live-body" ref={area} className="in" rows={1} placeholder={`Message ${label}`}
+            <textarea id="live-body" ref={area} rows={1} placeholder={`Message ${label}`}
               value={text} onChange={(e) => onType(e.target.value)} maxLength={4000} autoComplete="off"
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-            <button className="pb pri" style={{ height: 46 }} type="submit" disabled={sending || (!text.trim() && files.length === 0)}>{sending ? (files.length ? 'Uploading…' : 'Sending…') : 'Send'}</button>
+            <div className="tools">
+              <input ref={pick} type="file" multiple accept={ACCEPT} onChange={choose} className="sr" tabIndex={-1} aria-hidden="true" />
+              <button type="button" className="attach" onClick={() => pick.current?.click()} aria-label="Attach files" title="Attach files (up to 5, 10 MB each)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8L13 5a3.7 3.7 0 015.2 5.2l-8.2 8.2a1.85 1.85 0 01-2.6-2.6L14 9" /></svg>
+                <span className="attach-label">Attach</span>
+              </button>
+              <span className="hint">Enter to send · Shift+Enter for a new line</span>
+              <button className="send" type="submit" disabled={sending || (!text.trim() && files.length === 0)}>
+                {sending ? (files.length ? 'Uploading…' : 'Sending…') : 'Send'}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z" /></svg>
+              </button>
+            </div>
           </div>
         </form>
       ) : (

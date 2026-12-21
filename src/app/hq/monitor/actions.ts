@@ -9,17 +9,19 @@ import { checkUrlShape, runDueProbes } from '@/lib/probe';
 const uuid = /^[0-9a-f-]{36}$/i;
 const STATUS = ['acknowledged', 'investigating', 'fixing', 'monitoring', 'resolved'];
 
+const backOf = (f: FormData) => { const b = String(f.get('back') ?? ''); return b === '/hq/monitor' || /^\/c\/[a-z0-9-]+\/monitor$/.test(b) ? b : '/hq/monitor'; };
 export async function registerProject(formData: FormData) {
+  const back = backOf(formData);
   const name = String(formData.get('name') ?? '').trim(), company = String(formData.get('company_id') ?? ''), kind = String(formData.get('kind') ?? 'website');
   const interval = Math.min(60, Math.max(1, Number(formData.get('interval')) || 5));
-  if (name.length < 2 || name.length > 80 || !uuid.test(company) || !['website', 'app', 'api'].includes(kind)) redirect('/hq/monitor?tab=setup&error=1');
+  if (name.length < 2 || name.length > 80 || !(uuid.test(company) || company === 'hq') || !['website', 'app', 'api'].includes(kind)) redirect(`${back}?tab=setup&error=1`);
   const rawUrl = String(formData.get('url') ?? '').trim(), keyword = String(formData.get('keyword') ?? '').trim().slice(0, 80);
   let url: string | null = null;
-  if (rawUrl) { const shape = checkUrlShape(rawUrl); if (!shape.ok) redirect(`/hq/monitor?tab=setup&error=${encodeURIComponent(shape.reason)}`); url = shape.url.toString(); }
+  if (rawUrl) { const shape = checkUrlShape(rawUrl); if (!shape.ok) redirect(`${back}?tab=setup&error=${encodeURIComponent(shape.reason)}`); url = shape.url.toString(); }
   const supabase = await createClient(), { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('monitor_projects').insert({ company_id: company, name, kind, interval_minutes: interval, created_by: user?.id, url, keyword: url && keyword ? keyword : null });
-  revalidatePath('/hq/monitor');
-  redirect(`/hq/monitor?tab=setup&${error ? (error.code === '23505' ? 'error=dup' : 'error=1') : 'added=1'}`);
+  const { error } = await supabase.from('monitor_projects').insert({ company_id: company === 'hq' ? null : company, name, kind, interval_minutes: interval, created_by: user?.id, url, keyword: url && keyword ? keyword : null });
+  revalidatePath(back); revalidatePath('/hq/monitor');
+  redirect(`${back}?tab=setup&${error ? (error.code === '23505' ? 'error=dup' : 'error=1') : 'added=1'}`);
 }
 
 export async function setPaused(id: string, paused: boolean) {

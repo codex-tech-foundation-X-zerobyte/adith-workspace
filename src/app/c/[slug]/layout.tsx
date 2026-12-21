@@ -45,7 +45,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
       { href: `${base}/documents`, label: 'Documents', icon: 'documents' }, { href: `${base}/meetings`, label: 'Meetings', icon: 'meetings' },
       { href: `${base}/approvals`, label: 'Approvals', icon: 'approvals', badge: d.pending }] },
     { label: 'Services', open: false, items: [
-      { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/finance`, label: 'Finance', icon: 'market' }, { href: `${base}/hr`, label: 'Human resources', icon: 'people' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
+      { href: `${base}/monitor`, label: 'Super monitor', icon: 'audit' }, { href: `${base}/clients`, label: 'Client portal', icon: 'people' }, { href: `${base}/presentations`, label: 'Presentation room', icon: 'live' }, { href: `${base}/finance`, label: 'Finance', icon: 'market' }, { href: `${base}/hr`, label: 'Human resources', icon: 'people' }, { href: `${base}/requests`, label: 'Client requests', icon: 'requests', badge: d.requests }, { href: '/account/ai', label: 'AI and MCP', icon: 'ai' }] },
     ...(a.isHq ? [{ label: 'Admin', open: false, items: [{ href: '/hq', label: 'Back to HQ', icon: 'back' }] }] : []),
   ];
   // Specialist department tools the member's departments carry, as their own

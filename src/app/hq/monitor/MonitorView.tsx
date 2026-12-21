@@ -19,15 +19,15 @@ function Spark({ v }: { v: number[] }) {
 }
 
 export type MonitorSp = { tab?: string; i?: string; error?: string; saved?: string; added?: string; checked?: string; down?: string };
-type Props = { sp: MonitorSp; a: Awaited<ReturnType<typeof getAccess>>; projects: MProject[]; incidents: MIncident[]; uptime: UptimeDay[]; dash: Awaited<ReturnType<typeof groupDash>> };
+type Props = { sp: MonitorSp; a: Awaited<ReturnType<typeof getAccess>>; projects: MProject[]; incidents: MIncident[]; uptime: UptimeDay[]; dash: Awaited<ReturnType<typeof groupDash>>; base?: string; title?: string; sub?: string; fixedCompany?: string | null };
 
 // Super monitor (design view 15) with the Super dashboard rollup on top. Data is loaded by page.tsx; this only draws it.
-export default function MonitorView({ sp, a, projects, incidents, uptime, dash }: Props) {
+export default function MonitorView({ sp, a, projects, incidents, uptime, dash, base = '/hq/monitor', title = 'Super monitor', sub = 'HQ projects the co-founders run together. Each company has its own monitor inside that company.', fixedCompany }: Props) {
   const setup = sp.tab === 'setup', live = incidents.filter((i) => i.status !== 'resolved');
   const sel = incidents.find((i) => i.id === sp.i) ?? live[0];
   const bad = projects.filter((p) => ['critical', 'down'].includes(p.health)).length, warn = projects.filter((p) => p.health === 'degraded').length;
   const banner = projects.length === 0 ? ['No projects are reporting yet', 'Register a project on the Setup tab and send it a key.', 'var(--mut)']
-    : bad ? [`${bad} project${bad === 1 ? ' needs' : 's need'} attention`, `${live.length} open incident${live.length === 1 ? '' : 's'} across the group.`, 'var(--no)']
+    : bad ? [`${bad} project${bad === 1 ? ' needs' : 's need'} attention`, `${live.length} open incident${live.length === 1 ? '' : 's'} open.`, 'var(--no)']
     : warn ? [`${warn} project${warn === 1 ? ' is' : 's are'} degraded`, `${live.length} open incident${live.length === 1 ? '' : 's'}.`, 'var(--ac)']
     : ['All projects healthy', 'No open incidents.', 'var(--cb)'];
   const names = new Map(projects.map((p) => [p.id, p])), RANK = { critical: 0, high: 1, medium: 2, low: 3 } as const;
@@ -39,8 +39,8 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
   const flash = sp.checked ? <p role="status" style={{ color: sp.down && sp.down !== '0' ? 'var(--no)' : 'var(--ac)', margin: '0 8px' }}>Checked {sp.checked} site{sp.checked === '1' ? '' : 's'}{sp.down && sp.down !== '0' ? `; ${sp.down} did not answer properly.` : '; all answered.'}</p> : sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'dup' ? 'That company already has a project with this name.' : sp.error === '1' ? 'That did not work. Check your access.' : sp.error}</p> : sp.saved ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Incident updated.</p> : sp.added ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Project registered. Now create a key for it.</p> : null;
   return (
     <>
-      <PageHead title="Super monitor" sub="Health, incidents and escalation across every company's projects."
-        right={<div className="seg"><Link href="/hq/monitor" className={!setup ? 'on' : ''}>Overview</Link><Link href="/hq/monitor?tab=setup" className={setup ? 'on' : ''}>Setup</Link></div>} />
+      <PageHead title={title} sub={sub}
+        right={<div className="seg"><Link href={base} className={!setup ? 'on' : ''}>Overview</Link><Link href={`${base}?tab=setup`} className={setup ? 'on' : ''}>Setup</Link></div>} />
       {flash}
       {!setup && (
         <>
@@ -72,7 +72,7 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
                   </div>); })}
                 {projects.length === 0 && <div className="mut" style={{ fontSize: 14 }}>Nothing connected yet.</div>}
               </div>
-              <Link className="pb pri" href="/hq/monitor?tab=setup" style={{ marginTop: 14 }}>Connect a project manually</Link>
+              <Link className="pb pri" href={`${base}?tab=setup`} style={{ marginTop: 14 }}>Connect a project manually</Link>
               <p className="mut" style={{ fontSize: 12, lineHeight: 1.6 }}>Register the project, create its API key, download the injection file and add it to that project. Revenue then shows here automatically.</p>
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
                 {incidents.slice(0, 12).map((i) => (
                   <div key={i.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: '1px solid var(--gb)', fontSize: 14, background: sel?.id === i.id ? 'var(--gh)' : undefined }}>
                     <span className="chip" style={{ color: SEV[i.severity] }}>{i.severity[0].toUpperCase() + i.severity.slice(1)}</span>
-                    <Link href={`/hq/monitor?i=${i.id}`} style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}><div>{i.title}</div><div className="mut" style={{ fontSize: 12 }}>{i.company} · {i.project} · {when(i.openedAt)}{i.level && i.status === 'open' ? ` · ${ESC[i.level]}` : ''}</div></Link>
+                    <Link href={`${base}?i=${i.id}`} style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}><div>{i.title}</div><div className="mut" style={{ fontSize: 12 }}>{i.company} · {i.project} · {when(i.openedAt)}{i.level && i.status === 'open' ? ` · ${ESC[i.level]}` : ''}</div></Link>
                     {i.status === 'open' ? <form action={updateIncident.bind(null, i.id)}><input type="hidden" name="status" value="acknowledged" /><button className="pb" style={{ height: 32 }}>Acknowledge</button></form>
                       : <span className="chip" style={{ color: i.status === 'resolved' ? 'var(--cb)' : 'var(--ac)' }}>{i.status === 'acknowledged' ? '✓ Acknowledged' : STATUS[i.status]}</span>}
                   </div>))}
@@ -144,7 +144,7 @@ export default function MonitorView({ sp, a, projects, incidents, uptime, dash }
           <div style={{ display: 'grid', gap: 16 }}>
             <form action={registerProject} className="gl cd" style={{ display: 'grid', gap: 10 }}><h3 style={{ fontSize: 19 }}>Connect a project manually</h3><p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>Step 1: register it here. Step 2: create its API key below. Step 3: download the injection file and add it to that project.</p>
               <label className="mono mut" htmlFor="pn">Name</label><input id="pn" name="name" required minLength={2} maxLength={80} />
-              <label className="mono mut" htmlFor="pc">Company</label><select id="pc" name="company_id" required>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              {fixedCompany !== undefined ? <input type="hidden" name="company_id" value={fixedCompany ?? 'hq'} /> : <><label className="mono mut" htmlFor="pc">Company</label><select id="pc" name="company_id" required><option value="hq">ADITH HQ (general)</option>{(a?.companies ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></>}<input type="hidden" name="back" value={base} />
               <label className="mono mut" htmlFor="pk">Type</label><select id="pk" name="kind"><option value="website">Website</option><option value="app">App</option><option value="api">API</option></select>
               <label className="mono mut" htmlFor="pu">Website address to check (optional)</label><input id="pu" name="url" type="url" inputMode="url" placeholder="https://example.com" maxLength={500} />
               <label className="mono mut" htmlFor="pw">Page must contain (optional)</label><input id="pw" name="keyword" maxLength={80} placeholder="A word that is always on the page" />

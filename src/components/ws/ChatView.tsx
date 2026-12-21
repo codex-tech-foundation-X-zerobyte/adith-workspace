@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Avatar from './Avatar';
 import LiveThread from './LiveThread';
 import { startDirect, startCallFromChat, createGroup, addToGroup, leaveGroup } from '@/app/messenger-actions';
@@ -29,8 +29,20 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
 }) {
   const cur = d.current, searching = d.q.length >= 2;
   const [view, setView] = useState<'list' | 'thread' | 'details'>(sp.dm || sp.ch ? 'thread' : 'list');
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  // Collapse state is remembered per device. Details start closed on
+  // narrower desktops so the conversation itself gets the room first;
+  // Samuel can open either side and it stays how he left it.
+  const [leftOpen, setLeftOpenState] = useState(true);
+  const [rightOpen, setRightOpenState] = useState(false);
+  useEffect(() => {
+    try {
+      const l = localStorage.getItem('adith-chat-left'), r = localStorage.getItem('adith-chat-right');
+      if (l !== null) setLeftOpenState(l === '1');
+      setRightOpenState(r !== null ? r === '1' : window.innerWidth >= 1500);
+    } catch { /* private mode: defaults stand */ }
+  }, []);
+  const setLeftOpen = (v: boolean) => { setLeftOpenState(v); try { localStorage.setItem('adith-chat-left', v ? '1' : '0'); } catch {} };
+  const setRightOpen = (v: boolean) => { setRightOpenState(v); try { localStorage.setItem('adith-chat-right', v ? '1' : '0'); } catch {} };
   const [filter, setFilter] = useState('');
   const [newOpen, setNewOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -51,8 +63,8 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
       <div className="gl chat-pane chat-left">
         <div className="chat-head">
           <div className="chat-title"><b>Messages</b><span>{unread ? `${unread} unread` : 'Direct messages, groups and channels'}</span></div>
-          <button type="button" className="ib" aria-label="Hide conversation list" title="Hide list" onClick={() => setLeftOpen(false)}>
-            <Ico d="M15 6l-6 6 6 6" />
+          <button type="button" className="ib chat-desk" aria-label="Hide conversation list" title="Collapse list" onClick={() => setLeftOpen(false)}>
+            <Ico d="M9 4v16M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1z" />
           </button>
         </div>
         <div className="chat-search">
@@ -79,8 +91,11 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
             </Link>))}
           {convos.length === 0 && <p className="mut" style={{ fontSize: 13, margin: '4px 14px 8px' }}>{f ? 'No conversations match.' : 'No conversations yet. Start one below.'}</p>}
 
-          <div style={{ display: 'grid', gap: 8, padding: '10px 12px 2px' }}>
-            <button type="button" className="pb pri" style={{ height: 42 }} aria-expanded={newOpen} onClick={() => { setNewOpen(!newOpen); setGroupOpen(false); }}>+ New message</button>
+          <div style={{ display: 'grid', gap: 8, padding: '12px 12px 2px' }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="pb pri" style={{ height: 44, flex: 1, padding: '0 6px', fontSize: 13 }} aria-expanded={newOpen} onClick={() => { setNewOpen(!newOpen); setGroupOpen(false); }}>+ New message</button>
+            <button type="button" className="pb" style={{ height: 44, flex: 1, padding: '0 6px', fontSize: 13 }} aria-expanded={groupOpen} onClick={() => { setGroupOpen(!groupOpen); setNewOpen(false); }}>+ New group</button>
+            </div>
             {newOpen && (
               <div style={{ display: 'grid', gap: 2, maxHeight: 280, overflowY: 'auto' }}>
                 {people.map((p) => (
@@ -92,7 +107,6 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
                   </form>))}
                 {people.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 8 }}>No one else to message yet. Invite people under People.</p>}
               </div>)}
-            <button type="button" className="pb" style={{ height: 42 }} aria-expanded={groupOpen} onClick={() => { setGroupOpen(!groupOpen); setNewOpen(false); }}>+ New group</button>
             {groupOpen && (
               <form action={createGroup.bind(null, base)} style={{ display: 'grid', gap: 8 }}>
                 <label htmlFor="gtitle" className="sr">Group name</label>
@@ -134,10 +148,10 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
       {/* ---- centre: the conversation ---- */}
       <div className="gl chat-pane chat-thread">
         <div className="chat-head">
-          {!leftOpen && (
-            <button type="button" className="ib" aria-label="Show conversation list" title="Show list" onClick={() => setLeftOpen(true)}>
-              <Ico d="M4 6h16M4 12h16M4 18h16" />
-            </button>)}
+          <button type="button" className="ib chat-toggle chat-desk" aria-label={leftOpen ? 'Hide conversation list' : 'Show conversation list'}
+            aria-expanded={leftOpen} title={leftOpen ? 'Collapse list' : 'Show list'} onClick={() => setLeftOpen(!leftOpen)}>
+            <Ico d="M9 4v16M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1z" />
+          </button>
           <button type="button" className="ib chat-back" aria-label="Back to conversations" onClick={() => setView('list')}>
             <Ico d="M15 6l-6 6 6 6" />
           </button>
@@ -154,11 +168,14 @@ export default function ChatView({ base, slug, canCreate, sp, d }: {
             </button>)}
           {cur && cur.canPost && (
             <form action={startCallFromChat.bind(null, base, cur.kind, cur.id)}>
-              <button className="pb" type="submit" style={{ height: 38 }}>Start call</button>
+              <button className="ib" type="submit" aria-label="Start call" title="Start call">
+                <Ico d="M5 4h4l2 5-2.5 1.5a12 12 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />
+              </button>
             </form>)}
-          <button type="button" className="ib" aria-label="Conversation details" aria-expanded={rightOpen} title="Details"
+          <button type="button" className="ib chat-toggle" aria-label="Conversation details" aria-expanded={rightOpen}
+            title={rightOpen ? 'Collapse details' : 'Show details'}
             onClick={() => { if (window.innerWidth <= 860) setView('details'); else setRightOpen(!rightOpen); }}>
-            <Ico d="M12 11v6M12 7.5v.5M12 21a9 9 0 100-18 9 9 0 000 18z" />
+            <Ico d="M15 4v16M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1z" />
           </button>
         </div>
         {cur && searchOpen && (

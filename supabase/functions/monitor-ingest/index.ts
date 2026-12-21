@@ -7,7 +7,7 @@
 //   security  { type, kind: failed_login|rate_limit|bot|admin_action|key_use|other, count?, note? }
 //   infra     { type, db_bytes?, db_limit_bytes?, storage_bytes?, storage_limit_bytes?, bandwidth_bytes?, bandwidth_limit_bytes?, jobs?: [{name, ok, last_ok}], deps?: [{name, version, latest}] }
 // Any event may carry an "id" (up to 64 characters): an event with an id that was already received is ignored, so retries are safe.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, x-monitor-key', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });

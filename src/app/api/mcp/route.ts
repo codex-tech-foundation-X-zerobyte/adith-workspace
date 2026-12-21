@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       const data = await res.json().catch(() => null) as Record<string, unknown> | null;
       if (!res.ok || !data?.ok) return { data: null, error: { message: String(data?.error ?? 'The invite could not be completed.') } };
       return { data: { invited: true, existing: !!data.existing, email: data.email, company: t.company,
-        role: args.role, worker_id: data.worker_id ?? null, set_password_link: data.set_password_link ?? null,
+        role: args.role, worker_id: data.worker_id ?? null, client_id: data.client_id ?? null, set_password_link: data.set_password_link ?? null,
         expires_hours: data.expires_hours ?? 24, warning: data.warning ?? null,
         note: 'No email or WhatsApp was sent. Give the worker ID and the set-password link to the person yourself; the link is single-use and expires in 24 hours.' }, error: null };
     } catch { return { data: null, error: { message: 'The invite function could not be reached. Nothing was created; check list_people before trying again.' } }; }

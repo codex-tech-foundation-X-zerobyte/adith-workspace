@@ -928,3 +928,63 @@ input[type=date],input[type=time],input[type=datetime-local]{color-scheme:inheri
 .ws .chat-pane.gl{padding:0}
 .ws .chat-left .chat-scroll{padding:4px 8px 14px}
 .ws .chat-right .chat-scroll{padding:16px 18px 20px}
+
+/* ==== Chat fix (21 Dec, Samuel: "disorganized, input too compacted") ====
+   Root causes found live: (1) collapsing a side pane on desktop never hid
+   it — grid columns shrank but all three panes stayed, squeezing the
+   thread; (2) at 1280px the app sidebar + list + details left the thread
+   ~340px and the composer row (Attach + box + Send) crushed the typing
+   box to 108px wide; (3) header/collapse icons were 30px tap targets.
+   Fix: panes really hide, details start closed on narrower desktops,
+   collapse state is remembered, and the composer is a spacious two-row
+   card — full-width typing area, toolbar underneath. */
+.ws .chat{gap:12px;grid-template-columns:280px minmax(0,1fr) 288px;transition:grid-template-columns .25s ease}
+.ws .chat.no-left{grid-template-columns:minmax(0,1fr) 288px}
+.ws .chat.no-right{grid-template-columns:280px minmax(0,1fr)}
+.ws .chat.no-left.no-right{grid-template-columns:minmax(0,1fr)}
+.ws .chat.no-left .chat-left{display:none}
+.ws .chat.no-right .chat-right{display:none}
+.ws .chat .ib{width:40px;height:40px;flex:none}
+.ws .chat-head{gap:8px;padding:12px 14px;min-height:66px}
+.ws .chat-title b{font-size:16px}
+.ws .chat-toggle[aria-expanded=true]{background:var(--hv);border-color:var(--bh)}
+.ws .chat-row{min-height:56px;padding:11px 12px}
+.ws .chat-sec{margin:18px 14px 8px}
+.ws .chat-msgs{padding:20px 20px 12px;display:grid;gap:16px;align-content:start;position:relative}
+.ws .chat-newpill{position:sticky;bottom:8px;justify-self:center;z-index:3;height:36px;padding:0 16px;border-radius:9999px;border:1px solid var(--gb);background:var(--ac);color:var(--acink);font:inherit;font-size:13px;font-weight:500;cursor:pointer;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+/* spacious composer: typing area full width, actions in their own row */
+.ws .chat-composer{border-top:1px solid var(--gb);padding:12px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--gl)}
+.ws .chat-composer .cbox{border:1px solid var(--gb);border-radius:20px;background:var(--gh);padding:8px 8px 8px 14px;display:grid;gap:4px;transition:border-color .2s}
+.ws .chat-composer .cbox:focus-within{border-color:var(--ac)}
+.ws .chat-composer textarea{width:100%;min-height:52px;max-height:168px;resize:none;margin:0;padding:10px 6px 4px;line-height:1.5;font-size:15px;border:0;background:transparent;box-shadow:none}
+.ws .chat-composer textarea:focus{outline:none}
+.ws .chat-composer .tools{display:flex;align-items:center;gap:8px}
+.ws .chat-composer .attach{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:9999px;border:1px solid var(--gb);background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.ws .chat-composer .attach:hover{background:var(--hv)}
+.ws .chat-composer .hint{color:var(--mut);font-size:12px;margin-left:4px}
+.ws .chat-composer .send{margin-left:auto;display:inline-flex;align-items:center;gap:8px;height:44px;min-width:104px;justify-content:center;padding:0 20px;border-radius:9999px;border:1px solid var(--ac);background:var(--ac);color:var(--acink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.ws .chat-composer .send:disabled{opacity:.45;cursor:default}
+.ws .chat-composer .files{display:flex;gap:8px;flex-wrap:wrap;padding:2px 2px 0}
+.ws .chat-typing{padding:8px 22px 0;min-height:26px}
+@media (max-width:1180px){
+  .ws .chat{grid-template-columns:272px minmax(0,1fr)}
+  .ws .chat.no-left{grid-template-columns:minmax(0,1fr)}
+  .ws .chat .chat-right{position:fixed;top:16px;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));z-index:44}
+  .ws .chat.no-right .chat-right{display:none}
+}
+@media (max-width:860px){
+  .ws .chat,.ws .chat.no-left,.ws .chat.no-right,.ws .chat.no-left.no-right{grid-template-columns:minmax(0,1fr)}
+  /* phone panes follow the one-pane flow, whatever desktop collapse says */
+  .ws .chat[data-view=list] .chat-left{display:flex}
+  .ws .chat[data-view=thread] .chat-thread{display:flex}
+  .ws .chat[data-view=details] .chat-right{display:flex;position:static;width:auto;box-shadow:none}
+  .ws .chat-desk{display:none!important}
+  .ws .chat-head{padding:10px 12px;min-height:62px}
+  .ws .chat-msgs{padding:16px 14px 10px}
+  .ws .chat-composer{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+  .ws .chat-composer .hint{display:none}
+  .ws .chat-composer .attach{width:44px;padding:0;justify-content:center}
+  .ws .chat-composer .attach-label{display:none}
+  .ws .chat-composer .send{min-width:92px}
+  .ws .chat-composer textarea{min-height:50px;font-size:16px}
+}

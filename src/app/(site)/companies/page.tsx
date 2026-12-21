@@ -30,7 +30,7 @@ export default async function Companies() {
                 <p className="mut" style={{ fontSize: 17, lineHeight: 1.6, margin: '14px 0 0', maxWidth: 460 }}>{db.get(c.slug)?.public_description || c.blurb}</p>
                 <Link className="go" href={`/companies/${c.slug}`}>Visit company page <span>&rarr;</span></Link>
               </div>
-              <div className="art" aria-hidden="true" style={db.get(c.slug)?.public_image ? { padding: 0, overflow: 'hidden' } : undefined}>{db.get(c.slug)?.public_image ? <img src={db.get(c.slug)!.public_image!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', minHeight: 200 }} /> : <>
+              <div className="art" aria-hidden="true" style={db.get(c.slug)?.public_image ? { padding: 0, overflow: 'hidden' } : undefined}>{db.get(c.slug)?.public_image ? <img src={db.get(c.slug)!.public_image!} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#fff', padding: 12, boxSizing: 'border-box', minHeight: 200 }} /> : <>
                 <div style={bar(80, `var(${VARS[i]})`)} /><div style={bar(55, 'var(--bd2)')} /><div style={bar(68, 'var(--bd2)')} />
                 <span className="mono mut" style={{ fontSize: 11 }}>Company image or product screen</span></>}
               </div>

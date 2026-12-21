@@ -8,12 +8,12 @@ export type UptimeDay = { day: string; pct: number | null };
 const OPEN = new Set(['open', 'acknowledged', 'investigating', 'fixing', 'monitoring']);
 
 // Everything on the Super monitor, worked out from what projects have reported.
-export async function monitorData() {
+export async function monitorData(companyId?: string | null) {
   const supabase = await createClient();
   await supabase.rpc('monitor_sweep'); // opens "no signal" incidents, closes recovered ones, escalates unacknowledged ones
   const since = new Date(Date.now() - 90 * 86400000).toISOString();
   const [{ data: ps }, { data: cos }, { data: hr }, { data: inc }, { data: keys }, { data: chk }] = await Promise.all([
-    supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at').order('name').limit(200),
+    (companyId === undefined ? supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at') : companyId === null ? supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at').is('company_id', null) : supabase.from('monitor_projects').select('id, company_id, name, kind, interval_minutes, error_threshold, paused, last_seen_at, latency_ms, created_at, url, last_checked_at').eq('company_id', companyId)).order('name').limit(200),
     supabase.from('companies').select('id, name, accent'),
     supabase.from('monitor_hourly').select('project_id, hour, heartbeats, latency_sum, latency_n').gte('hour', since).limit(100000),
     supabase.from('monitor_incidents').select('id, project_id, title, severity, status, source, root_cause, opened_at, acknowledged_at, resolved_at, escalation_level').order('opened_at', { ascending: false }).limit(120),
@@ -34,7 +34,7 @@ export async function monitorData() {
     for (const h of (hr ?? []).filter((x) => x.project_id === p.id)) if (h.latency_n > 0) byHour.set(new Date(h.hour).getTime(), Math.round(Number(h.latency_sum) / h.latency_n));
     const spark = Array.from({ length: 24 }, (_, i) => byHour.get(Math.floor((now - (23 - i) * 3600000) / 3600000) * 3600000) ?? 0);
     const c = co.get(p.company_id as string);
-    return { id: p.id, companyId: p.company_id, company: (c?.name as string) ?? '', accent: (c?.accent as string) ?? 'var(--ac)', name: p.name, kind: p.kind, interval: p.interval_minutes, threshold: p.error_threshold, paused: p.paused, createdAt: p.created_at, lastSeen: p.last_seen_at, latency: p.latency_ms, health, spark, url: p.url ?? null, lastChecked: p.last_checked_at ?? null, up24: pct(p.id, 86400000), up30: pct(p.id, 30 * 86400000), keys: (keys ?? []).filter((k) => k.project_id === p.id) };
+    return { id: p.id, companyId: p.company_id, company: (c?.name as string) ?? 'ADITH HQ', accent: (c?.accent as string) ?? 'var(--ac)', name: p.name, kind: p.kind, interval: p.interval_minutes, threshold: p.error_threshold, paused: p.paused, createdAt: p.created_at, lastSeen: p.last_seen_at, latency: p.latency_ms, health, spark, url: p.url ?? null, lastChecked: p.last_checked_at ?? null, up24: pct(p.id, 86400000), up30: pct(p.id, 30 * 86400000), keys: (keys ?? []).filter((k) => k.project_id === p.id) };
   });
   const byId = new Map(projects.map((p) => [p.id, p]));
   const incidents: MIncident[] = (inc ?? []).flatMap((i) => { const p = byId.get(i.project_id as string); return p ? [{ id: i.id, projectId: p.id, project: p.name, company: p.company, accent: p.accent, title: i.title, severity: i.severity, status: i.status, source: i.source, rootCause: i.root_cause, openedAt: i.opened_at, ackAt: i.acknowledged_at, resolvedAt: i.resolved_at, level: i.escalation_level }] : []; });

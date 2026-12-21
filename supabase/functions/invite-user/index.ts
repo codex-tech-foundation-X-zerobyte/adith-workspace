@@ -5,7 +5,7 @@
 // sent or waited for. The link is a single-use Supabase recovery token.
 // Only HQ or that company's admin may call it. Existing account: access is added
 // and they sign in as usual (Forgot password if they need a new one).
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });

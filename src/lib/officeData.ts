@@ -7,7 +7,7 @@ export async function officeData(companyId?:string){
  const scope=(q:any)=>companyId?q.eq('company_id',companyId):q;
  const[{data:{user}},{data:companies},{data:people},{data:projects},{data:departments},{data:tasks},{data:presence},{data:reports},{data:decisions},{data:comments},{data:notifications},{data:deptPresence}]=await Promise.all([
   supabase.auth.getUser(),cq,supabase.rpc('office_people',{cid:companyId??null}),
-  scope(supabase.from('projects').select('id,name,company_id,status')).order('name').limit(500),
+  (companyId?scope(supabase.from('projects').select('id,name,company_id,status')):supabase.from('projects').select('id,name,company_id,status').eq('scope','general')).order('name').limit(500),
   scope(supabase.from('departments').select('id,name,company_id')).order('name').limit(500),
   scope(supabase.from('tasks').select('id,title,description,status,priority,assignee_id,due_date,company_id,project_id,department_id,created_at,completed_at')).order('due_date',{ascending:true,nullsFirst:false}).limit(1000),
   supabase.from('office_presence').select('user_id,company_id,department_id,status,focus,checked_in_at,planned_from,planned_until,last_seen_at').limit(500),
