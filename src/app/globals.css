@@ -989,8 +989,8 @@ input[type=date],input[type=time],input[type=datetime-local]{color-scheme:inheri
   .ws .chat-composer textarea{min-height:50px;font-size:16px}
 }
 
-/* ---- Tasks page: sticky search/view bar, grouped collapsible sections, compact cards ---- */
-.ws .tsk-bar{position:sticky;top:90px;z-index:4;padding:14px;display:grid;gap:10px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+/* ---- Tasks page: search/view bar (not sticky — Samuel 21 Dec), grouped collapsible sections, compact cards ---- */
+.ws .tsk-bar{position:static;padding:14px;display:grid;gap:10px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .ws .tsk-search{display:flex;gap:8px;align-items:center}
 .ws .tsk-search input{height:42px}
 .ws .tsk-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -1012,9 +1012,17 @@ input[type=date],input[type=time],input[type=datetime-local]{color-scheme:inheri
 .ws .tsk-open>summary{list-style:none;cursor:pointer;font-size:13px;color:var(--ac);padding:10px 0 0;min-height:32px}
 .ws .tsk-open>summary::-webkit-details-marker{display:none}
 .ws .tsk-pages{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:2px 4px 8px}
-@media (max-width:860px){.ws .tsk-bar{top:84px;padding:12px}.ws .tsk-search .pb{padding:0 16px}}
+@media (max-width:860px){.ws .tsk-bar{padding:12px}.ws .tsk-search .pb{padding:0 16px}}
 
 .ws .tsk-tabs .pill2{gap:6px}
 .ws .tsk-wrap{display:block;min-width:0}
 .ws .tsk-wrap>*+*{margin-top:16px}
 .ws .tsk-bar{background:var(--bg)}
+
+/* Typed text (Samuel 21 Dec): lists typed one by one show one by one. */
+.rt{min-width:0;overflow-wrap:anywhere}
+.rt>*:first-child{margin-top:0!important}
+.rt>*:last-child{margin-bottom:0!important}
+.rt .rt-list li::marker{color:var(--ac);font-weight:600}
+.rt code{font-family:'Geist Mono',ui-monospace,monospace;font-size:.92em;background:var(--gh);border:1px solid var(--gb);border-radius:6px;padding:1px 5px}
+.ws .tsk-clamp{white-space:pre-wrap;overflow-wrap:anywhere}

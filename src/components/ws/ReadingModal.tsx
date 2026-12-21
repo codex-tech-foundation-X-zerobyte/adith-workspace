@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { RichText } from '@/components/Markdown';
 import { createPortal } from 'react-dom';
 
 // Click a title to read the full record in an overlay. Close with the button,
@@ -33,7 +34,7 @@ export default function ReadingModal({ title, meta, body, status }: { title: str
               {status && <span className="chip" style={{ flex: 'none' }}>{status}</span>}
               <button type="button" className="pb" autoFocus onClick={() => setOpen(false)} aria-label="Close reading view" style={{ flex: 'none', height: 40, padding: '0 16px' }}>← Back</button>
             </div>
-            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.75, fontSize: 16, marginTop: 22 }}>{body}</div>
+            <div style={{ lineHeight: 1.75, fontSize: 16, marginTop: 22 }}><RichText text={body} /></div>
           </article>
         </div>, document.body)}
     </>

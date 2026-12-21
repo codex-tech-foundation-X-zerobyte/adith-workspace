@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { PageHead } from '@/components/ws/Bits';
@@ -23,7 +24,7 @@ export default async function HqProjectDetail({ params, searchParams }: {
       {sp.error && <p role="alert" style={{ color: 'var(--no)' }}>That did not work. Try again.</p>}
       <p><Link href="/hq/projects">Back to HQ projects</Link></p>
       <div className="gl cd" style={{ display: 'grid', gap: 14, marginBottom: 16 }}>
-        {project.description && <p style={{ margin: 0, lineHeight: 1.6 }}>{project.description}</p>}
+        {project.description && <div style={{ lineHeight: 1.6 }}><RichText text={project.description} /></div>}
         <form action={setHqProjectStatus.bind(null, id)} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <label>Status
             <select name="status" defaultValue={project.status} style={{ marginLeft: 8 }}>

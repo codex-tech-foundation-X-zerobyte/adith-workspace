@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { RichText } from '@/components/Markdown';
 import { when } from '@/lib/names';
 
 export default async function Inquiries() {
@@ -13,7 +14,7 @@ export default async function Inquiries() {
         <article key={r.id} className="t" style={{ marginTop: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><b style={{ fontWeight: 500 }}>{r.name}</b><span className="mut" style={{ fontSize: 13 }}>{when(r.created_at)}</span></div>
           <div className="mut" style={{ fontSize: 14 }}>About {title(r.templates)} · <a href={`mailto:${r.email}`} style={{ color: 'var(--ac)' }}>{r.email}</a></div>
-          {r.message && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '10px 0 0' }}>{r.message}</p>}
+          {r.message && <div style={{ margin: '10px 0 0' }}><RichText text={r.message} /></div>}
         </article>))}
     </>
   );

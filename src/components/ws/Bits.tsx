@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RichText } from '@/components/Markdown';
 
 // Page header used by every workspace view in the design: big title, one line of help, optional action on the right.
 export function PageHead({ title, sub, right }: { title: string; sub: string; right?: ReactNode }) {
@@ -12,7 +13,7 @@ export function StatRow({ stats }: { stats: { label: string; value: string | num
       {stats.map((x) => (
         <div key={x.label} className="gl cd"><div className="mut" style={{ fontSize: 13 }}>{x.label}</div>
           <div style={{ fontSize: 34, letterSpacing: '-.04em', marginTop: 10, color: x.color }}>{x.value}</div>
-          {x.note && <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{x.note}</div>}</div>))}
+          {x.note && <div className="mut" style={{ fontSize: 12, marginTop: 6 }}><RichText text={x.note} /></div>}</div>))}
     </div>
   );
 }

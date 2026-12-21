@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Progress, StatusTag } from '@/components/ProjectBits';
@@ -33,7 +34,7 @@ export default async function PortalHome({ params }: { params: Promise<{ slug: s
         <div className="grid">{ps.map((p) => (
           <div key={p.id} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><strong style={{ fontWeight: 500 }}>{p.name}</strong><StatusTag status={p.status} /></div>
-            {p.description && <p className="mut" style={{ fontSize: 14 }}>{p.description}</p>}
+            {p.description && <div className="mut" style={{ fontSize: 14 }}><RichText text={p.description} /></div>}
             <Progress done={p.tasks_done} total={p.tasks_total} />
           </div>))}</div>)}
       <h2 style={{ fontSize: 22, marginTop: 40 }}>Documents</h2>

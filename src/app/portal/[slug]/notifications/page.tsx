@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { RichText } from '@/components/Markdown';
 import { when } from '@/lib/names';
 import { openNotification } from '@/app/notifications-actions';
 
@@ -21,7 +22,7 @@ export default async function PortalNotifications({ params }: { params: Promise<
               <form action={openNotification.bind(null, n.id, n.href, `/portal/${slug}/notifications`)}>
                 <button type="submit" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', color: 'var(--ink)', cursor: 'pointer', font: 'inherit' }}>
                   <span style={{ fontWeight: n.read_at ? 400 : 600 }}>{n.title}</span>
-                  {n.body && <span className="mut" style={{ display: 'block', fontSize: 13 }}>{n.body}</span>}
+                  {n.body && <div className="mut" style={{ fontSize: 13 }}><RichText text={n.body} /></div>}
                 </button>
               </form>
             </td>

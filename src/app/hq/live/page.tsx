@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { RichText } from '@/components/Markdown';
 import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
 import LiveClock from '@/components/ws/LiveClock';
@@ -104,7 +105,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
         {(pending ?? []).length === 0 ? <p className="mut" style={{ fontSize: 14, margin: '10px 0 0' }}>No questions waiting.</p> : (pending ?? []).map((q) => (
           <div key={q.id} style={{ borderTop: '1px solid var(--gb)', padding: '12px 0', marginTop: 10 }}>
             <div className="mut" style={{ fontSize: 13 }}>{q.name} · {list.find((s) => s.id === q.stream_id)?.title ?? 'Stream'}</div>
-            <p style={{ margin: '6px 0 12px', overflowWrap: 'anywhere' }}>{q.body}</p>
+            <div style={{ margin: '6px 0 12px' }}><RichText text={q.body} /></div>
             <div style={{ display: 'flex', gap: 8 }}><form action={approveQuestion.bind(null, q.id)}><button className="pb pri" style={{ height: 34 }} type="submit">Show on page</button></form><form action={removeQuestion.bind(null, q.id)}><button className="pb" style={{ height: 34 }} type="submit">Remove</button></form></div></div>))}
       </div>
     </div>

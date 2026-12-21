@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { staffNames } from '@/lib/names';
@@ -128,7 +129,7 @@ export default async function Meetings({ params, searchParams }: { params: Promi
                 {sp.saved && <span style={{ color: 'var(--ac)', fontSize: 13 }}>Link reset. The old link no longer works.</span>}
               </div>)}
             <div className="mtg-sec"><h3>Agenda</h3></div>
-            <div className="mtg-panel" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.65 }}><span className={sel.agenda ? '' : 'mut'}>{sel.agenda ?? 'No agenda was set for this meeting.'}</span></div>
+            <div className="mtg-panel" style={{ lineHeight: 1.65 }}>{sel.agenda ? <RichText text={sel.agenda} /> : <span className="mut">No agenda was set for this meeting.</span>}</div>
             <MeetingDetail key={sel.id} slug={slug} meetingId={sel.id} initialNotes={sel.notes ?? ''}
               initialActions={(acts ?? []) as { id: string; title: string; assignee_id: string | null; due_date: string | null; done: boolean }[]}
               names={[...names.entries()]} />

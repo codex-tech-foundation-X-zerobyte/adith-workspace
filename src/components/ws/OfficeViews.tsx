@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { PageHead, StatRow } from './Bits';
 import Avatar from './Avatar';
 import { createTask, updateTask, commentTask, setPresence, submitDailyReport, createDecision, scheduleEvent, deleteDecision, deleteTask } from '@/app/office-actions';
@@ -43,7 +44,7 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
   </div>
   <form action={submitDailyReport.bind(null,path)} className="gl cd" style={grid}>
    <h3 style={{fontSize:20}}>Check out + daily report</h3><CompanySelect companies={d.companies}/>
-   <textarea name="accomplished" rows={3} placeholder="What did you accomplish today?" aria-label="Accomplished"/>
+   <textarea name="accomplished" rows={3} placeholder="What did you accomplish today? One item per line (- item)." aria-label="Accomplished"/>
    <textarea name="unfinished" rows={2} placeholder="What is unfinished?" aria-label="Unfinished"/>
    <textarea name="blockers" rows={2} placeholder="Blockers" aria-label="Blockers"/>
    <textarea name="tomorrow" rows={2} placeholder="Tomorrow plan" aria-label="Tomorrow"/>
@@ -63,7 +64,7 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
      const founder=(d.deptPresence as any[]).find((x:any)=>x.user_id===p.id)?.is_founder;
      return <div key={p.id+p.company_id} style={{border:`2px solid ${statusColor(st)}`,borderRadius:18,padding:16,background:'var(--gh)',minWidth:0}}>
      <div style={row}><Avatar name={p.name} url={p.avatarUrl} size={42} presence={st} /><div style={{flex:1,minWidth:0}}><b style={{display:'block',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</b><span className="mut" style={{fontSize:12}}>{p.company_name??'ADITH HQ'} · {p.role.replaceAll('_',' ')}{founder?' · founder, exempt':''}</span></div><span className="chip" style={{color:statusColor(st)}}>{statusLabel(st)}</span></div>
-     <p className="mut" style={{fontSize:13,lineHeight:1.5}}>{pr?.focus||'No focus written yet.'}</p>
+     {pr?.focus?<div className="mut" style={{fontSize:13,lineHeight:1.5}}><RichText text={pr.focus}/></div>:<p className="mut" style={{fontSize:13,lineHeight:1.5}}>No focus written yet.</p>}
      <div className="mut" style={{fontSize:12}}>{open} open task{open===1?'':'s'}
       {pr?.planned_from&&pr?.planned_until&&st!=='offline'?` · staying ${time(pr.planned_from)} – ${time(pr.planned_until)}`
        :pr?.checked_in_at&&st!=='offline'?` · checked in ${time(pr.checked_in_at)}`:''}</div>
@@ -73,7 +74,7 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
   </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
   {d.reports.slice(0,30).map((r:any)=><article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}><b>{personName(d.people,r.user_id)}</b> <span className="mut">· {companyName(d.companies,r.company_id)}{r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · {r.report_date}{r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}{r.checked_out_at?' · checked out':''}</span>
-  {r.focus&&<p><span className="mut">Focus:</span> {r.focus}</p>}{r.accomplished&&<p><span className="mut">Done:</span> {r.accomplished}</p>}{r.unfinished&&<p><span className="mut">Unfinished:</span> {r.unfinished}</p>}{r.blockers&&<p><span className="mut">Blockers:</span> {r.blockers}</p>}{r.tomorrow&&<p><span className="mut">Tomorrow:</span> {r.tomorrow}</p>}</article>)}
+  {[['Focus',r.focus],['Done',r.accomplished],['Unfinished',r.unfinished],['Blockers',r.blockers],['Tomorrow',r.tomorrow]].filter(([,v]:any)=>v).map(([k,v]:any)=><div key={k} style={{marginTop:8,fontSize:14,lineHeight:1.6}}><span className="mut">{k}:</span><RichText text={v}/></div>)}</article>)}
   {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
  </>;
 }
@@ -147,12 +148,12 @@ export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:
    {t.description&&<p className="mut tsk-clamp" style={{fontSize:13.5,lineHeight:1.55,margin:'8px 0 0'}}>{t.description}</p>}
    <details className="tsk-open"><summary>Open task</summary>
     <div style={{...grid,gap:10,paddingTop:12}}>
-     {t.description&&<p style={{fontSize:14,lineHeight:1.65,margin:0,whiteSpace:'pre-wrap'}}>{t.description}</p>}
+     {t.description&&<div style={{fontSize:14,lineHeight:1.65}}><RichText text={t.description}/></div>}
      <form action={updateTask.bind(null,path,t.id)} style={row}>
       <select name="status" defaultValue={t.status} aria-label="Status"><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></select>
       <input name="due_date" type="date" defaultValue={t.due_date??''} aria-label="Due date" style={{width:170}}/>
       <button className="pb">Update</button></form>
-     {comments.slice(0,5).reverse().map((c:any)=><p key={c.id} className="mut" style={{fontSize:13,margin:0}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b> {c.body}</p>)}
+     {comments.slice(0,5).reverse().map((c:any)=><div key={c.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b><RichText text={c.body}/></div>)}
      <form action={commentTask.bind(null,path,t.id)} style={row}><input name="body" required placeholder="Add documented update" aria-label="Comment" style={{flex:1,minWidth:180}}/><button className="pb">Comment</button></form>
      <ConfirmDelete action={deleteTask.bind(null,path,t.id)} what={`task “${t.title}”`}/>
     </div></details>
@@ -190,7 +191,7 @@ export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:
   <summary><span><b style={{fontSize:17}}>Assign task</b> <span className="mut" style={{fontSize:13}}>— owner, company, priority, deadline</span></span><span className="chip">New</span></summary>
   <form action={createTask.bind(null,path)} style={{...grid,paddingTop:16}}>
    <input name="title" required maxLength={200} placeholder="Task title" aria-label="Task title"/>
-   <textarea name="description" rows={2} placeholder="Full instruction / deliverable" aria-label="Description"/>
+   <textarea name="description" rows={2} placeholder="Full instruction / deliverable — list items one per line, e.g. - first, - second" aria-label="Description"/>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(200px,100%),1fr))',gap:10}}>
     <CompanySelect companies={d.companies}/><PeopleSelect people={d.people}/>
     <select name="project_id" aria-label="Project" style={{width:'100%'}}><option value="">No project</option>{d.projects.map((p:any)=><option key={p.id} value={p.id}>{p.name} · {companyName(d.companies,p.company_id)}</option>)}</select>
@@ -209,7 +210,7 @@ export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:
  </details>
  {d.notifications.length>0&&<details className="gl cd tsk-fold">
   <summary><span><b style={{fontSize:17}}>Notifications</b></span><span className="chip">{d.notifications.length}</span></summary>
-  <div style={{paddingTop:8}}>{d.notifications.slice(0,5).map((n:any)=><p key={n.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{n.title}</b> — {n.body}</p>)}</div>
+  <div style={{paddingTop:8}}>{d.notifications.slice(0,5).map((n:any)=><div key={n.id} className="mut" style={{fontSize:13,marginTop:8}}><b style={{color:'var(--ink)'}}>{n.title}</b>{n.body&&<RichText text={n.body}/>}</div>)}</div>
  </details>}
  <p className="mut" style={{fontSize:13,margin:'2px 8px 0'}} role="status">
   {filtered.length===0?'No tasks match.':`Showing ${(page-1)*PAGE+1}–${Math.min(page*PAGE,filtered.length)} of ${filtered.length} ${view==='all'?'tasks':views.find(v=>v[0]===view)?.[1].toLowerCase()+' tasks'}, grouped by ${groups.find(g=>g[0]===group)?.[1].toLowerCase()}. Overdue first, then earliest due.`}
@@ -236,11 +237,11 @@ export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;err
  <Notice sp={sp}/>
  <form action={createDecision.bind(null,path)} className="gl cd stg" style={grid}><h3 style={{fontSize:20}}>Document a decision</h3>
  <CompanySelect companies={d.companies}/><input name="title" required maxLength={200} placeholder="Decision title" aria-label="Title"/>
- <textarea name="body" required rows={6} placeholder="What was decided, why, who owns it, deadline, and what happens next." aria-label="Decision body"/>
+ <textarea name="body" required rows={6} placeholder="What was decided, why, who owns it, deadline, and what happens next. List items one per line (- item)." aria-label="Decision body"/>
  <button className="pb pri" style={{justifySelf:'start'}}>Save decision</button></form>
  <div style={grid} className="stg">{d.decisions.map((x:any)=><article key={x.id} className="gl cd"><div style={row}><ReadingModal title={x.title} status={x.status} meta={`${companyName(d.companies,x.company_id)} · ${personName(d.people,x.created_by)} · ${new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}`} body={x.body}/><span className="chip">{x.status}</span></div>
  <p className="mut" style={{fontSize:12}}>{companyName(d.companies,x.company_id)} · {personName(d.people,x.created_by)} · {new Date(x.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
- <p className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{x.body}</p><ConfirmDelete action={deleteDecision.bind(null,path,x.id)} what={`decision “${x.title}”`}/></article>)}
+ <div className="mut" style={{lineHeight:1.6,fontSize:14,display:'-webkit-box',WebkitLineClamp:3,WebkitBoxOrient:'vertical',overflow:'hidden',whiteSpace:'pre-wrap'}}>{x.body}</div><ConfirmDelete action={deleteDecision.bind(null,path,x.id)} what={`decision “${x.title}”`}/></article>)}
  {d.decisions.length===0&&<div className="gl cd mut">No decisions documented yet.</div>}</div></>;
 }
 

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { PageHead, StatRow, Ring } from './Bits';
 import Avatar from './Avatar';
 import type { StaffProfile } from '@/lib/staffProfile';
@@ -48,7 +49,7 @@ export default function StaffProfileView({ p, back, children }: { p: StaffProfil
             <span style={{ display: 'grid', placeItems: 'center' }}><Avatar name={p.name} url={p.avatarUrl} size={72} /></span>
             <div style={{ fontSize: 20, marginTop: 12 }}>{p.name}</div>
             <div className="mut" style={{ fontSize: 13 }}>{p.workerId ? `${p.workerId} · ` : ''}{p.email}</div>
-            {p.bio && <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0' }}>{p.bio}</p>}
+            {p.bio && <div className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0' }}><RichText text={p.bio} /></div>}
           </div>
           <div className="gl cd" style={{ textAlign: 'center' }}>
             <div className="mono mut">Workload</div>
@@ -61,11 +62,11 @@ export default function StaffProfileView({ p, back, children }: { p: StaffProfil
               {[['Role', LABEL[p.role] ?? p.role], ['Company', p.company], ['Departments', p.departments.join(', ') || 'None'], ['Status', p.presence], ...(p.focus ? [['Focus', p.focus]] : []), ...(p.location ? [['Location', p.location]] : []), ...(p.phone ? [['Phone', p.phone]] : []), ['Daily reports (30 days)', String(p.attendance.reports30)], ['On the team since', since]].map(([k, v]) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><dt className="mut">{k}</dt><dd style={{ margin: 0 }}>{v}</dd></div>)}
             </dl>
           </div>
-          {(p.bio || p.skills) && <div className="gl cd"><div className="mono mut">About</div>{p.bio && <p style={{ fontSize: 14, lineHeight: 1.6 }}>{p.bio}</p>}{p.skills && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{p.skills.split(',').map((x) => x.trim()).filter(Boolean).map((x) => <span key={x} className="chip">{x}</span>)}</div>}</div>}
+          {(p.bio || p.skills) && <div className="gl cd"><div className="mono mut">About</div>{p.bio && <div style={{ fontSize: 14, lineHeight: 1.6 }}><RichText text={p.bio} /></div>}{p.skills && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{p.skills.split(',').map((x) => x.trim()).filter(Boolean).map((x) => <span key={x} className="chip">{x}</span>)}</div>}</div>}
           {p.projects.length > 0 && <div className="gl cd"><div className="mono mut">Projects</div><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>{p.projects.map((x) => <span key={x} className="chip">{x}</span>)}</div></div>}
           <div className="gl cd"><div className="mono mut">Achievements</div>
             {p.achievements.length === 0 && <p className="mut" style={{ fontSize: 14 }}>No achievements recorded yet.</p>}
-            {p.achievements.map((a) => <div key={a.id} style={{ marginTop: 12 }}><div style={{ fontSize: 15 }}>{a.title}</div>{a.description && <div className="mut" style={{ fontSize: 13, marginTop: 2 }}>{a.description}</div>}<div className="mut" style={{ fontSize: 12, marginTop: 2 }}>{new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(a.awardedAt))}</div></div>)}
+            {p.achievements.map((a) => <div key={a.id} style={{ marginTop: 12 }}><div style={{ fontSize: 15 }}>{a.title}</div>{a.description && <div className="mut" style={{ fontSize: 13, marginTop: 2 }}><RichText text={a.description} /></div>}<div className="mut" style={{ fontSize: 12, marginTop: 2 }}>{new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(a.awardedAt))}</div></div>)}
           </div>
         </div>
       </div>

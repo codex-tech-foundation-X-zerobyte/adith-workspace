@@ -1,4 +1,5 @@
 import { PageHead, Ring } from './Bits';
+import { RichText } from '@/components/Markdown';
 import { when } from '@/lib/names';
 
 export type ApprovalRow = { id: string; title: string; status: string; company: string; accent: string; by: string; at: string; slug: string; canDecide: boolean; mine: boolean; details?: string | null; note?: string | null };
@@ -20,8 +21,8 @@ export default function ApprovalsView({ rows, sub, approve, reject, withdraw, ch
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                 <div style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{a.title}</div>
                 <div className="mut" style={{ fontSize: 13, marginTop: 4, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><i className="dot" style={{ background: a.accent }} />{a.company} &middot; {a.by} &middot; {when(a.at)}</div>
-                {a.details && <div className="mut" style={{ fontSize: 13, marginTop: 6, overflowWrap: 'anywhere' }}>{a.details}</div>}
-                {a.note && a.status !== 'pending' && <div className="mut" style={{ fontSize: 13, marginTop: 6 }}>&ldquo;{a.note}&rdquo;</div>}
+                {a.details && <div className="mut" style={{ fontSize: 13, marginTop: 6 }}><RichText text={a.details} /></div>}
+                {a.note && a.status !== 'pending' && <div className="mut" style={{ fontSize: 13, marginTop: 6 }}><RichText text={a.note} /></div>}
               </div>
               {a.status === 'pending' && a.canDecide && (
                 <div style={{ display: 'flex', gap: 8 }}>

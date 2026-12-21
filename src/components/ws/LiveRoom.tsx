@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RichText } from '@/components/Markdown';
 import { createBrowserClient } from '@supabase/ssr';
 import { endSession, inviteClientToSession, removeClientFromSession } from '@/app/hq/presentations/actions';
 
@@ -88,7 +89,7 @@ export default function LiveRoom({ id, title, presenterName, isPresenter, me, in
             {!live && <div className="mut" style={{ fontSize: 12 }}>Live updates need the real database connection.</div>}
             {live && people.filter((p) => p !== presenterName).length === 0 && <div className="mut" style={{ fontSize: 13 }}>No one else has joined yet.</div>}
           </div></div>
-        {isPresenter && <div className="gl cd"><div className="mono mut" style={{ marginBottom: 10 }}>Presenter notes</div><p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{st.tab === 'slides' ? notes[Math.min(st.n, last)] || 'No notes for this slide.' : 'Notes show here while you are on Slides.'}</p></div>}
+        {isPresenter && <div className="gl cd"><div className="mono mut" style={{ marginBottom: 10 }}>Presenter notes</div><div className="mut" style={{ fontSize: 14, lineHeight: 1.6 }}>{st.tab === 'slides' ? (notes[Math.min(st.n, last)] ? <RichText text={notes[Math.min(st.n, last)]} /> : 'No notes for this slide.') : 'Notes show here while you are on Slides.'}</div></div>}
         <div className="gl cd"><div className="mono mut" style={{ marginBottom: 10 }}>Questions</div>
           <div style={{ display: 'grid', gap: 8, fontSize: 14 }}>
             {questions.map((q, i) => <div key={i}><b style={{ fontWeight: 500 }}>{q.name}</b><div className="mut" style={{ fontSize: 13 }}>{q.text}</div></div>)}

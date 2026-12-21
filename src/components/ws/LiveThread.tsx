@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RichText } from '@/components/Markdown';
 import { browserClient } from '@/lib/supabase/browser';
 import Avatar from './Avatar';
 
@@ -21,13 +22,6 @@ const dayLabel = (iso: string) => {
   if (same(d, yday)) return 'Yesterday';
   return new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 };
-
-// Turns web addresses in a message into links (and nothing else: message text is never treated as markup).
-function Text({ body }: { body: string }) {
-  return <>{body.split(/(https?:\/\/[^\s]+)/g).map((part, i) => /^https?:\/\//.test(part)
-    ? <a key={i} href={part} target={/\/meet\/[0-9a-f-]+$/i.test(part) ? undefined : '_blank'} rel="noopener noreferrer" style={{ textDecoration: 'underline', overflowWrap: 'anywhere' }}>{part}</a>
-    : <span key={i}>{part}</span>)}</>;
-}
 
 // One attached file. Files are private: each click asks for a short-lived link, so only people in the conversation can open them.
 function Files({ list, mine }: { list: Attachment[]; mine: boolean }) {
@@ -242,7 +236,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
                   : <span style={{ width: 32, flex: 'none' }} aria-hidden="true" />}
                 <div className="col">
                   {!grouped && <div className="chat-meta">{who} · {clock(m.created_at)}</div>}
-                  {m.body && <div className="chat-bub"><Text body={m.body} /></div>}
+                  {m.body && <div className="chat-bub"><RichText text={m.body} /></div>}
                   {(m.attachments?.length ?? 0) > 0 && <Files list={m.attachments!} mine={mine} />}
                   {(reacts.length > 0 || canPost) && (
                     <div className="chat-react">

@@ -1,5 +1,6 @@
 'use client';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { RichText } from '@/components/Markdown';
 import { DisconnectReason, Room, RoomEvent, ScreenSharePresets, Track, VideoPresets, type Participant } from 'livekit-client';
 import { canPickSpeaker, describeMediaError, getLocalMedia, listDevices, stopStream, type Devices } from '@/lib/rtc';
 import Link from 'next/link';
@@ -106,7 +107,7 @@ const ChatPanel = memo(function ChatPanel({ chat, onSend }: { chat: Chat[]; onSe
     <>
       <div role="log" aria-live="polite" style={{ overflowY: 'auto', padding: 14, flex: 1, display: 'grid', gap: 10, alignContent: 'start' }}>
         {chat.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>Messages here are seen by everyone in the meeting and are not saved.</p>}
-        {chat.map((c) => <div key={c.id} style={{ justifySelf: c.mine ? 'end' : 'start', maxWidth: '90%' }}><div className="mut" style={{ fontSize: 11, marginBottom: 3 }}>{c.from}</div><div style={{ padding: '8px 12px', borderRadius: 12, fontSize: 14, background: c.mine ? 'var(--ac)' : 'var(--gh)', color: c.mine ? 'var(--acink)' : 'inherit', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{c.text}</div></div>)}
+        {chat.map((c) => <div key={c.id} style={{ justifySelf: c.mine ? 'end' : 'start', maxWidth: '90%' }}><div className="mut" style={{ fontSize: 11, marginBottom: 3 }}>{c.from}</div><div style={{ padding: '8px 12px', borderRadius: 12, fontSize: 14, background: c.mine ? 'var(--ac)' : 'var(--gh)', color: c.mine ? 'var(--acink)' : 'inherit', overflowWrap: 'anywhere' }}><RichText text={c.text} /></div></div>)}
       </div>
       <form onSubmit={submit} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--mtg-bd)' }}><label htmlFor="mc" className="sr">Message</label><input id="mc" className="in" style={{ flex: 1, height: 40 }} value={msg} maxLength={500} onChange={(e) => setMsg(e.target.value)} placeholder="Message everyone" autoComplete="off" /><button className="pb pri" style={{ height: 40 }} type="submit" disabled={!msg.trim()}>Send</button></form>
     </>);

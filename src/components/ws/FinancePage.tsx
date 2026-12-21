@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { createClient } from '@/lib/supabase/server';
 import { PageHead, StatRow, Ring } from './Bits';
 import { when } from '@/lib/names';
@@ -106,14 +107,14 @@ async function Requests({ base, d, sel, filter, todo }: { base: string; d: Await
       {r && (
         <div className="gl cd" style={{ padding: 26 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><div><div className="mono mut">{r.company}{r.dept ? ` · ${r.dept}` : ''} · {r.category}</div><h3 style={{ fontSize: 26, margin: '8px 0 4px' }}>{r.title}</h3><div className="mut" style={{ fontSize: 13 }}>From {r.requester} · {when(r.createdAt)}{r.neededBy ? ` · needed by ${r.neededBy}` : ''}{r.vendor ? ` · ${r.vendor}` : ''}</div></div><div style={{ fontSize: 28 }}>{money(r.amount, currency)}</div></div>
-          {r.details && <p className="mut" style={{ fontSize: 15, lineHeight: 1.7, margin: '16px 0 0', whiteSpace: 'pre-wrap' }}>{r.details}</p>}
+          {r.details && <div className="mut" style={{ fontSize: 15, lineHeight: 1.7, margin: '16px 0 0' }}><RichText text={r.details} /></div>}
           {reached(r.status) !== undefined ? (
             <ol style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, listStyle: 'none', padding: 0, margin: '24px 0 0' }} aria-label="Progress">
               {STEPS.map((s, i) => { const n = reached(r.status), state = i < n ? 'done' : i === n ? 'now' : 'next'; return <li key={s} style={{ fontSize: 12 }}><div style={{ height: 5, borderRadius: 9999, background: state === 'next' ? 'var(--tx)' : 'var(--ac)', opacity: state === 'now' ? .5 : 1 }} /><div style={{ marginTop: 6, color: state === 'next' ? 'var(--mut)' : 'var(--ink)' }}>{state === 'done' ? '✓ ' : ''}{STEP_LABEL[i]}</div></li>; })}
             </ol>) : <div style={{ marginTop: 18 }}><span className="chip" style={{ color: r.status === 'rejected' ? 'var(--no)' : '#F5B544' }}>{STATUS_LABEL[r.status]}</span></div>}
           <div className="mut" style={{ fontSize: 13, marginTop: 12 }}>{STATUS_LABEL[r.status]}{r.paymentRef ? ` · reference ${r.paymentRef}` : ''}{r.paidAmount != null ? ` · paid ${money(r.paidAmount, currency)}` : ''}{r.variance ? ` · difference: ${r.variance}` : ''}</div>
           {bud && (() => { const u = bud.paid + bud.reconciled + bud.pending + bud.approved, left = bud.amount - u; return <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: 'var(--gh)', border: '1px solid var(--gb)', fontSize: 14 }}><div className="mono mut" style={{ marginBottom: 6 }}>Budget impact</div>{bud.name}: {money(u, currency)} of {money(bud.amount, currency)} used or committed (this request included while it is open). {left < 0 ? <b style={{ color: 'var(--no)' }}>Over budget by {money(-left, currency)}.</b> : <>{money(left, currency)} left.</>}</div>; })()}
-          {trail.length > 0 && <div style={{ marginTop: 22 }}><div className="mono mut" style={{ marginBottom: 8 }}>Review trail</div>{trail.map((t) => <div key={t.id} style={{ padding: '9px 0', borderTop: '1px solid var(--gb)', fontSize: 14 }}>{t.reviewer} {t.decision} the {t.step === 'final' ? 'main admin' : t.step} step{t.covering ? ' (covering for the department)' : ''}<span className="mut" style={{ fontSize: 12 }}> · {when(t.at)}{t.version !== r.version ? ' · earlier version' : ''}</span>{t.note && <div className="mut" style={{ fontSize: 13 }}>“{t.note}”</div>}</div>)}</div>}
+          {trail.length > 0 && <div style={{ marginTop: 22 }}><div className="mono mut" style={{ marginBottom: 8 }}>Review trail</div>{trail.map((t) => <div key={t.id} style={{ padding: '9px 0', borderTop: '1px solid var(--gb)', fontSize: 14 }}>{t.reviewer} {t.decision} the {t.step === 'final' ? 'main admin' : t.step} step{t.covering ? ' (covering for the department)' : ''}<span className="mut" style={{ fontSize: 12 }}> · {when(t.at)}{t.version !== r.version ? ' · earlier version' : ''}</span>{t.note && <div className="mut" style={{ fontSize: 13 }}><RichText text={t.note} /></div>}</div>)}</div>}
           {step && (
             <form style={{ display: 'grid', gap: 10, marginTop: 22, maxWidth: 560 }}><div className="mono mut">Your review ({step === 'final' ? 'main admin' : step})</div>
               <textarea name="note" rows={2} maxLength={1000} placeholder="Note (needed if you send it back or reject)" aria-label="Review note" />

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RichText } from '@/components/Markdown';
 import { PageHead, initials } from '@/components/ws/Bits';
 import { inboxItems, ago, type InboxKind } from '@/lib/inboxData';
 import { decideFromInbox } from './actions';
@@ -41,7 +42,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
             </div>
             <h3 style={{ fontSize: 26, margin: '18px 0 8px' }}>{sel.title}</h3>
             <div className="mut" style={{ fontSize: 14 }}>From {sel.from}{sel.email ? ` (${sel.email})` : ''} · {sel.company}</div>
-            <p className="mut" style={{ fontSize: 16, lineHeight: 1.7, margin: '22px 0 28px', whiteSpace: 'pre-wrap' }}>{sel.body}</p>
+            <div className="mut" style={{ fontSize: 16, lineHeight: 1.7, margin: '22px 0 28px' }}><RichText text={sel.body} /></div>
             {sel.extra && <p className="mut" style={{ fontSize: 14, margin: '-10px 0 24px' }}>{sel.extra}</p>}
             {sel.kind === 'Approval' && sel.status === 'pending' && sel.approvalId && (
               <form style={{ display: 'grid', gap: 12 }}>

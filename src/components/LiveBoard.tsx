@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { RichText } from '@/components/Markdown';
 import LocalTime from '@/components/LocalTime';
 import { askQuestion } from '@/app/(site)/live/actions';
 
@@ -39,7 +40,7 @@ export default function LiveBoard({ streams, questions }: { streams: Stream[]; q
             <div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}><span className="chip" style={{ color: 'var(--ac)' }}>Group</span>{live && cur.scene && <span className="chip mut">Now showing: {cur.scene}</span>}<span className="chip mut">{live ? 'Live now' : cur.scheduled_at ? <LocalTime iso={cur.scheduled_at} /> : ended ? 'Replay' : 'Time to be announced'}</span></div>
               <h2 style={{ fontSize: 32, lineHeight: 1.15 }}>{cur.title}</h2>
-              {cur.description && <p className="mut" style={{ fontSize: 16, lineHeight: 1.6, margin: '12px 0 0', maxWidth: 640 }}>{cur.description}</p>}
+              {cur.description && <div className="mut" style={{ fontSize: 16, lineHeight: 1.6, margin: '12px 0 0', maxWidth: 640 }}><RichText text={cur.description} /></div>}
             </div>
             {cur.status === 'scheduled' && cur.scheduled_at && <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><a className="pb pri" download="adith-live.ics" href={ics(cur)}>Add to calendar</a></div>}
           </>}
@@ -47,7 +48,7 @@ export default function LiveBoard({ streams, questions }: { streams: Stream[]; q
         <div style={{ border: '1px solid var(--bd)', borderRadius: 16, background: 'var(--card)', display: 'flex', flexDirection: 'column', height: 420 }}>
           <div className="mono" style={{ padding: '16px 18px', borderBottom: '1px solid var(--bd)' }}>Questions</div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px', display: 'grid', gap: 12, alignContent: 'start' }}>
-            {qs.map((m) => <div key={m.id}><div className="mono mut" style={{ fontSize: 10 }}>{m.name}</div><div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3 }}>{m.body}</div></div>)}
+            {qs.map((m) => <div key={m.id}><div className="mono mut" style={{ fontSize: 10 }}>{m.name}</div><div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3 }}><RichText text={m.body} /></div></div>)}
             {qs.length === 0 && <div className="mut" style={{ fontSize: 14 }}>Questions approved by the team appear here.</div>}
             {note && <div role="status" style={{ fontSize: 13, color: 'var(--ac)' }}>{note}</div>}
           </div>

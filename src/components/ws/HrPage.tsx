@@ -1,4 +1,5 @@
 import { PageHead, StatRow, initials } from './Bits';
+import { RichText } from '@/components/Markdown';
 import { loadHr, STAGES, STAGE_LABEL, LEAVE_TYPES, type Leave } from '@/lib/hrData';
 import { requestLeave, cancelLeave, decideLeave, startOnboarding, setTask, setStage, addHrOfficer, removeHrOfficer, liftBlock } from '@/app/hr-actions';
 
@@ -65,7 +66,7 @@ export default async function HrPage({ base, companyId, sp }: { base: string; co
         <div style={{ display: 'grid', marginTop: 12 }}>
           {pending.map((l) => <div key={l.id} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '14px 0', borderTop: '1px solid var(--gb)', flexWrap: 'wrap' }}>
             <span className="av">{initials(l.who)}</span>
-            <span style={{ flex: '1 1 180px', fontSize: 15 }}>{l.who} <span className="mut">· {LEAVE_TYPES[l.type]} · {l.company}</span>{l.note && <span className="mut" style={{ display: 'block', fontSize: 13 }}>{l.note}</span>}</span>
+            <span style={{ flex: '1 1 180px', fontSize: 15 }}>{l.who} <span className="mut">· {LEAVE_TYPES[l.type]} · {l.company}</span>{l.note && <span className="mut" style={{ display: 'block', fontSize: 13 }}><RichText text={l.note} /></span>}</span>
             <span className="mut" style={{ fontSize: 14 }}>{range(l)} · {days(l)} {days(l) === 1 ? 'day' : 'days'}</span>
             <form action={decideLeave.bind(null, base, l.id, 'approved')}><button className="pb pri" style={{ height: 34 }} type="submit">Approve</button></form>
             <details><summary className="pb" style={{ height: 34 }}>Refuse</summary>
@@ -93,8 +94,8 @@ export default async function HrPage({ base, companyId, sp }: { base: string; co
               {v.flag && <span className="chip" style={{ color: 'var(--warn)' }}>Check: look-alike of a blocked applicant</span>}
             </summary>
             {v.breakdown && <p className="mut" style={{ fontSize: 13, margin: '10px 0 0' }}>{Object.entries(v.breakdown).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(' · ')}</p>}
-            {v.summary && <p style={{ fontSize: 14, margin: '8px 0 0' }}>{v.summary}</p>}
-            <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>{v.transcript.map((t, i) => <div key={i} style={{ fontSize: 14, lineHeight: 1.5, padding: '8px 12px', borderRadius: 12, background: t.role === 'user' ? 'var(--gh)' : 'transparent', border: '1px solid var(--gb)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><span className="mono mut" style={{ fontSize: 11 }}>{t.role === 'user' ? 'APPLICANT' : 'AI INTERVIEWER'}</span><br />{t.text}</div>)}</div>
+            {v.summary && <div style={{ fontSize: 14, margin: '8px 0 0' }}><RichText text={v.summary} /></div>}
+            <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>{v.transcript.map((t, i) => <div key={i} style={{ fontSize: 14, lineHeight: 1.5, padding: '8px 12px', borderRadius: 12, background: t.role === 'user' ? 'var(--gh)' : 'transparent', border: '1px solid var(--gb)', overflowWrap: 'anywhere' }}><span className="mono mut" style={{ fontSize: 11 }}>{t.role === 'user' ? 'APPLICANT' : 'AI INTERVIEWER'}</span><RichText text={t.text} /></div>)}</div>
           </details>)}
           {d.interviews.length === 0 && <p className="mut" style={{ fontSize: 14, margin: '10px 0 0' }}>No interviews yet.</p>}</div>
         {d.blocks.length > 0 && <><h3 style={{ fontSize: 17, marginTop: 24 }}>Blocked applicants</h3>
