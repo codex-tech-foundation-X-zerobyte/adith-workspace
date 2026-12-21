@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'ADITH',
     description: 'Advancing Digital Innovation Through Humanity. One workspace for every company in the group.',
     id: '/',
-    start_url: '/',
+    start_url: '/workspace',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
