@@ -78,44 +78,157 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
  </>;
 }
 
-export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
+export function TasksView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string;q?:string;view?:string;group?:string;company?:string;owner?:string;priority?:string;page?:string}}){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
  const open=d.tasks.filter((t:any)=>t.status!=='done'),overdue=open.filter((t:any)=>t.due_date&&t.due_date<today);
  const seen=new Map<string,Person>();d.people.forEach(p=>{if(!seen.has(p.id))seen.set(p.id,p)});
- const workload=[...seen.values()].map(p=>({p,open:open.filter((t:any)=>t.assignee_id===p.id).length,over:overdue.filter((t:any)=>t.assignee_id===p.id).length,done:d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status==='done').length})).sort((a,b)=>b.open-a.open);
- return <><PageHead title="Tasks and workload" sub="Every task gets an owner, company, priority and deadline. No owner, no deadline, no record means it does not exist."/>
+ const workload=[...seen.values()].map(p=>({p,open:open.filter((t:any)=>t.assignee_id===p.id).length,over:overdue.filter((t:any)=>t.assignee_id===p.id).length,done:d.tasks.filter((t:any)=>t.assignee_id===p.id&&t.status==='done').length})).sort((a,b)=>b.open-a.open||b.over-a.over);
+ const views=[['open','Open',open.length],['mine','Mine',open.filter((t:any)=>t.assignee_id===d.user?.id).length],['overdue','Overdue',overdue.length],['todo','To do',d.tasks.filter((t:any)=>t.status==='todo').length],['doing','Doing',d.tasks.filter((t:any)=>t.status==='doing').length],['done','Done',d.tasks.filter((t:any)=>t.status==='done').length],['all','All',d.tasks.length]] as const;
+ const view=views.some(v=>v[0]===sp.view)?sp.view!:'open';
+ const groups=[['status','Status'],['due','Due date'],['owner','Owner'],['company','Company'],['project','Project'],['priority','Priority']] as const;
+ const group=groups.some(g=>g[0]===sp.group)?sp.group!:'status';
+ const q=(sp.q??'').trim().toLowerCase();
+ const projName=(id:string|null)=>d.projects.find((p:any)=>p.id===id)?.name;
+ const deptName=(id:string|null)=>d.departments.find((x:any)=>x.id===id)?.name;
+ const inView=(t:any)=>view==='all'?true:view==='open'?t.status!=='done':view==='mine'?t.assignee_id===d.user?.id&&t.status!=='done':view==='overdue'?t.status!=='done'&&t.due_date&&t.due_date<today:t.status===view;
+ const filtered=d.tasks.filter((t:any)=>inView(t)
+  &&(!sp.company||t.company_id===sp.company)
+  &&(!sp.owner||(sp.owner==='none'?!t.assignee_id:t.assignee_id===sp.owner))
+  &&(!sp.priority||t.priority===sp.priority)
+  &&(!q||[t.title,t.description,personName(d.people,t.assignee_id),companyName(d.companies,t.company_id),projName(t.project_id),deptName(t.department_id),t.priority,t.status].filter(Boolean).join(' ').toLowerCase().includes(q)))
+  .sort((a:any,b:any)=>{const ao=a.status!=='done'&&a.due_date&&a.due_date<today?0:1,bo=b.status!=='done'&&b.due_date&&b.due_date<today?0:1;
+   if(ao!==bo)return ao-bo;
+   const ad=a.due_date??'9999',bd=b.due_date??'9999';if(ad!==bd)return ad<bd?-1:1;
+   const pw:any={urgent:0,high:1,normal:2,low:3};return (pw[a.priority]??2)-(pw[b.priority]??2);});
+ const PAGE=20,pages=Math.max(1,Math.ceil(filtered.length/PAGE));
+ const page=Math.min(pages,Math.max(1,parseInt(sp.page??'1',10)||1));
+ const slice=filtered.slice((page-1)*PAGE,page*PAGE);
+ const href=(patch:Record<string,string|undefined>)=>{const p=new URLSearchParams();
+  const cur:Record<string,string|undefined>={q:sp.q||undefined,view:view==='open'?undefined:view,group:group==='status'?undefined:group,company:sp.company||undefined,owner:sp.owner||undefined,priority:sp.priority||undefined,page:page>1?String(page):undefined,...patch};
+  Object.entries(cur).forEach(([k,v])=>{if(v)p.set(k,v)});const s=p.toString();return s?`${path}?${s}`:path;};
+ const activeFilters=[q&&`“${sp.q!.trim()}”`,sp.company&&companyName(d.companies,sp.company),sp.owner&&(sp.owner==='none'?'Unassigned':personName(d.people,sp.owner)),sp.priority&&`${sp.priority} priority`].filter(Boolean) as string[];
+ const weekEnd=new Date(today+'T12:00:00');weekEnd.setDate(weekEnd.getDate()+7);
+ const weekStr=weekEnd.toLocaleDateString('en-CA');
+ const bucket=(t:any):[string,string]=>{
+  if(group==='company')return[t.company_id??'hq',companyName(d.companies,t.company_id)];
+  if(group==='owner')return[t.assignee_id??'none',personName(d.people,t.assignee_id)];
+  if(group==='project')return[t.project_id??'none',projName(t.project_id)??'No project'];
+  if(group==='priority')return[t.priority,`${t.priority[0].toUpperCase()}${t.priority.slice(1)} priority`];
+  if(group==='due'){if(t.status==='done')return['done','Done'];
+   if(!t.due_date)return['nodate','No due date'];
+   if(t.due_date<today)return['overdue','Overdue'];
+   if(t.due_date===today)return['today','Due today'];
+   if(t.due_date<=weekStr)return['week','Due this week'];
+   return['later','Later'];}
+  return[t.status,t.status==='todo'?'To do':t.status==='doing'?'Doing':'Done'];};
+ const order:any={todo:0,doing:1,done:2,overdue:0,today:1,week:2,later:3,nodate:4,urgent:0,high:1,normal:2,low:3,none:99};
+ const groupTotals=new Map<string,number>();filtered.forEach((t:any)=>{const k=bucket(t)[0];groupTotals.set(k,(groupTotals.get(k)??0)+1)});
+ const grouped=new Map<string,{label:string;tasks:any[]}>();
+ slice.forEach((t:any)=>{const[k,label]=bucket(t);if(!grouped.has(k))grouped.set(k,{label,tasks:[]});grouped.get(k)!.tasks.push(t)});
+ const orderedGroups=[...grouped.entries()].sort((a,b)=>((order[a[0]]??50)-(order[b[0]]??50))||a[1].label.localeCompare(b[1].label));
+ const dueLabel=(t:any)=>{if(!t.due_date)return null;
+  const nice=new Date(t.due_date+'T12:00:00').toLocaleDateString('en-NG',{day:'numeric',month:'short'});
+  if(t.status==='done')return`Due ${nice}`;
+  if(t.due_date<today)return`Overdue · ${nice}`;
+  if(t.due_date===today)return'Due today';
+  const tm=new Date(today+'T12:00:00');tm.setDate(tm.getDate()+1);
+  if(t.due_date===tm.toLocaleDateString('en-CA'))return'Due tomorrow';
+  return`Due ${nice}`;};
+ const taskCard=(t:any)=>{const comments=d.comments.filter((c:any)=>c.task_id===t.id);
+  const owner=[...seen.values()].find(p=>p.id===t.assignee_id);
+  return <article key={t.id} className="tsk-card">
+   <div style={row}><b style={{flex:1,minWidth:180,fontSize:15,lineHeight:1.4}}>{t.title}</b>
+    <span className="chip" style={{color:t.priority==='urgent'||t.priority==='high'?'var(--no)':'var(--mut)'}}>{t.priority}</span>
+    {group!=='status'&&<span className="chip" style={{color:t.status==='done'?'var(--cb)':'var(--mut)'}}>{t.status==='todo'?'to do':t.status}</span>}
+    {dueLabel(t)&&<span className="chip" style={{color:t.due_date<today&&t.status!=='done'?'var(--no)':t.due_date===today&&t.status!=='done'?'var(--warn)':'var(--mut)'}}>{dueLabel(t)}</span>}</div>
+   <div style={{...row,gap:7,marginTop:8}}>
+    {owner&&<Avatar name={owner.name} url={owner.avatarUrl} size={22}/>}
+    <span className="mut" style={{fontSize:12.5}}>{personName(d.people,t.assignee_id)} · {companyName(d.companies,t.company_id)}{projName(t.project_id)?` · ${projName(t.project_id)}`:''}{deptName(t.department_id)?` · ${deptName(t.department_id)}`:''}{comments.length?` · ${comments.length} update${comments.length===1?'':'s'}`:''}</span></div>
+   {t.description&&<p className="mut tsk-clamp" style={{fontSize:13.5,lineHeight:1.55,margin:'8px 0 0'}}>{t.description}</p>}
+   <details className="tsk-open"><summary>Open task</summary>
+    <div style={{...grid,gap:10,paddingTop:12}}>
+     {t.description&&<p style={{fontSize:14,lineHeight:1.65,margin:0,whiteSpace:'pre-wrap'}}>{t.description}</p>}
+     <form action={updateTask.bind(null,path,t.id)} style={row}>
+      <select name="status" defaultValue={t.status} aria-label="Status"><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></select>
+      <input name="due_date" type="date" defaultValue={t.due_date??''} aria-label="Due date" style={{width:170}}/>
+      <button className="pb">Update</button></form>
+     {comments.slice(0,5).reverse().map((c:any)=><p key={c.id} className="mut" style={{fontSize:13,margin:0}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b> {c.body}</p>)}
+     <form action={commentTask.bind(null,path,t.id)} style={row}><input name="body" required placeholder="Add documented update" aria-label="Comment" style={{flex:1,minWidth:180}}/><button className="pb">Comment</button></form>
+     <ConfirmDelete action={deleteTask.bind(null,path,t.id)} what={`task “${t.title}”`}/>
+    </div></details>
+  </article>;};
+ return <div className="tsk-wrap"><PageHead title="Tasks and workload" sub="Open work first, grouped and searchable. Done work stays behind its tab, so this page stays short however many tasks pile up."/>
  <Notice sp={sp}/><StatRow stats={[{label:'Open tasks',value:open.length},{label:'Overdue',value:overdue.length,color:overdue.length?'var(--no)':undefined},{label:'Doing',value:d.tasks.filter((t:any)=>t.status==='doing').length},{label:'Done',value:d.tasks.filter((t:any)=>t.status==='done').length}]}/>
- {d.notifications.length>0&&<div className="gl cd stg"><h3 style={{fontSize:18}}>Notifications</h3>{d.notifications.slice(0,5).map((n:any)=><p key={n.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{n.title}</b> — {n.body}</p>)}</div>}
- <form action={createTask.bind(null,path)} className="gl cd stg" style={grid}>
-  <h3 style={{fontSize:20}}>Assign task</h3>
-  <input name="title" required maxLength={200} placeholder="Task title" aria-label="Task title"/>
-  <textarea name="description" rows={2} placeholder="Full instruction / deliverable" aria-label="Description"/>
-  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(200px,100%),1fr))',gap:10}}>
-   <CompanySelect companies={d.companies}/><PeopleSelect people={d.people}/>
-   <select name="project_id" aria-label="Project" style={{width:'100%'}}><option value="">No project</option>{d.projects.map((p:any)=><option key={p.id} value={p.id}>{p.name} · {companyName(d.companies,p.company_id)}</option>)}</select>
-   <select name="department_id" aria-label="Department" style={{width:'100%'}}><option value="">No department</option>{d.departments.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {companyName(d.companies,x.company_id)}</option>)}</select>
-   <select name="priority" aria-label="Priority" style={{width:'100%'}}><option value="normal">Normal priority</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select>
-   <input name="due_date" type="date" aria-label="Due date"/>
-  </div><button className="pb pri" style={{justifySelf:'start'}}>Create and assign</button>
- </form>
- <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Workload</h3><div style={grid}>
-  {workload.map(({p,open:o,over,done})=><div key={p.id} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:12,alignItems:'center'}}><div style={{minWidth:0}}><b>{p.name}</b><div className="pg" style={{marginTop:7}}><i style={{width:`${Math.min(100,o*12)}%`,background:over?'var(--no)':undefined}}/></div></div><span className="mut" style={{fontSize:12}}>{o} open · {over} overdue · {done} done</span></div>)}
- </div></div>
- {(['todo','doing','done'] as const).map(status=><section key={status} className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>{status==='todo'?'To do':status==='doing'?'Doing':'Done'} ({d.tasks.filter((t:any)=>t.status===status).length})</h3><div style={grid}>
-  {d.tasks.filter((t:any)=>t.status===status).slice(0,100).map((t:any)=><article key={t.id} style={{borderTop:'1px solid var(--gb)',paddingTop:14,minWidth:0}}>
-   <div style={row}><b style={{flex:1,minWidth:180}}>{t.title}</b><span className="chip" style={{color:t.priority==='urgent'||t.priority==='high'?'var(--no)':'var(--mut)'}}>{t.priority}</span>{t.due_date&&<span className="chip" style={{color:t.due_date<today&&t.status!=='done'?'var(--no)':'var(--mut)'}}>Due {t.due_date}</span>}</div>
-   <p className="mut" style={{fontSize:13}}>{companyName(d.companies,t.company_id)} · Owner: {personName(d.people,t.assignee_id)}</p>
-   {t.description&&<p style={{fontSize:14,lineHeight:1.6}}>{t.description}</p>}
-   <form action={updateTask.bind(null,path,t.id)} style={{...row,marginTop:10}}>
-    <select name="status" defaultValue={t.status} aria-label="Status"><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></select>
-    <input name="due_date" type="date" defaultValue={t.due_date??''} aria-label="Due date" style={{width:170}}/>
-    <button className="pb">Update</button></form><ConfirmDelete action={deleteTask.bind(null,path,t.id)} what={`task “${t.title}”`} style={{marginTop:8}}/>
-   {d.comments.filter((c:any)=>c.task_id===t.id).slice(0,5).map((c:any)=><p key={c.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{personName(d.people,c.author_id)}:</b> {c.body}</p>)}
-   <form action={commentTask.bind(null,path,t.id)} style={{...row,marginTop:8}}><input name="body" required placeholder="Add documented update" aria-label="Comment" style={{flex:1,minWidth:180}}/><button className="pb">Comment</button></form>
-  </article>)}
-  {d.tasks.filter((t:any)=>t.status===status).length===0&&<p className="mut">Nothing here.</p>}
- </div></section>)}
- </>;
+ <div className="gl tsk-bar">
+  <form method="get" action={path} className="tsk-search">
+   {view!=='open'&&<input type="hidden" name="view" value={view}/>}
+   {group!=='status'&&<input type="hidden" name="group" value={group}/>}
+   {sp.company&&<input type="hidden" name="company" value={sp.company}/>}
+   {sp.owner&&<input type="hidden" name="owner" value={sp.owner}/>}
+   {sp.priority&&<input type="hidden" name="priority" value={sp.priority}/>}
+   <input name="q" defaultValue={sp.q??''} placeholder="Search tasks, owners, projects…" aria-label="Search tasks" style={{flex:1,minWidth:0}}/>
+   <button className="pb pri">Search</button>
+   {(q||activeFilters.length>0)&&<Link className="pb" href={href({q:undefined,company:undefined,owner:undefined,priority:undefined,page:undefined})} style={{textDecoration:'none'}}>Clear</Link>}
+  </form>
+  <nav className="tsk-tabs" aria-label="Task views">
+   {views.map(([v,label,count])=><Link key={v} href={href({view:v==='open'?undefined:v,page:undefined})} className={`pill2${view===v?' on':''}`} style={{textDecoration:'none'}}>{label} <b style={{opacity:.65,fontWeight:500}}>{count}</b></Link>)}
+  </nav>
+  <details className="tsk-filters" open={!!(sp.company||sp.owner||sp.priority||group!=='status')}>
+   <summary>Group &amp; filter{group!=='status'?` · by ${groups.find(g=>g[0]===group)?.[1].toLowerCase()}`:''}{activeFilters.length?` · ${activeFilters.join(' · ')}`:''}</summary>
+   <form method="get" action={path} className="tsk-filtergrid">
+    {view!=='open'&&<input type="hidden" name="view" value={view}/>}
+    {sp.q&&<input type="hidden" name="q" value={sp.q}/>}
+    <label>Group by<select name="group" defaultValue={group}>{groups.map(([g,label])=><option key={g} value={g}>{label}</option>)}</select></label>
+    <label>Company<select name="company" defaultValue={sp.company??''}><option value="">All companies</option>{d.companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <label>Owner<select name="owner" defaultValue={sp.owner??''}><option value="">Everyone</option><option value="none">Unassigned</option>{[...seen.values()].map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <label>Priority<select name="priority" defaultValue={sp.priority??''}><option value="">Any priority</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></label>
+    <button className="pb pri" style={{alignSelf:'end'}}>Apply</button>
+   </form>
+  </details>
+ </div>
+ <details className="gl cd tsk-fold">
+  <summary><span><b style={{fontSize:17}}>Assign task</b> <span className="mut" style={{fontSize:13}}>— owner, company, priority, deadline</span></span><span className="chip">New</span></summary>
+  <form action={createTask.bind(null,path)} style={{...grid,paddingTop:16}}>
+   <input name="title" required maxLength={200} placeholder="Task title" aria-label="Task title"/>
+   <textarea name="description" rows={2} placeholder="Full instruction / deliverable" aria-label="Description"/>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(200px,100%),1fr))',gap:10}}>
+    <CompanySelect companies={d.companies}/><PeopleSelect people={d.people}/>
+    <select name="project_id" aria-label="Project" style={{width:'100%'}}><option value="">No project</option>{d.projects.map((p:any)=><option key={p.id} value={p.id}>{p.name} · {companyName(d.companies,p.company_id)}</option>)}</select>
+    <select name="department_id" aria-label="Department" style={{width:'100%'}}><option value="">No department</option>{d.departments.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {companyName(d.companies,x.company_id)}</option>)}</select>
+    <select name="priority" aria-label="Priority" style={{width:'100%'}}><option value="normal">Normal priority</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+    <input name="due_date" type="date" aria-label="Due date"/>
+   </div><button className="pb pri" style={{justifySelf:'start'}}>Create and assign</button>
+  </form>
+ </details>
+ <details className="gl cd tsk-fold">
+  <summary><span><b style={{fontSize:17}}>Workload</b> <span className="mut" style={{fontSize:13}}>— {workload.length} people{workload[0]&&workload[0].open?`, heaviest: ${workload[0].p.name} (${workload[0].open} open)`:''}</span></span><span className="chip">{open.length} open</span></summary>
+  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(280px,100%),1fr))',gap:'14px 28px',paddingTop:16}}>
+   {workload.map(({p,open:o,over,done})=><div key={p.id} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:12,alignItems:'center'}}><div style={{minWidth:0}}><b style={{fontSize:14}}>{p.name}</b><div className="pg" style={{marginTop:7}}><i style={{width:`${Math.min(100,o*12)}%`,background:over?'var(--no)':undefined}}/></div></div><span className="mut" style={{fontSize:12}}>{o} open · {over} overdue · {done} done</span></div>)}
+   {workload.length===0&&<p className="mut" style={{margin:0}}>No staff yet.</p>}
+  </div>
+ </details>
+ {d.notifications.length>0&&<details className="gl cd tsk-fold">
+  <summary><span><b style={{fontSize:17}}>Notifications</b></span><span className="chip">{d.notifications.length}</span></summary>
+  <div style={{paddingTop:8}}>{d.notifications.slice(0,5).map((n:any)=><p key={n.id} className="mut" style={{fontSize:13}}><b style={{color:'var(--ink)'}}>{n.title}</b> — {n.body}</p>)}</div>
+ </details>}
+ <p className="mut" style={{fontSize:13,margin:'2px 8px 0'}} role="status">
+  {filtered.length===0?'No tasks match.':`Showing ${(page-1)*PAGE+1}–${Math.min(page*PAGE,filtered.length)} of ${filtered.length} ${view==='all'?'tasks':views.find(v=>v[0]===view)?.[1].toLowerCase()+' tasks'}, grouped by ${groups.find(g=>g[0]===group)?.[1].toLowerCase()}. Overdue first, then earliest due.`}
+ </p>
+ {orderedGroups.map(([key,g])=><details key={key} className="gl cd tsk-group" open={!(key==='done'&&view==='all'&&!q)}>
+  <summary><span style={{fontSize:18}}>{g.label}</span><span className="chip" style={{color:key==='overdue'?'var(--no)':key==='done'?'var(--cb)':'var(--mut)'}}>{groupTotals.get(key)??g.tasks.length}</span></summary>
+  <div style={{...grid,gap:10,paddingTop:14}}>{g.tasks.map(taskCard)}</div>
+ </details>)}
+ {filtered.length===0&&<div className="gl cd" style={{textAlign:'center',padding:'36px 22px'}}>
+  <b style={{fontSize:17}}>Nothing here</b>
+  <p className="mut" style={{fontSize:14,lineHeight:1.6}}>{activeFilters.length?`No tasks match ${activeFilters.join(' · ')} in this view.`:'No tasks in this view yet.'}</p>
+  {(q||activeFilters.length>0)&&<Link className="pb" href={path} style={{textDecoration:'none'}}>Clear search and filters</Link>}
+ </div>}
+ {pages>1&&<nav className="tsk-pages" aria-label="Task pages">
+  {page>1?<Link className="pb" href={href({page:page-1>1?String(page-1):undefined})} style={{textDecoration:'none'}}>← Previous</Link>:<span className="pb" aria-disabled="true" style={{opacity:.4}}>← Previous</span>}
+  <span className="mut" style={{fontSize:13}}>Page {page} of {pages}</span>
+  {page<pages?<Link className="pb" href={href({page:String(page+1)})} style={{textDecoration:'none'}}>Next →</Link>:<span className="pb" aria-disabled="true" style={{opacity:.4}}>Next →</span>}
+ </nav>}
+ </div>;
 }
 
 export function DecisionsView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
