@@ -1032,3 +1032,12 @@ input[type=date],input[type=time],input[type=datetime-local]{color-scheme:inheri
 .rt .rt-list li::marker{color:var(--ac);font-weight:600}
 .rt code{font-family:'Geist Mono',ui-monospace,monospace;font-size:.92em;background:var(--gh);border:1px solid var(--gb);border-radius:6px;padding:1px 5px}
 .ws .tsk-clamp{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Platform livestream player: fills the phone screen edge to edge when
+   live (Samuel: complete phone screen, no scrolling to watch), theatre
+   width on desktop. Camera fills/crops; screen share stays contain so
+   product text is never cut off. */
+.live-player{position:relative;width:100dvw;margin-left:calc(50% - 50dvw);height:min(92dvh,56.25dvw);background:#000;overflow:hidden}
+.live-player:fullscreen{width:100%;height:100%;margin:0}
+@media (max-width:860px){.live-player{height:100dvh}}
+@media (max-width:860px) and (orientation:landscape){.live-player{height:100dvh}}

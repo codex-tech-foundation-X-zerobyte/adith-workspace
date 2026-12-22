@@ -14,7 +14,9 @@ export default function LivePageClient({ initial }: { initial: ClientLive }) {
   if (!yt.live) return null;
   return (
     <div style={{ marginBottom: 36 }}>
-      <div style={{ border: '1px solid var(--bd)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden', marginBottom: 24 }}>
+      <div style={yt.source === 'platform'
+        ? { marginBottom: 24 }
+        : { border: '1px solid var(--bd)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden', marginBottom: 24 }}>
         {yt.source === 'platform' ? (
           <PlatformLivePlayer initial={yt} />
         ) : yt.videoId ? (

@@ -6,6 +6,8 @@ import { PageHead } from '@/components/ws/Bits';
 import AutoRefresh from '@/components/AutoRefresh';
 import BroadcastStudio from '@/components/BroadcastStudio';
 import CommentManager from '@/components/CommentManager';
+import GuestManager from '@/components/GuestManager';
+import MirrorClips from '@/components/MirrorClips';
 import { getBroadcast } from '@/lib/platformLive';
 import { ytEmbedUrl, ytWatchUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
 import { getLiveStatus } from '@/lib/liveStatus';
@@ -43,6 +45,14 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
       <div className="gl cd stg">
         <h3 style={{ fontSize: 19, marginBottom: 12 }}>Viewer comments — manager</h3>
         <CommentManager />
+      </div>
+      <div className="gl cd stg">
+        <h3 style={{ fontSize: 19, marginBottom: 12 }}>Guest speakers — multi-guest live</h3>
+        <GuestManager />
+      </div>
+      <div className="gl cd stg">
+        <h3 style={{ fontSize: 19, marginBottom: 12 }}>YouTube mirror + clip saver</h3>
+        <MirrorClips />
       </div>
       <details className="gl cd stg" style={{ borderColor: yt.youtubeMirror ? 'var(--no)' : undefined }}>
         <summary style={{ cursor: 'pointer', fontSize: 17 }}>

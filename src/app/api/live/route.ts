@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
+import { AccessToken, EgressClient, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { createClient } from '@/lib/supabase/server';
 import { getBroadcast, livekitEnv, LIVE_ROOM, type LiveScene } from '@/lib/platformLive';
 
@@ -16,8 +16,8 @@ async function asHq() {
   if (!user) return null;
   const { data: hq } = await supabase.rpc('is_hq');
   if (!hq) return null;
-  const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
-  return { supabase, user, name: prof?.full_name?.trim() || 'ADITH host' };
+  const { data: prof } = await supabase.from('profiles').select('full_name, avatar_url').eq('id', user.id).maybeSingle();
+  return { supabase, user, name: prof?.full_name?.trim() || 'ADITH host', avatar: (prof?.avatar_url as string | null) ?? null };
 }
 
 export async function POST(req: Request) {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   if (body.action === 'host-token') {
     if (!lk) return json({ ok: false, error: 'LiveKit is not set up on the server yet (LIVEKIT_URL / API key / secret).' }, 503);
     try { await new RoomServiceClient(lk.http, lk.key, lk.secret).createRoom({ name: LIVE_ROOM, maxParticipants: 500, emptyTimeout: 120, departureTimeout: 20 }); } catch { /* exists */ }
-    const at = new AccessToken(lk.key, lk.secret, { identity: `host-${ctx.user.id}`, name: ctx.name, ttl: '6h', metadata: JSON.stringify({ host: true }) });
+    const at = new AccessToken(lk.key, lk.secret, { identity: `host-${ctx.user.id}`, name: ctx.name, ttl: '6h', metadata: JSON.stringify({ host: true, avatar: ctx.avatar }) });
     at.addGrant({ roomJoin: true, room: LIVE_ROOM, canPublish: true, canSubscribe: true, canPublishData: true, canUpdateOwnMetadata: true,
       canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] });
     return json({ ok: true, token: await at.toJwt(), url: lk.url });
@@ -52,7 +52,28 @@ export async function POST(req: Request) {
     const { error } = await ctx.supabase.from('live_broadcast').update(patch).eq('id', 1);
     if (error) return json({ ok: false, error: 'Could not update the broadcast. Try again.' }, 500);
     if (body.action === 'end' && lk) {
+      // Stop the YouTube mirror egress with the broadcast.
+      try {
+        const { data: st } = await ctx.supabase.from('live_broadcast').select('youtube_egress_id').eq('id', 1).maybeSingle();
+        if (st?.youtube_egress_id) {
+          await new EgressClient(lk.http, lk.key, lk.secret).stopEgress(st.youtube_egress_id as string).catch(() => {});
+          await ctx.supabase.from('live_broadcast').update({ youtube_egress_id: null, youtube_mirror_started_at: null }).eq('id', 1);
+        }
+      } catch { /* mirror already ended */ }
       try { await new RoomServiceClient(lk.http, lk.key, lk.secret).deleteRoom(LIVE_ROOM); } catch { /* empty */ }
+    }
+    if (body.action === 'scene' && scene) {
+      // Auto clip marker on scene change (storage-light timestamp only).
+      try {
+        const bc = await getBroadcast();
+        if (bc.live && bc.startedAt) {
+          await ctx.supabase.from('live_clip_markers').insert({
+            broadcast_started_at: bc.startedAt, title: `Scene: ${scene}`, scene, kind: 'scene',
+            offset_seconds: Math.max(0, Math.floor((Date.now() - Date.parse(bc.startedAt)) / 1000)),
+            created_by: ctx.user.id,
+          });
+        }
+      } catch { /* markers table not migrated yet */ }
     }
     return json({ ok: true });
   }

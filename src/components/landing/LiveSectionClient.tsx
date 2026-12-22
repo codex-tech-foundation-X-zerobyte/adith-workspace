@@ -14,7 +14,9 @@ export default function LiveSectionClient({ initial, channelUrl }: { initial: Cl
       <h2 style={{ fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 }}>
         {yt.live ? <>We are <span style={{ color: 'var(--ac)' }}>live now</span>.</> : <>Launches and presentations, <span style={{ color: 'var(--ac)' }}>as they happen</span>.</>}
       </h2>
-      <div style={{ marginTop: 28, border: '1px solid var(--bd)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden' }}>
+      <div style={yt.live && yt.source === 'platform'
+        ? { marginTop: 28, background: 'transparent' }
+        : { marginTop: 28, border: '1px solid var(--bd)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden' }}>
         {yt.live && yt.source === 'platform' ? (
           <>
             <PlatformLivePlayer initial={yt} />

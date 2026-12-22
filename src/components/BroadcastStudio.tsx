@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, LocalVideoTrack, LocalAudioTrack, Track } from 'livekit-client';
 import { describeMediaError, getLocalMedia, listDevices, stopStream, type Devices } from '@/lib/rtc';
+import GuestTiles, { type GuestTile } from '@/components/GuestTiles';
 
 type Scene = 'camera' | 'camera2' | 'screen' | 'camera-screen';
 const SCENE_LABELS: Record<Scene, string> = {
@@ -24,6 +25,8 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
   const [ytMirror, setYtMirror] = useState(initialYoutubeMirror);
   const [stats, setStats] = useState('');
   const [micMuted, setMicMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [guests, setGuests] = useState<GuestTile[]>([]);
   const [devs, setDevs] = useState<Devices>({ mic: [], cam: [], spk: [] });
   const [cam, setCam] = useState(''); const [cam2, setCam2] = useState(''); const [mic, setMic] = useState('');
   const [hasCam, setHasCam] = useState(false); const [hasCam2, setHasCam2] = useState(false); const [hasScreen, setHasScreen] = useState(false);
@@ -157,8 +160,26 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
       const room = new Room({ adaptiveStream: true, dynacast: true });
       roomRef.current = room;
       const count = () => setViewers(Math.max(0, room.numParticipants - 1));
-      room.on(RoomEvent.ParticipantConnected, count);
-      room.on(RoomEvent.ParticipantDisconnected, count);
+      const syncGuests = () => {
+        const list: GuestTile[] = [];
+        room.remoteParticipants.forEach((p) => {
+          if (!p.identity.startsWith('guest-')) return;
+          let cam: GuestTile['track'] = null;
+          p.trackPublications.forEach((pub) => {
+            if (pub.kind === Track.Kind.Video && pub.source === Track.Source.Camera && pub.track && !pub.isMuted) cam = pub.track as GuestTile['track'];
+          });
+          let avatar: string | null = null;
+          try { avatar = (JSON.parse(p.metadata || '{}') as { avatar?: string | null }).avatar ?? null; } catch { /* ignore */ }
+          list.push({ identity: p.identity, name: p.name || 'Guest', avatar, track: cam });
+        });
+        setGuests(list);
+      };
+      room.on(RoomEvent.ParticipantConnected, () => { count(); syncGuests(); });
+      room.on(RoomEvent.ParticipantDisconnected, () => { count(); syncGuests(); });
+      room.on(RoomEvent.TrackSubscribed, syncGuests);
+      room.on(RoomEvent.TrackUnsubscribed, syncGuests);
+      room.on(RoomEvent.TrackMuted, syncGuests);
+      room.on(RoomEvent.TrackUnmuted, syncGuests);
       await room.connect(d.url, d.token);
       await publishStream('camera', camStream.current, Track.Source.Camera);
       const audio = camStream.current.getAudioTracks()[0];
@@ -193,6 +214,13 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
     const next = !micMuted; setMicMuted(next);
     camStream.current?.getAudioTracks().forEach((a) => { a.enabled = !next; });
     if (t) { if (next) await t.mute().catch(() => {}); else await t.unmute().catch(() => {}); }
+  };
+
+  const toggleCamera = async () => {
+    const next = !camOff; setCamOff(next);
+    camStream.current?.getVideoTracks().forEach((t) => { t.enabled = !next; });
+    const lt = published.current.get('camera') as LocalVideoTrack | undefined;
+    if (lt) { if (next) await lt.mute().catch(() => {}); else await lt.unmute().catch(() => {}); }
   };
 
   useEffect(() => () => { void roomRef.current?.disconnect().catch(() => {}); stopStream(camStream.current); stopStream(cam2Stream.current); stopStream(screenStream.current); }, []);
@@ -236,6 +264,12 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
         {!hasCam && !hasScreen && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, padding: 16, textAlign: 'center' }}>Turn your camera on below, choose a scene, then press Start live. Viewers watch here on ADITH — no YouTube needed.</span>}
         {live && <span className="onair" style={{ position: 'absolute', top: 14, left: 14 }}><i />LIVE</span>}
         {stats && <span className="mono" style={{ position: 'absolute', left: 14, bottom: 14, padding: '4px 10px', borderRadius: 999, background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 12 }}>{stats}</span>}
+        {camOff && !showScreen && scene !== 'camera2' && (
+          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', textAlign: 'center' }}>
+            <div><div style={{ fontSize: 19 }}>Host camera off</div><div style={{ opacity: .75, fontSize: 13 }}>Viewers see your name + profile picture tile</div></div>
+          </div>
+        )}
+        <GuestTiles guests={guests} />
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Scene">
@@ -246,6 +280,7 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
           </button>
         ))}
         <button type="button" className="pb" onClick={() => void toggleMic()} style={{ minHeight: 42 }}>{micMuted ? 'Unmute mic' : 'Mute mic'}</button>
+        <button type="button" className="pb" onClick={() => void toggleCamera()} style={{ minHeight: 42 }}>{camOff ? 'Turn host camera on' : 'Host camera off (name + picture tile)'}</button>
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

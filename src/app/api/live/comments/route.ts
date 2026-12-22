@@ -38,6 +38,21 @@ export async function POST(req: Request) {
   const { error } = await publicClient().from('live_comments')
     .insert({ name, body, status: 'approved', session_hash: sessionHash });
   if (error) return json({ ok: false, error: 'Comment could not be sent.' }, 500);
+  // Auto clip marker on a comment spike (5+ in a minute, max one / 5 min).
+  try {
+    if (bc.startedAt) {
+      const minAgo = new Date(Date.now() - 60000).toISOString();
+      const { count } = await publicClient().from('live_comments')
+        .select('id', { count: 'exact', head: true }).gte('created_at', minAgo);
+      if ((count ?? 0) >= 5) {
+        await publicClient().from('live_clip_markers').insert({
+          broadcast_started_at: bc.startedAt, title: 'Comment spike', scene: bc.scene,
+          kind: 'comment-spike',
+          offset_seconds: Math.max(0, Math.floor((Date.now() - Date.parse(bc.startedAt)) / 1000)),
+        });
+      }
+    }
+  } catch { /* markers optional */ }
   return json({ ok: true });
 }
 
