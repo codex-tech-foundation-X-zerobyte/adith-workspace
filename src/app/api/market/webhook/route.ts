@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   if (evt.event !== 'charge.success' || typeof ref !== 'string' || !/^ADM-[0-9a-f]{18}$/.test(ref)) return Response.json({ ok: true });
   try {
     const v = await verifyTransaction(ref);
-    if (v.status === 'success') await adminClient().rpc('market_mark_paid', { p_ref: ref, p_amount: v.amount, p_currency: v.currency });
+    // The re-verified transaction must be the same reference, not just any successful one.
+    if (v.status === 'success' && v.reference === ref) await adminClient().rpc('market_mark_paid', { p_ref: ref, p_amount: v.amount, p_currency: v.currency });
   } catch { return Response.json({ error: 'Try again' }, { status: 500 }); } // a non-200 makes Paystack retry later
   return Response.json({ ok: true });
 }

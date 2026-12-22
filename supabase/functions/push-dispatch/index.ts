@@ -26,10 +26,22 @@ Deno.serve(async (req) => {
 
   let payload: { table?: string; record?: Record<string, unknown> };
   try { payload = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
-  const record = payload.record;
-  if (!record || typeof payload.table !== 'string') return json({ error: 'Bad request' }, 400);
+  const claimed = payload.record;
+  if (!claimed || typeof payload.table !== 'string') return json({ error: 'Bad request' }, 400);
+  if (!['office_notifications', 'messages', 'direct_messages'].includes(payload.table)) return json({ ok: true, skipped: 'unsupported table' });
+  const claimedId = String(claimed.id ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(claimedId)) return json({ error: 'Bad request' }, 400);
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  // Never trust the payload's contents: re-read the row the database actually
+  // stored, so a captured/replayed call can only re-send a real, recent
+  // notification — never arbitrary text to an arbitrary person.
+  const { data: row } = await admin.from(payload.table).select('*').eq('id', claimedId).maybeSingle();
+  if (!row) return json({ ok: true, skipped: 'no such record' });
+  const record = row as Record<string, unknown>;
+  const createdAt = Date.parse(String(record.created_at ?? ''));
+  if (!Number.isFinite(createdAt) || Date.now() - createdAt > 15 * 60 * 1000 || createdAt - Date.now() > 60 * 1000)
+    return json({ ok: true, skipped: 'stale record' });
   const name = async (id: string) => {
     const { data } = await admin.from('profiles').select('full_name, email').eq('id', id).maybeSingle();
     return ((data?.full_name as string) || (data?.email as string) || 'A teammate').trim();
