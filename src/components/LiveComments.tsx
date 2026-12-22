@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { liveSessionId } from '@/lib/liveSession';
 
 type Comment = { id: string; name: string; body: string; status: string };
 
-// Public viewer comments on /live: submit, manager approves, spotlight
-// comment is pushed onto the live picture overlay.
+// Public viewer comments on /live: shown on screen straight away and in
+// the workspace manager queue; manager can spotlight, hide or remove.
 export default function LiveComments() {
   const [comments, setComments] = useState<Comment[]>([]);
   const [name, setName] = useState(''); const [body, setBody] = useState(''); const [note, setNote] = useState('');
@@ -12,19 +13,19 @@ export default function LiveComments() {
     fetch('/api/live/comments', { cache: 'no-store' }).then((r) => r.json())
       .then((d) => { if (d.ok) setComments(d.comments ?? []); }).catch(() => {});
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
   const send = async () => {
     if (body.trim().length < 2) return;
-    const r = await fetch('/api/live/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, body }) });
+    const r = await fetch('/api/live/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, body, sessionId: liveSessionId() }) });
     const d = await r.json().catch(() => ({}));
-    setNote(d.ok ? 'Sent. The broadcast manager will review it.' : d.error || 'Could not send.');
-    if (d.ok) setBody('');
+    setNote(d.ok ? 'On screen now. The team sees it in the workspace too.' : d.error || 'Could not send.');
+    if (d.ok) { setBody(''); load(); }
   };
   return (
     <div style={{ border: '1px solid var(--bd)', borderRadius: 16, background: 'var(--card)', padding: 18, display: 'grid', gap: 12 }}>
-      <div className="mono">Live comments</div>
+      <div className="mono">Live comments — on screen straight away</div>
       <div style={{ display: 'grid', gap: 10, maxHeight: 320, overflowY: 'auto' }}>
-        {comments.length === 0 && <div className="mut" style={{ fontSize: 14 }}>Approved comments appear here. The manager may push yours onto the live picture.</div>}
+        {comments.length === 0 && <div className="mut" style={{ fontSize: 14 }}>Comments appear here and on the live picture straight away. The manager may spotlight yours.</div>}
         {comments.map((c) => (
           <div key={c.id} style={{ fontSize: 14, lineHeight: 1.5, ...(c.status === 'spotlight' ? { border: '1px solid var(--ac)', borderRadius: 10, padding: '8px 10px' } : {}) }}>
             <div className="mono mut" style={{ fontSize: 10 }}>{c.name}{c.status === 'spotlight' ? ' · ON SCREEN' : ''}</div>

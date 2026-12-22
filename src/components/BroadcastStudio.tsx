@@ -12,7 +12,7 @@ const SCENE_LABELS: Record<Scene, string> = {
 // Host preview + programme output (exactly what the public sees on the
 // landing page), camera/mic pickers, optional second camera (e.g.
 // right-angle), screen share, scene switching, Start/End live.
-export default function BroadcastStudio({ initialLive, initialTitle, initialScene }: { initialLive: boolean; initialTitle: string; initialScene: Scene }) {
+export default function BroadcastStudio({ initialLive, initialTitle, initialScene, initialYoutubeMirror = false, initialLikes = 0 }: { initialLive: boolean; initialTitle: string; initialScene: Scene; initialYoutubeMirror?: boolean; initialLikes?: number }) {
   const [title, setTitle] = useState(initialTitle || 'ADITH live');
   const [scene, setScene] = useState<Scene>(initialScene);
   const [live, setLive] = useState(initialLive);
@@ -20,6 +20,9 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [viewers, setViewers] = useState(0);
+  const [likes, setLikes] = useState(initialLikes);
+  const [ytMirror, setYtMirror] = useState(initialYoutubeMirror);
+  const [stats, setStats] = useState('');
   const [micMuted, setMicMuted] = useState(false);
   const [devs, setDevs] = useState<Devices>({ mic: [], cam: [], spk: [] });
   const [cam, setCam] = useState(''); const [cam2, setCam2] = useState(''); const [mic, setMic] = useState('');
@@ -46,6 +49,46 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
   }, []);
   useEffect(() => { bind(); }, [bind, hasCam, hasCam2, hasScreen, scene]);
 
+  // Remember chosen devices; prefer an external camera over the built-in.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('adith-live-devices') ?? '{}') as { cam?: string; cam2?: string; mic?: string };
+      if (saved.cam) setCam(saved.cam);
+      if (saved.cam2) setCam2(saved.cam2);
+      if (saved.mic) setMic(saved.mic);
+    } catch { /* ignore */ }
+    void listDevices().then(setDevs);
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem('adith-live-devices', JSON.stringify({ cam, cam2, mic })); } catch { /* ignore */ }
+  }, [cam, cam2, mic]);
+  useEffect(() => {
+    if (cam || devs.cam.length < 2) return;
+    const external = devs.cam.find((d) => d.label && !/integrated|built[- ]?in|facetime|internal/i.test(d.label));
+    if (external) setCam(external.deviceId);
+  }, [devs.cam, cam]);
+
+  // Likes + YouTube mirror status, realtime.
+  useEffect(() => {
+    const load = () => fetch('/api/live-status', { cache: 'no-store' }).then((r) => r.json())
+      .then((d) => { setLikes(d.likes ?? 0); setYtMirror(!!d.youtubeMirror); }).catch(() => {});
+    load(); const t = setInterval(load, 5000); return () => clearInterval(t);
+  }, []);
+
+  // Live resolution/FPS readout from the actual programme track.
+  useEffect(() => {
+    const read = () => {
+      const stream = scene === 'screen' || scene === 'camera-screen' ? screenStream.current
+        : scene === 'camera2' ? cam2Stream.current : camStream.current;
+      const track = stream?.getVideoTracks()[0];
+      if (!track) { setStats(''); return; }
+      const s = track.getSettings();
+      const label = scene === 'screen' || scene === 'camera-screen' ? 'Screen' : scene === 'camera2' ? 'Second camera' : 'Main camera';
+      setStats(`${label} · ${s.width ?? '?'}×${s.height ?? '?'} · ${Math.round(s.frameRate ?? 30)} fps`);
+    };
+    read(); const t = setInterval(read, 1000); return () => clearInterval(t);
+  }, [scene, hasCam, hasCam2, hasScreen]);
+
   const control = async (body: Record<string, unknown>) => {
     const r = await fetch('/api/live', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
@@ -59,14 +102,17 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
     if (old) { await room.localParticipant.unpublishTrack(old).catch(() => {}); published.current.delete(name); }
     const track = stream.getVideoTracks()[0]; if (!track) return;
     const lt = new LocalVideoTrack(track, undefined, false);
-    await room.localParticipant.publishTrack(lt, { name, source, simulcast: true, videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 } });
+    // 1080p30 broadcast: main camera ~4 Mbps, screen ~3 Mbps (detail),
+    // second camera ~2.5 Mbps. 30fps is the right opening setting.
+    const maxBitrate = name === 'camera' ? 4_000_000 : name === 'screen' ? 3_000_000 : 2_500_000;
+    await room.localParticipant.publishTrack(lt, { name, source, simulcast: true, videoEncoding: { maxBitrate, maxFramerate: 30 } });
     published.current.set(name, lt);
   };
 
   const startCamera = async (which: 'cam' | 'cam2', deviceId: string) => {
     setError('');
     try {
-      const s = await getLocalMedia(true, { cam: deviceId || undefined, mic: which === 'cam' ? (mic || undefined) : undefined });
+      const s = await getLocalMedia(true, { broadcast: true, cam: deviceId || undefined, mic: which === 'cam' ? (mic || undefined) : undefined });
       if (which === 'cam') { stopStream(camStream.current); camStream.current = s; setHasCam(true); }
       else { const v = new MediaStream(s.getVideoTracks()); s.getAudioTracks().forEach((t) => t.stop()); stopStream(cam2Stream.current); cam2Stream.current = v; setHasCam2(true); }
       void listDevices().then(setDevs); bind();
@@ -77,15 +123,28 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
   const shareScreen = async () => {
     setError('');
     try {
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+      const vt = s.getVideoTracks()[0];
+      if (vt) { try { vt.contentHint = 'detail'; } catch { /* ignore */ } }
       stopStream(screenStream.current); screenStream.current = s; setHasScreen(true); bind();
-      s.getVideoTracks()[0]?.addEventListener('ended', () => { setHasScreen(false); screenStream.current = null; });
+      vt?.addEventListener('ended', () => { setHasScreen(false); screenStream.current = null; });
       if (publishing) await publishStream('screen', s, Track.Source.ScreenShare);
+      // Sharing while scene = Camera showed viewers only the camera.
+      // Switch to Camera + Screen so the shared screen is actually seen.
+      if (scene === 'camera' || scene === 'camera2') await switchScene('camera-screen');
     } catch { setError('Screen share was cancelled or blocked. Use Chrome or Edge on a computer to share your screen.'); }
   };
 
   const switchScene = async (next: Scene) => {
     setScene(next);
+    if ((next === 'screen' || next === 'camera-screen') && !screenStream.current) {
+      setError('No screen shared yet — pick the screen/window to share, viewers will then see it.');
+      await shareScreen();
+    } else if (publishing && screenStream.current && (next === 'screen' || next === 'camera-screen')) {
+      // Re-publish so viewer tracks resume reliably on scene change.
+      await publishStream('screen', screenStream.current, Track.Source.ScreenShare).catch(() => {});
+    }
+    if (next === 'camera2' && !cam2Stream.current) setError('Second camera is off — turn it on below, or pick the Camera scene.');
     if (live) { try { await control({ action: 'scene', scene: next, title }); } catch (e) { setError(e instanceof Error ? e.message : 'Scene switch failed.'); } }
   };
 
@@ -144,8 +203,11 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        {live ? <span className="on-air"><i />ON AIR — ADITH platform{publishing ? ` · ${viewers} watching` : ' · reconnect to publish'}</span>
+        {live ? <span className="on-air"><i />ON AIR — ADITH platform{publishing ? ` · ${viewers} watching` : ' · reconnect to publish'} · ♥ {likes}</span>
           : <span className="mono mut">OFF AIR — viewers see the offline card</span>}
+        <span className="mono" style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--gb)', color: ytMirror ? 'var(--no)' : 'var(--mut, inherit)' }}>
+          YouTube mirror: {ytMirror ? 'ON — also live on @ADITHtech' : 'OFF — ADITH only'}
+        </span>
         <span style={{ flex: 1 }} />
         {!live
           ? <button className="pb pri" type="button" onClick={() => void startLive()} disabled={!!busy} style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff', minHeight: 44, padding: '0 22px', fontSize: 15 }}>{busy === 'start' ? 'Starting…' : '● Start live'}</button>
@@ -158,6 +220,11 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
       <input id="livetitle" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)}
         onBlur={() => { if (live) void control({ action: 'scene', scene, title }).catch(() => {}); }} style={{ maxWidth: 560 }} />
       {error && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, lineHeight: 1.6, margin: 0 }}>{error}</p>}
+      <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        {ytMirror
+          ? 'YouTube mirror is ON: the stream is also live on @ADITHtech because a YouTube stream was started separately in YouTube Studio.'
+          : 'YouTube mirror is OFF: starting live here streams on ADITH only, not YouTube. To mirror, also start a stream in YouTube Studio (optional card below) — nothing starts on YouTube by itself.'}
+      </p>
 
       <div className="mono mut">Programme output — exactly what viewers see on the landing page</div>
       <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 14, background: '#000', overflow: 'hidden', border: live ? '2px solid var(--no)' : '1px solid var(--gb)' }}>
@@ -168,6 +235,7 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
         <video ref={progCam2} autoPlay playsInline muted style={vid({ inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: scene === 'camera2' ? 'block' : 'none' })} />
         {!hasCam && !hasScreen && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, padding: 16, textAlign: 'center' }}>Turn your camera on below, choose a scene, then press Start live. Viewers watch here on ADITH — no YouTube needed.</span>}
         {live && <span className="onair" style={{ position: 'absolute', top: 14, left: 14 }}><i />LIVE</span>}
+        {stats && <span className="mono" style={{ position: 'absolute', left: 14, bottom: 14, padding: '4px 10px', borderRadius: 999, background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 12 }}>{stats}</span>}
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Scene">
@@ -191,7 +259,7 @@ export default function BroadcastStudio({ initialLive, initialTitle, initialScen
       </div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
         {([
-          { key: 'cam' as const, label: 'Main camera', has: hasCam, ref: prevCam, value: cam, set: setCam },
+          { key: 'cam' as const, label: 'Main camera — external webcam / video camera / phone camera', has: hasCam, ref: prevCam, value: cam, set: setCam },
           { key: 'cam2' as const, label: 'Second camera (e.g. right-angle)', has: hasCam2, ref: prevCam2, value: cam2, set: setCam2 },
         ]).map((c) => (
           <div key={c.key} style={{ border: '1px solid var(--gb)', borderRadius: 14, padding: 12, display: 'grid', gap: 10 }}>

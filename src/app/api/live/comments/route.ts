@@ -1,8 +1,11 @@
+import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { createClient, publicClient } from '@/lib/supabase/server';
+import { getBroadcast } from '@/lib/platformLive';
 
-// Viewer comments: public submit + read approved/spotlight; HQ manager
-// approves, pushes one to the public overlay (spotlight), hides, removes.
+// Viewer comments: visible on screen straight away (approved on insert);
+// HQ manager queue sees them in realtime and can push one to the spotlight
+// overlay, hide or remove. Rate limit: one comment per 5s per session/IP.
 export const dynamic = 'force-dynamic';
 const json = (o: unknown, status = 200) => NextResponse.json(o, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -16,11 +19,22 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const b = await req.json().catch(() => ({})) as { name?: string; body?: string };
+  const bc = await getBroadcast();
+  if (!bc.live) return json({ ok: false, error: 'Comments open while ADITH is live.' }, 409);
+  const b = await req.json().catch(() => ({})) as { name?: string; body?: string; sessionId?: string };
   const body = (b.body ?? '').trim().slice(0, 300);
   const name = (b.name ?? '').trim().slice(0, 60) || 'Guest';
   if (body.length < 2) return json({ ok: false, error: 'Write a comment first.' }, 400);
-  const { error } = await publicClient().from('live_comments').insert({ name, body, status: 'pending' });
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
+  const sessionHash = createHash('sha256')
+    .update(`${(b.sessionId ?? '').slice(0, 80)}|${ip}`)
+    .digest('hex');
+  const since = new Date(Date.now() - 5000).toISOString();
+  const { data: recent } = await publicClient().from('live_comments')
+    .select('id').eq('session_hash', sessionHash).gte('created_at', since).limit(1);
+  if (recent && recent.length > 0) return json({ ok: false, error: 'Slow down small — one comment every few seconds.' }, 429);
+  const { error } = await publicClient().from('live_comments')
+    .insert({ name, body, status: 'approved', session_hash: sessionHash });
   if (error) return json({ ok: false, error: 'Comment could not be sent.' }, 500);
   return json({ ok: true });
 }

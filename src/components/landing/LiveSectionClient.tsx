@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useLiveStatus, type ClientLive } from '@/components/useLiveStatus';
 import PlatformLivePlayer from '@/components/PlatformLivePlayer';
+import LikeButton from '@/components/LikeButton';
 
 const embed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&rel=0`;
 
@@ -19,6 +20,7 @@ export default function LiveSectionClient({ initial, channelUrl }: { initial: Cl
             <PlatformLivePlayer initial={yt} />
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', padding: '18px 22px' }}>
               <strong style={{ fontSize: 18, fontWeight: 500, flex: '1 1 240px' }}>{yt.title ?? 'ADITH live'}</strong>
+              <LikeButton likes={yt.likes ?? 0} startedAt={yt.startedAt} />
               <Link className="btn pri" href="/live">Watch and ask questions</Link>
             </div>
           </>

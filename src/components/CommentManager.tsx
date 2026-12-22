@@ -12,7 +12,7 @@ export default function CommentManager() {
     fetch('/api/live/comments', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'queue' }) })
       .then((r) => r.json()).then((d) => { if (d.ok) setComments(d.comments ?? []); }).catch(() => {});
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
   const act = async (id: string, action: string) => {
     setError('');
     const r = await fetch('/api/live/comments', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, action }) });
@@ -24,8 +24,9 @@ export default function CommentManager() {
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
-        Manager queue: approve comments, or <b>Push to screen</b> to spotlight one on the public live picture
-        (landing + Live page) in realtime. One on screen at a time.
+        Viewer comments show on the public live picture <b>straight away</b> and land here in realtime so the
+        team can answer questions. <b>Push to screen</b> spotlights one big on the picture; Hide/Remove takes
+        a comment off everywhere.
       </p>
       {error && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, margin: 0 }}>{error}</p>}
       {visible.length === 0 && <p className="mut" style={{ fontSize: 14, margin: 0 }}>No viewer comments yet.</p>}

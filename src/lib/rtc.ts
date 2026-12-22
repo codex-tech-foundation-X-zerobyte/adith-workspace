@@ -16,11 +16,11 @@ export function describeMediaError(error: unknown, wantsVideo: boolean): string 
 export type DeviceChoice = { mic?: string; cam?: string };
 
 // A chosen device is asked for as "ideal", so a device that was unplugged since falls back to the default instead of failing.
-export async function getLocalMedia(video: boolean, pick: DeviceChoice = {}): Promise<MediaStream> {
+export async function getLocalMedia(video: boolean, pick: DeviceChoice & { broadcast?: boolean } = {}): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('unsupported', 'NotSupportedError');
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(pick.mic ? { deviceId: { ideal: pick.mic } } : {}) },
-    video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, ...(pick.cam ? { deviceId: { ideal: pick.cam } } : { facingMode: 'user' }) } : false,
+    video: video ? { width: { ideal: pick.broadcast ? 1920 : 1280 }, height: { ideal: pick.broadcast ? 1080 : 720 }, ...(pick.broadcast ? { frameRate: { ideal: 30, max: 30 } } : {}), ...(pick.cam ? { deviceId: { ideal: pick.cam } } : { facingMode: 'user' }) } : false,
   });
 }
 

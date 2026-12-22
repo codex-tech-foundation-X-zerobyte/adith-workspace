@@ -38,16 +38,19 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
       {flash}
       <div className="gl cd stg" style={{ borderColor: bc.live ? 'var(--no)' : undefined }}>
         <h3 style={{ fontSize: 20, marginBottom: 14 }}>Broadcast — ADITH livestream</h3>
-        <BroadcastStudio initialLive={bc.live} initialTitle={bc.title} initialScene={bc.scene} />
+        <BroadcastStudio initialLive={bc.live} initialTitle={bc.title} initialScene={bc.scene} initialYoutubeMirror={yt.youtubeMirror} initialLikes={yt.likes} />
       </div>
       <div className="gl cd stg">
         <h3 style={{ fontSize: 19, marginBottom: 12 }}>Viewer comments — manager</h3>
         <CommentManager />
       </div>
-      <div className="gl cd stg" style={{ borderColor: yt.live ? 'var(--no)' : undefined }}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>Optional mirror — YouTube @ADITHtech</h3>
-          {yt.live ? <span className="on-air"><i />LIVE NOW</span> : <span className="mono mut">Offline — not streaming</span>}
+      <details className="gl cd stg" style={{ borderColor: yt.youtubeMirror ? 'var(--no)' : undefined }}>
+        <summary style={{ cursor: 'pointer', fontSize: 17 }}>
+          Optional mirror — YouTube @ADITHtech · {yt.youtubeMirror ? 'ON — also live on YouTube' : 'OFF — ADITH only'}
+        </summary>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+          <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>YouTube mirror setup</h3>
+          {yt.youtubeMirror ? <span className="on-air"><i />LIVE NOW</span> : <span className="mono mut">Offline — not streaming</span>}
         </div>
         {yt.live && yt.videoId ? (
           <>
@@ -87,7 +90,10 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
           <a className="pb" href="/live" target="_blank" rel="noreferrer">Public Live page</a>
           <a className="pb" href={YT_CHANNEL_URL} target="_blank" rel="noreferrer">Channel @ADITHtech</a>
         </div>
-      </div>
+      </details>
+      <details className="gl cd stg">
+        <summary style={{ cursor: 'pointer', fontSize: 17 }}>Legacy / rehearsal tools — not the broadcast</summary>
+        <div style={{ display: 'grid', gap: 16, marginTop: 16 }}>
       {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
         {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.title}{s.status === 'live' ? ' (rehearsal)' : ''}</a>)}</div>}
 
@@ -146,9 +152,11 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
                 <li>Viewer questions appear only after someone approves them.</li>
                 <li>A finished stream cannot be restarted.</li></ul></div>
           </div>
-        </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No manual provider streams. YouTube broadcasts run from the card above — nothing to create here.</p></div>}
+        </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No manual provider streams. The ADITH broadcast runs from the Broadcast card at the top — nothing to create here.</p></div>}
+        </div>
+      </details>
 
-      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Other provider stream (not YouTube)</h3><p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 680 }}>Only for Mux, Cloudflare or Vimeo broadcasts. YouTube needs none of this — use the YouTube connection card at the top.</p>
+      <details className="gl cd stg"><summary style={{ cursor: 'pointer', fontSize: 17 }}>Other provider stream (not YouTube)</summary><h3 style={{ fontSize: 19, marginTop: 14 }}>Other provider stream</h3><p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 680 }}>Only for Mux, Cloudflare or Vimeo broadcasts. YouTube needs none of this — use the YouTube connection card at the top.</p>
         <form action={createStream} style={{ display: 'grid', gap: 10, marginTop: 12, maxWidth: 720 }}>
           <label htmlFor="title" className="mono mut">Title</label><input id="title" name="title" required minLength={3} maxLength={160} placeholder="Product launch" />
           <label htmlFor="description" className="mono mut">Description (optional)</label><textarea id="description" name="description" rows={2} maxLength={2000} />
@@ -163,15 +171,15 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             <li>Point your cameras at an encoder such as OBS or a hardware switcher. Choose scenes there.</li>
             <li>In the encoder, paste the ingest address and stream key. Test, and check the picture before you go live.</li>
             <li>For the ADITH livestream use the Broadcast card at the top. This form is only for an external provider player address. The rehearsal button here never broadcasts by itself.</li></ol></details>
-      </div>
+      </details>
 
-      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Viewer questions waiting for approval</h3>
+      <details className="gl cd stg"><summary style={{ cursor: 'pointer', fontSize: 17 }}>Old viewer questions waiting for approval</summary><h3 style={{ fontSize: 19, marginTop: 14 }}>Viewer questions waiting for approval</h3>
         {(pending ?? []).length === 0 ? <p className="mut" style={{ fontSize: 14, margin: '10px 0 0' }}>No questions waiting.</p> : (pending ?? []).map((q) => (
           <div key={q.id} style={{ borderTop: '1px solid var(--gb)', padding: '12px 0', marginTop: 10 }}>
             <div className="mut" style={{ fontSize: 13 }}>{q.name} · {list.find((s) => s.id === q.stream_id)?.title ?? 'Stream'}</div>
             <div style={{ margin: '6px 0 12px' }}><RichText text={q.body} /></div>
             <div style={{ display: 'flex', gap: 8 }}><form action={approveQuestion.bind(null, q.id)}><button className="pb pri" style={{ height: 34 }} type="submit">Show on page</button></form><form action={removeQuestion.bind(null, q.id)}><button className="pb" style={{ height: 34 }} type="submit">Remove</button></form></div></div>))}
-      </div>
+      </details>
     </div>
   );
 }
