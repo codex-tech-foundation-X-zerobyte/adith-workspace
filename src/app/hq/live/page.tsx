@@ -2,7 +2,6 @@ import { createClient } from '@/lib/supabase/server';
 import { RichText } from '@/components/Markdown';
 import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
-import LiveClock from '@/components/ws/LiveClock';
 import { PageHead } from '@/components/ws/Bits';
 import AutoRefresh from '@/components/AutoRefresh';
 import StudioCameraPreview from '@/components/StudioCameraPreview';
@@ -14,7 +13,10 @@ const SCENES = ['Intro', 'Presenter', 'Product demo', 'Q&A'];
 const KINDS = ['Camera', 'Screen', 'Encoder', 'Remote guest', 'Media file'];
 type Src = { name: string; kind: string };
 
-// The Live studio console: what is on air, the scene label viewers see, the sources the team is using, and where it appears.
+// The Live studio console. ON AIR means the real YouTube broadcast is live
+// (Public auto-detected, or Unlisted via the pasted watch link). The manual
+// stream flag below is only a local rehearsal session — it never broadcasts,
+// and the local camera preview never puts anyone on air.
 export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string; ytlink?: string }> }) {
   const sp = await searchParams, supabase = await createClient(), yt = await getLiveStatus();
   const [{ data: streams }, { data: ingest }, { data: pending }] = await Promise.all([
@@ -24,12 +26,12 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
   ]);
   const list = streams ?? [], ing = new Map((ingest ?? []).map((i) => [i.stream_id, i]));
   const cur = list.find((s) => s.id === sp.s) ?? list.find((s) => s.status === 'live') ?? list.find((s) => s.status === 'scheduled') ?? list[0] ?? null;
-  const sources = ((cur?.sources ?? []) as Src[]), onAir = cur?.status === 'live', over = cur?.status === 'ended', i = cur ? ing.get(cur.id) : null;
+  const sources = ((cur?.sources ?? []) as Src[]), rehearsal = cur?.status === 'live', onAir = yt.live, over = cur?.status === 'ended', i = cur ? ing.get(cur.id) : null;
   const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'ingest' ? 'The ingest address must start with rtmp://, rtmps:// or srt://.' : sp.error === 'ytlink' ? 'That is not a YouTube watch link. Paste the link from YouTube Studio, like https://www.youtube.com/watch?v=...' : 'That did not work. Check the details and that you are on the HQ team.'}</p> : sp.ytlink ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.ytlink === 'cleared' ? 'Unlisted watch link removed.' : 'Unlisted watch link saved. The site now checks that exact video.'}</p> : sp.created ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Stream created.</p> : null;
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <PageHead title="Live studio" sub="Access: HQ broadcast team only. Visitors watch on the public Live page."
-        right={onAir ? <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><span className="on-air"><i />ON AIR</span><LiveClock since={cur!.started_at ?? new Date().toISOString()} /></div> : undefined} />
+        right={onAir ? <span className="on-air"><i />ON AIR — YouTube live</span> : <span className="mono mut">OFF AIR — not broadcasting{rehearsal ? ' · rehearsal running' : ''}</span>} />
       {flash}
       <AutoRefresh seconds={15} />
       <div className="gl cd stg" style={{ borderColor: yt.live ? 'var(--no)' : undefined }}>
@@ -81,7 +83,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
         <StudioCameraPreview />
       </div>
       {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
-        {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.status === 'live' ? '● ' : ''}{s.title}</a>)}</div>}
+        {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.title}{s.status === 'live' ? ' (rehearsal)' : ''}</a>)}</div>}
 
       {cur ? (
         <div className="g2 stg" style={{ alignItems: 'start' }}>
@@ -89,19 +91,20 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Programme output</div>
               <div className="pv" style={{ aspectRatio: '16 / 9', borderRadius: 14, border: '1px solid var(--gb)', background: 'var(--gh)', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden' }}>
                 {yt.live && yt.videoId ? <iframe src={ytEmbedUrl(yt.videoId)} title="YouTube programme output" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
-                  : cur.playback_url && onAir ? <iframe src={cur.playback_url} title={`${cur.title} programme output`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                  : cur.playback_url && rehearsal ? <iframe src={cur.playback_url} title={`${cur.title} programme output`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
                   : <span className="mut" style={{ fontSize: 14, textAlign: 'center', padding: 16 }}>{over ? 'This stream has ended.' : 'No broadcast signal yet. This box shows the YouTube stream once it is live — it is not your local camera. Check your picture in “Your camera preview” above, and start the broadcast in YouTube Studio.'}</span>}
-                {onAir && <span className="mono" style={{ position: 'absolute', left: 12, bottom: 10, padding: '3px 10px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff' }}>{cur.scene}</span>}
+                {rehearsal && !onAir && <span className="mono" style={{ position: 'absolute', left: 12, bottom: 10, padding: '3px 10px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff' }}>Rehearsal — not broadcast · {cur.scene}</span>}
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
                 {SCENES.map((sc) => <form key={sc} action={setScene.bind(null, cur.id, sc)}><button className="pb" type="submit" disabled={over} aria-pressed={cur.scene === sc} style={cur.scene === sc ? { borderColor: 'var(--ac)', color: 'var(--ac)' } : undefined}>{sc}</button></form>)}
               </div>
-              <p className="mut" style={{ fontSize: 12, margin: '10px 0 0' }}>The scene name is shown to viewers. Switch the actual picture in your broadcast software (for example OBS), then pick the same scene here.</p>
+              <p className="mut" style={{ fontSize: 12, margin: '10px 0 0' }}>The scene name is a label for the team plan. Switch the actual picture in YouTube Studio or your broadcast software, then pick the same scene here.</p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-                {cur.status === 'scheduled' && <form action={setStatus.bind(null, cur.id, 'live')}><button className="pb pri" type="submit">Go live</button></form>}
-                {onAir && <form action={setStatus.bind(null, cur.id, 'ended')}><button className="pb stop" type="submit" style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff' }}>End stream</button></form>}
+                {cur.status === 'scheduled' && <form action={setStatus.bind(null, cur.id, 'live')}><button className="pb" type="submit">Start rehearsal (not broadcast)</button></form>}
+                {rehearsal && <form action={setStatus.bind(null, cur.id, 'ended')}><button className="pb stop" type="submit" style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff' }}>End rehearsal</button></form>}
                 {cur.status !== 'live' && <form action={deleteStream.bind(null, cur.id)}><button className="pb" type="submit" aria-label={`Delete ${cur.title}`}>Delete</button></form>}
               </div>
+              <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '12px 0 0' }}>A rehearsal is a local session flag for the team — it does <b>not</b> put you on air, and neither does the camera preview above. You are truly on air only when the YouTube stream is live: press <b>Go Live in YouTube Studio</b> (Public shows automatically; Unlisted also needs its watch link pasted in the YouTube card at the top). The ON AIR badge at the top follows that real YouTube state.</p>
             </div>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Camera and sources</div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
@@ -126,13 +129,13 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
                 <form action={setPublic.bind(null, cur.id, !cur.is_public)}><button type="submit" className="pb" disabled={over} role="switch" aria-checked={cur.is_public} aria-label="Show on the public Live page" style={{ minWidth: 76 }}>{cur.is_public ? 'On' : 'Off'}</button></form></div>
             </div>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Stream health</div>
-              <p style={{ fontSize: 14, margin: 0, lineHeight: 1.5 }}>Bitrate, dropped frames and delay are measured by your streaming provider. Open its dashboard while you are on air.</p>
+              <p style={{ fontSize: 14, margin: 0, lineHeight: 1.5 }}>Bitrate, dropped frames and delay are measured by your streaming provider. Open its dashboard while you are broadcasting.</p>
               {i && <details style={{ marginTop: 12 }}><summary className="mut" style={{ cursor: 'pointer', fontSize: 14 }}>Show ingest details</summary><p style={{ fontSize: 13, overflowWrap: 'anywhere' }}>Address: <code>{i.ingest_url}</code><br />Key: <code>{i.stream_key ?? 'none'}</code></p></details>}
               {cur.scheduled_at && <p className="mut" style={{ fontSize: 13, margin: '10px 0 0' }}>Planned: <LocalTime iso={cur.scheduled_at} /></p>}
             </div>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Rules for every broadcast</div>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.7 }}>
-                <li>Only the HQ broadcast team can go live, end a stream or change it.</li>
+                <li>Only the HQ broadcast team can start a rehearsal, end it or change a stream. Broadcasting itself starts in YouTube Studio.</li>
                 <li>Every start, end and change is written to the audit log.</li>
                 <li>Viewer questions appear only after someone approves them.</li>
                 <li>A finished stream cannot be restarted.</li></ul></div>
@@ -153,7 +156,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             <li>Create a live input with your streaming provider (Cloudflare Stream, Mux, YouTube or Vimeo). It gives you an ingest address, a stream key and a player address.</li>
             <li>Point your cameras at an encoder such as OBS or a hardware switcher. Choose scenes there.</li>
             <li>In the encoder, paste the ingest address and stream key. Test, and check the picture before you go live.</li>
-            <li>Create the stream here with the player address, then press Go live.</li></ol></details>
+            <li>Create the stream here with the player address, then start the broadcast with your provider. The rehearsal button here never broadcasts by itself.</li></ol></details>
       </div>
 
       <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Viewer questions waiting for approval</h3>

@@ -15,7 +15,9 @@ export default async function Live() {
     supabase.from('live_streams').select('id, title, description, status, scheduled_at, playback_url, scene').order('scheduled_at', { ascending: false, nullsFirst: false }).limit(30),
     supabase.from('live_questions').select('id, stream_id, name, body').eq('approved', true).order('created_at').limit(300),
   ]);
-  const all = (data ?? []) as Stream[];
+  // A manual stream flag is only a local rehearsal — never present it as
+  // LIVE to visitors. Only the real YouTube broadcast below is live.
+  const all = ((data ?? []) as Stream[]).map((s) => (s.status === 'live' ? { ...s, status: 'scheduled' as const } : s));
   const rank = (s: Stream) => (s.status === 'live' ? 0 : s.status === 'scheduled' ? 1 : 2);
   const time = (s: Stream) => (s.scheduled_at ? new Date(s.scheduled_at).getTime() : 0);
   const streams = all.filter((s) => s.status !== 'ended' || s.playback_url).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? time(a) - time(b) : time(b) - time(a)));
@@ -23,7 +25,7 @@ export default async function Live() {
   // auto-detect; Unlisted only via the watch link HQ pasted in Live studio;
   // Private never appears.
   const yt = await getLiveStatus();
-  if (yt.live && yt.videoId && !streams.some((s) => s.status === 'live')) {
+  if (yt.live && yt.videoId) {
     streams.unshift({ id: `yt-${yt.videoId}`, title: yt.title ?? 'ADITH live on YouTube', description: 'Live now on YouTube @ADITHtech.', status: 'live', scheduled_at: null, playback_url: ytEmbedUrl(yt.videoId), scene: null });
   }
   return (
