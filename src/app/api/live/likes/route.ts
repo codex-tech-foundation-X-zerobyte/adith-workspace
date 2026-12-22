@@ -25,9 +25,11 @@ export async function POST(req: Request) {
   const bc = await getBroadcast();
   if (!bc.live || !bc.startedAt) return json({ ok: false, error: 'ADITH is not live right now.' }, 409);
   const b = await req.json().catch(() => ({})) as { sessionId?: string };
+  // Hash the device session only: IPs rotate behind proxies/VPNs, which
+  // would let one device like/comment repeatedly. IP is fallback only.
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const sessionHash = createHash('sha256')
-    .update(`${(b.sessionId ?? '').slice(0, 80)}|${ip}`)
+    .update((b.sessionId ?? '').trim().slice(0, 80) || `ip:${ip}`)
     .digest('hex');
   const { error } = await publicClient().from('live_likes')
     .insert({ broadcast_started_at: bc.startedAt, session_hash: sessionHash });

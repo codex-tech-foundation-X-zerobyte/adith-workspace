@@ -25,9 +25,11 @@ export async function POST(req: Request) {
   const body = (b.body ?? '').trim().slice(0, 300);
   const name = (b.name ?? '').trim().slice(0, 60) || 'Guest';
   if (body.length < 2) return json({ ok: false, error: 'Write a comment first.' }, 400);
+  // Hash the device session only: IPs rotate behind proxies/VPNs, which
+  // would let one device like/comment repeatedly. IP is fallback only.
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const sessionHash = createHash('sha256')
-    .update(`${(b.sessionId ?? '').slice(0, 80)}|${ip}`)
+    .update((b.sessionId ?? '').trim().slice(0, 80) || `ip:${ip}`)
     .digest('hex');
   const since = new Date(Date.now() - 5000).toISOString();
   const { data: recent } = await publicClient().from('live_comments')
