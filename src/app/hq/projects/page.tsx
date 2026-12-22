@@ -18,6 +18,7 @@ export default async function HqProjects({ searchParams }: { searchParams: Promi
     supabase.from('tasks').select('project_id, status, due_date, assignee_id').is('company_id', null),
     supabase.from('projects').select('id, name, deleted_at').eq('scope', 'general').not('deleted_at', 'is', null).order('deleted_at', { ascending: false }),
   ]);
+  const { data: intros } = await supabase.from('project_introductions').select('id, project_name, company_name, summary, roadmap, progress_percent, progress_note, lead_name, team, landing_status').eq('visibility', 'hq').order('updated_at', { ascending: false });
   const ex = await boardExtras(supabase, tasks ?? []);
   const t = tally(tasks ?? []), ts = tasks ?? [], today = new Date().toISOString().slice(0, 10);
   const list = (projects ?? []).map((p) => ({ id: p.id, name: p.name, status: p.status, ...ex(p.id), done: t.get(p.id)?.done ?? 0, total: t.get(p.id)?.total ?? 0, company: 'ADITH HQ', accent: 'var(--ac)', href: `/hq/projects/${p.id}` }));
@@ -44,6 +45,25 @@ export default async function HqProjects({ searchParams }: { searchParams: Promi
       {sp.deleted && <div role="status" className="gl cd" style={{ marginBottom: 16 }}>Project deleted. It is hidden everywhere and can be restored below from Deleted projects.</div>}
       {sp.restored && <div role="status" className="gl cd" style={{ marginBottom: 16 }}>Project restored.</div>}
       {sp.error === 'delete' && <div role="alert" className="gl cd" style={{ color: 'var(--no)', marginBottom: 16 }}>That did not work. Only the group owner can delete or restore HQ projects, and the name must match exactly.</div>}
+      <h2 style={{ fontSize: 22, margin: '8px 0 4px' }}>Introduced to HQ</h2>
+      <p className="mut" style={{ margin: '0 0 16px', fontSize: 14 }}>Projects companies have introduced to everyone. Only the introduction is shared here — tasks, code and private details stay inside the owning company.</p>
+      {(intros ?? []).length === 0 && <div className="gl cd" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>No project introductions published to HQ yet. Open a project in its company and publish its introduction.</p></div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginBottom: 24 }}>
+        {(intros ?? []).map((i) => (
+          <article key={i.id} className="gl cd" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 19, flex: 1 }}>{i.project_name}</h3><span className="chip">{i.company_name}</span>
+            </div>
+            {i.summary && <p style={{ margin: 0, lineHeight: 1.6 }}>{i.summary}</p>}
+            <div aria-label={`Progress ${i.progress_percent}%`} style={{ height: 8, borderRadius: 99, background: 'var(--gb)', overflow: 'hidden' }}>
+              <div style={{ width: `${i.progress_percent}%`, height: '100%', background: 'var(--ac)' }} />
+            </div>
+            <p className="mut" style={{ margin: 0, fontSize: 13 }}>{i.progress_percent}%{i.progress_note ? ` · ${i.progress_note}` : ''}</p>
+            {i.lead_name && <p className="mut" style={{ margin: 0, fontSize: 13 }}>Lead: {i.lead_name}{i.team ? ` · Team: ${i.team}` : ''}</p>}
+            {i.roadmap && <details><summary className="pb" style={{ width: 'fit-content' }}>Roadmap</summary>
+              <ol style={{ margin: '10px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>{i.roadmap.split('\n').filter(Boolean).map((s: string, n: number) => <li key={n}>{s}</li>)}</ol></details>}
+          </article>))}
+      </div>
       <ProjectsBoard projects={list} />
       <DeletedProjects projects={deleted ?? []} restoreAction={restoreHqProject} />
     </>

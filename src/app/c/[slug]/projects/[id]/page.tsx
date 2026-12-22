@@ -8,6 +8,8 @@ import { createTask, deleteProject, linkRepo, setProjectStatus, setTaskStatus, u
 import { DeleteProjectCard } from '@/components/ws/DeleteProject';
 import { getAccess } from '@/lib/access';
 import { shareProject } from '../../../../portal/actions';
+import ProjectIntroduction from '@/components/ws/ProjectIntroduction';
+import { saveProjectIntroduction } from '../../../../project-intro-actions';
 
 const TASK: Record<string, string> = { todo: 'To do', doing: 'Doing', done: 'Done' };
 
@@ -19,6 +21,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   if (!project || project.deleted_at) notFound();
   const access = await getAccess();
   const canDelete = !!access && !!project.company_id && access.adminIds.has(project.company_id);
+  const { data: intro } = await supabase.from('project_introductions').select('summary, problem, audience, roadmap, progress_percent, progress_note, lead_name, team, visibility, landing_status').eq('project_id', id).maybeSingle();
   const { data: tasks } = await supabase.from('tasks').select('id, title, status, due_date').eq('project_id', id).order('created_at');
   const list = tasks ?? [], done = list.filter((t) => t.status === 'done').length, pct = list.length ? Math.round((done / list.length) * 100) : 0, today = new Date().toISOString().slice(0, 10);
   return (
@@ -56,6 +59,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <label htmlFor="repo" className="mut" style={{ fontSize: 13 }}>Link a repository (owner/name or its GitHub address)</label>
                 <input id="repo" name="repo" className="in" placeholder="your-org/your-repo" required maxLength={200} /><button className="pb" type="submit" style={{ width: 'fit-content' }}>Link</button></form>)}
           </div>
+          <ProjectIntroduction intro={intro} canWrite={!!access && !!project.company_id && access.writeIds.has(project.company_id)} isGroupOwner={!!access?.isGroupOwner} action={saveProjectIntroduction.bind(null, `/c/${slug}/projects/${id}`, id)} />
           {canDelete && <DeleteProjectCard action={deleteProject.bind(null, slug, id)} name={project.name} taskCount={list.length} scopeLabel="this company" />}
         </div>
       </div>

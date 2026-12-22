@@ -6,6 +6,8 @@ import { PageHead } from '@/components/ws/Bits';
 import { DeleteProjectCard } from '@/components/ws/DeleteProject';
 import { getAccess } from '@/lib/access';
 import { createHqProjectTask, deleteHqProject, setHqProjectStatus } from '../actions';
+import ProjectIntroduction from '@/components/ws/ProjectIntroduction';
+import { saveProjectIntroduction } from '../../../project-intro-actions';
 
 export default async function HqProjectDetail({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }>;
@@ -16,6 +18,7 @@ export default async function HqProjectDetail({ params, searchParams }: {
     .select('id, name, description, status, github_repo, deleted_at').eq('id', id).eq('scope', 'general').maybeSingle();
   if (!project || project.deleted_at) notFound();
   const access = await getAccess();
+  const { data: intro } = await supabase.from('project_introductions').select('summary, problem, audience, roadmap, progress_percent, progress_note, lead_name, team, visibility, landing_status').eq('project_id', id).maybeSingle();
   const { data: tasks } = await supabase.from('tasks')
     .select('id, title, status, due_date').eq('project_id', id).order('created_at');
   return (
@@ -38,6 +41,7 @@ export default async function HqProjectDetail({ params, searchParams }: {
         <div style={{ marginBottom: 16 }}>
           <DeleteProjectCard action={deleteHqProject.bind(null, id)} name={project.name} taskCount={(tasks ?? []).length} scopeLabel="HQ" />
         </div>)}
+      <div style={{ marginBottom: 16 }}><ProjectIntroduction intro={intro} canWrite={!!access?.isHq} isGroupOwner={!!access?.isGroupOwner} action={saveProjectIntroduction.bind(null, `/hq/projects/${id}`, id)} /></div>
       <div className="gl cd" style={{ display: 'grid', gap: 12 }}>
         <h3 style={{ margin: 0, fontSize: 18 }}>Tasks</h3>
         {(tasks ?? []).length === 0 && <p className="mut" style={{ margin: 0 }}>No tasks yet.</p>}
