@@ -4,6 +4,8 @@ import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
 import LiveClock from '@/components/ws/LiveClock';
 import { PageHead } from '@/components/ws/Bits';
+import AutoRefresh from '@/components/AutoRefresh';
+import { youtubeLive, ytEmbedUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
 import { addSource, approveQuestion, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus } from './actions';
 
 const SCENES = ['Intro', 'Presenter', 'Product demo', 'Q&A'];
@@ -12,7 +14,7 @@ type Src = { name: string; kind: string };
 
 // The Live studio console: what is on air, the scene label viewers see, the sources the team is using, and where it appears.
 export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string }> }) {
-  const sp = await searchParams, supabase = await createClient();
+  const sp = await searchParams, supabase = await createClient(), yt = await youtubeLive();
   const [{ data: streams }, { data: ingest }, { data: pending }] = await Promise.all([
     supabase.from('live_streams').select('id, title, status, scheduled_at, started_at, playback_url, is_public, scene, sources, active_source').order('created_at', { ascending: false }).limit(50),
     supabase.from('live_stream_ingest').select('stream_id, ingest_url, stream_key'),
@@ -27,6 +29,40 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
       <PageHead title="Live studio" sub="Access: HQ broadcast team only. Visitors watch on the public Live page."
         right={onAir ? <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><span className="on-air"><i />ON AIR</span><LiveClock since={cur!.started_at ?? new Date().toISOString()} /></div> : undefined} />
       {flash}
+      <AutoRefresh seconds={60} />
+      <div className="gl cd stg" style={{ borderColor: yt.live ? 'var(--no)' : undefined }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>YouTube connection — @ADITHtech</h3>
+          {yt.live ? <span className="on-air"><i />LIVE NOW</span> : <span className="mono mut">Offline — not streaming</span>}
+        </div>
+        {yt.live && yt.videoId ? (
+          <>
+            <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 14, overflow: 'hidden', background: '#000', marginTop: 14 }}>
+              <iframe src={ytEmbedUrl(yt.videoId)} title={yt.title ?? 'ADITH live on YouTube'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+            </div>
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '12px 0 0' }}><b>{yt.title ?? 'ADITH live'}</b> is on air and showing automatically in the landing page Live section and on the public Live page. To end it, stop the stream in YouTube Studio; this page and the site return to offline within about a minute.</p>
+          </>
+        ) : (
+          <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 720 }}>
+            This is the one start path — no player address to paste, no stream key stored here.
+            The site checks @ADITHtech every minute; when you start in YouTube Studio, the video appears
+            here, in the landing page Live section and on the public Live page by itself.
+          </p>
+        )}
+        <ol style={{ margin: '14px 0 0', paddingLeft: 20, fontSize: 14, lineHeight: 1.8, maxWidth: 720 }}>
+          <li>Open YouTube Studio (button below) signed in as @ADITHtech, then Go Live.</li>
+          <li>Set visibility: <b>Unlisted</b> for today&apos;s test, <b>Public</b> for the 10 January opening. <b>Private never appears on the site.</b></li>
+          <li>Start the stream in YouTube Studio. Never show the stream key on screen.</li>
+          <li>Come back here: within about a minute this card flips to LIVE NOW with the picture. That same picture is what visitors see on the landing page.</li>
+          <li>To finish, end the stream in YouTube Studio. Nothing to switch off here.</li>
+        </ol>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
+          <a className="pb pri" href={`https://studio.youtube.com/channel/${YT_CHANNEL_ID}/livestreaming`} target="_blank" rel="noreferrer">Open YouTube Studio</a>
+          <a className="pb" href="/#live" target="_blank" rel="noreferrer">Landing Live section</a>
+          <a className="pb" href="/live" target="_blank" rel="noreferrer">Public Live page</a>
+          <a className="pb" href={YT_CHANNEL_URL} target="_blank" rel="noreferrer">Channel @ADITHtech</a>
+        </div>
+      </div>
       {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
         {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.status === 'live' ? '● ' : ''}{s.title}</a>)}</div>}
 
@@ -82,17 +118,9 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
                 <li>Viewer questions appear only after someone approves them.</li>
                 <li>A finished stream cannot be restarted.</li></ul></div>
           </div>
-        </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No streams yet. Create one below.</p></div>}
+        </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No manual provider streams. YouTube broadcasts run from the card above — nothing to create here.</p></div>}
 
-      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>YouTube connection</h3>
-        <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 680 }}>
-          The public site is connected to YouTube <b>@ADITHtech</b>. Start the stream in YouTube Studio and,
-          within about a minute, it appears automatically in the landing page Live section and at the top of the public Live page.
-          <b> Private</b> YouTube streams never appear on the site; use <b>Unlisted</b> for tests you want to see embedded,
-          and <b>Public</b> for the opening. No stream key is stored on the site.
-        </p></div>
-
-      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>New stream</h3>
+      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Other provider stream (not YouTube)</h3><p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 680 }}>Only for Mux, Cloudflare or Vimeo broadcasts. YouTube needs none of this — use the YouTube connection card at the top.</p>
         <form action={createStream} style={{ display: 'grid', gap: 10, marginTop: 12, maxWidth: 720 }}>
           <label htmlFor="title" className="mono mut">Title</label><input id="title" name="title" required minLength={3} maxLength={160} placeholder="Product launch" />
           <label htmlFor="description" className="mono mut">Description (optional)</label><textarea id="description" name="description" rows={2} maxLength={2000} />
