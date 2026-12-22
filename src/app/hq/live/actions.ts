@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { parseYouTubeVideoId } from '@/lib/youtubeLive';
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const uuid = /^[0-9a-f-]{36}$/i;
@@ -89,4 +90,27 @@ export async function removeSource(id: string, name: string) {
   const { data: s } = await supabase.from('live_streams').select('sources').eq('id', id).maybeSingle();
   const { error } = await supabase.rpc('live_set_sources', { p_id: id, p_sources: ((s?.sources ?? []) as { name: string }[]).filter((x) => x.name !== name) });
   back(id, error ? '&error=1' : '');
+}
+
+// Unlisted test support: HQ pastes the YouTube watch link; the site checks
+// that exact video and embeds it while live. Only the video id is stored,
+// never a stream key. Public streams auto-detect; Private never shows.
+export async function setYoutubeLink(formData: FormData) {
+  const videoId = parseYouTubeVideoId(text(formData, 'watch'));
+  if (!videoId) redirect('/hq/live?error=ytlink');
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const { error } = await supabase.from('live_youtube_link')
+    .upsert({ id: 1, video_id: videoId, updated_by: user.id, updated_at: new Date().toISOString() });
+  if (!error) await supabase.rpc('log_event', { p_action: 'live.youtube_link_set', p_target_type: 'live_stream', p_target_id: videoId, p_company: null, p_meta: {} });
+  revalidatePath('/'); revalidatePath('/live'); revalidatePath('/hq/live');
+  redirect(error ? '/hq/live?error=1' : '/hq/live?ytlink=1');
+}
+export async function clearYoutubeLink() {
+  const supabase = await createClient();
+  const { error } = await supabase.from('live_youtube_link').delete().eq('id', 1);
+  if (!error) await supabase.rpc('log_event', { p_action: 'live.youtube_link_cleared', p_target_type: 'live_stream', p_target_id: 'youtube', p_company: null, p_meta: {} });
+  revalidatePath('/'); revalidatePath('/live'); revalidatePath('/hq/live');
+  redirect(error ? '/hq/live?error=1' : '/hq/live?ytlink=cleared');
 }

@@ -5,16 +5,17 @@ import DateTimeField from '@/components/DateTimeField';
 import LiveClock from '@/components/ws/LiveClock';
 import { PageHead } from '@/components/ws/Bits';
 import AutoRefresh from '@/components/AutoRefresh';
-import { youtubeLive, ytEmbedUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
-import { addSource, approveQuestion, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus } from './actions';
+import { ytEmbedUrl, ytWatchUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
+import { getLiveStatus } from '@/lib/liveStatus';
+import { addSource, approveQuestion, clearYoutubeLink, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus, setYoutubeLink } from './actions';
 
 const SCENES = ['Intro', 'Presenter', 'Product demo', 'Q&A'];
 const KINDS = ['Camera', 'Screen', 'Encoder', 'Remote guest', 'Media file'];
 type Src = { name: string; kind: string };
 
 // The Live studio console: what is on air, the scene label viewers see, the sources the team is using, and where it appears.
-export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string }> }) {
-  const sp = await searchParams, supabase = await createClient(), yt = await youtubeLive();
+export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string; ytlink?: string }> }) {
+  const sp = await searchParams, supabase = await createClient(), yt = await getLiveStatus();
   const [{ data: streams }, { data: ingest }, { data: pending }] = await Promise.all([
     supabase.from('live_streams').select('id, title, status, scheduled_at, started_at, playback_url, is_public, scene, sources, active_source').order('created_at', { ascending: false }).limit(50),
     supabase.from('live_stream_ingest').select('stream_id, ingest_url, stream_key'),
@@ -23,13 +24,13 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
   const list = streams ?? [], ing = new Map((ingest ?? []).map((i) => [i.stream_id, i]));
   const cur = list.find((s) => s.id === sp.s) ?? list.find((s) => s.status === 'live') ?? list.find((s) => s.status === 'scheduled') ?? list[0] ?? null;
   const sources = ((cur?.sources ?? []) as Src[]), onAir = cur?.status === 'live', over = cur?.status === 'ended', i = cur ? ing.get(cur.id) : null;
-  const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'ingest' ? 'The ingest address must start with rtmp://, rtmps:// or srt://.' : 'That did not work. Check the details and that you are on the HQ team.'}</p> : sp.created ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Stream created.</p> : null;
+  const flash = sp.error ? <p role="alert" style={{ color: 'var(--no)', margin: '0 8px' }}>{sp.error === 'ingest' ? 'The ingest address must start with rtmp://, rtmps:// or srt://.' : sp.error === 'ytlink' ? 'That is not a YouTube watch link. Paste the link from YouTube Studio, like https://www.youtube.com/watch?v=...' : 'That did not work. Check the details and that you are on the HQ team.'}</p> : sp.ytlink ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>{sp.ytlink === 'cleared' ? 'Unlisted watch link removed.' : 'Unlisted watch link saved. The site now checks that exact video.'}</p> : sp.created ? <p role="status" style={{ color: 'var(--ac)', margin: '0 8px' }}>Stream created.</p> : null;
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <PageHead title="Live studio" sub="Access: HQ broadcast team only. Visitors watch on the public Live page."
         right={onAir ? <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}><span className="on-air"><i />ON AIR</span><LiveClock since={cur!.started_at ?? new Date().toISOString()} /></div> : undefined} />
       {flash}
-      <AutoRefresh seconds={60} />
+      <AutoRefresh seconds={15} />
       <div className="gl cd stg" style={{ borderColor: yt.live ? 'var(--no)' : undefined }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>YouTube connection — @ADITHtech</h3>
@@ -40,22 +41,33 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 14, overflow: 'hidden', background: '#000', marginTop: 14 }}>
               <iframe src={ytEmbedUrl(yt.videoId)} title={yt.title ?? 'ADITH live on YouTube'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
             </div>
-            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '12px 0 0' }}><b>{yt.title ?? 'ADITH live'}</b> is on air and showing automatically in the landing page Live section and on the public Live page. To end it, stop the stream in YouTube Studio; this page and the site return to offline within about a minute.</p>
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '12px 0 0' }}><b>{yt.title ?? 'ADITH live'}</b> is on air ({yt.source === 'unlisted' ? 'Unlisted, via the watch link below' : 'Public, auto-detected'}) and showing in the hero, header, landing Live section and public Live page. To end it, stop the stream in YouTube Studio; open pages return to offline by themselves in about 15–30 seconds.</p>
           </>
         ) : (
           <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 720 }}>
-            This is the one start path — no player address to paste, no stream key stored here.
-            The site checks @ADITHtech every minute; when you start in YouTube Studio, the video appears
-            here, in the landing page Live section and on the public Live page by itself.
+            No stream key is stored here. A <b>Public</b> stream is detected automatically from @ADITHtech.
+            An <b>Unlisted</b> test stream is invisible on the channel page, so paste its watch link below and
+            the site checks that exact video. <b>Private never appears on the site.</b>
+            Open pages update by themselves about every 15 seconds — no refresh needed.
           </p>
         )}
         <ol style={{ margin: '14px 0 0', paddingLeft: 20, fontSize: 14, lineHeight: 1.8, maxWidth: 720 }}>
           <li>Open YouTube Studio (button below) signed in as @ADITHtech, then Go Live.</li>
-          <li>Set visibility: <b>Unlisted</b> for today&apos;s test, <b>Public</b> for the 10 January opening. <b>Private never appears on the site.</b></li>
+          <li>Set visibility: <b>Public</b> for the 10 January opening (shows automatically), or <b>Unlisted</b> for a test. <b>Private never appears on the site.</b></li>
           <li>Start the stream in YouTube Studio. Never show the stream key on screen.</li>
-          <li>Come back here: within about a minute this card flips to LIVE NOW with the picture. That same picture is what visitors see on the landing page.</li>
+          <li>Unlisted test only: copy the watch link in YouTube Studio and paste it in the box below. Public needs no link.</li>
+          <li>Within about 15–30 seconds this card flips to LIVE NOW, and the hero, header, landing Live section and public Live page update on already-open pages by themselves.</li>
           <li>To finish, end the stream in YouTube Studio. Nothing to switch off here.</li>
         </ol>
+        <form action={setYoutubeLink} style={{ display: 'grid', gap: 8, marginTop: 16, maxWidth: 720 }}>
+          <label htmlFor="ytwatch" className="mono mut">Unlisted test — paste YouTube watch link</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input id="ytwatch" name="watch" type="url" required placeholder="https://www.youtube.com/watch?v=..." style={{ flex: '1 1 280px' }} defaultValue={yt.linkedVideoId ? ytWatchUrl(yt.linkedVideoId) : ''} />
+            <button className="pb pri" type="submit">Save link</button>
+          </div>
+          <p className="mut" style={{ fontSize: 12, margin: 0 }}>{yt.linkedVideoId ? <>Saved. The site is checking that exact video{yt.live && yt.source === 'unlisted' ? ' — it is live now.' : ' — it is not live yet, or has ended.'}</> : 'Nothing saved. Needed only for Unlisted tests; Public streams show automatically.'}</p>
+        </form>
+        {yt.linkedVideoId && <form action={clearYoutubeLink} style={{ marginTop: 8 }}><button className="pb" type="submit">Remove saved link</button></form>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
           <a className="pb pri" href={`https://studio.youtube.com/channel/${YT_CHANNEL_ID}/livestreaming`} target="_blank" rel="noreferrer">Open YouTube Studio</a>
           <a className="pb" href="/#live" target="_blank" rel="noreferrer">Landing Live section</a>

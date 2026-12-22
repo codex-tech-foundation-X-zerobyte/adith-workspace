@@ -5,12 +5,14 @@ import { usePathname } from 'next/navigation';
 import Logo from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
 import { navLinks } from '@/lib/site';
+import { useLiveStatus } from '@/components/useLiveStatus';
 
 // Public top navigation. Desktop keeps the inline links; on phones the links
 // move into a clean pull-down sheet instead of a cramped sideways scroll row.
 export default function SiteNav() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const { live } = useLiveStatus({ live: false, videoId: null, title: null });
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
     if (!open) return;
@@ -22,7 +24,8 @@ export default function SiteNav() {
     <div className="w">
       <nav className="nav" aria-label="Main">
         <Link className="logo" href="/"><Logo size={22} />ADITH</Link>
-        <div className="links">{navLinks.map(([l, h]) => (<Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{l}</Link>))}</div>
+        <div className="links">{navLinks.map(([l, h]) => (<Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{l}</Link>))}
+          <Link href="/live" className={live ? 'nav-live' : undefined} aria-current={path === '/live' ? 'page' : undefined}>{live ? <><span className="live-dot" aria-hidden="true" />Live now</> : 'Live'}</Link></div>
         <div style={{ flex: 1 }} />
         <ThemeToggle />
         <Link className="btn" href="/login">Sign in</Link>
@@ -38,6 +41,7 @@ export default function SiteNav() {
               <span>{l}</span><span aria-hidden="true">→</span>
             </Link>
           ))}
+          <Link href="/live" className={path === '/live' ? 'on' : undefined} aria-current={path === '/live' ? 'page' : undefined}><span>{live ? '● Live now' : 'Live'}</span><span aria-hidden="true">→</span></Link>
           <Link href="/login"><span>Sign in</span><span aria-hidden="true">→</span></Link>
           <Link href="/workspace" className="mnav-cta"><span>Enter workspace</span><span aria-hidden="true">→</span></Link>
           <Link href="/contact"><span>Contact us</span><span aria-hidden="true">→</span></Link>

@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import HeroWindow from '@/components/landing/HeroWindow';
 import LiveSection from '@/components/landing/LiveSection';
+import HeroLivePill from '@/components/landing/HeroLivePill';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import { companies, nameMeaning } from '@/lib/site';
+import { getLiveStatus } from '@/lib/liveStatus';
 
 export const revalidate = 60;
 const H2 = { fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 } as const;
@@ -10,11 +12,12 @@ const H2 = { fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 } as const;
 export default async function Home() {
   const { data } = await createClient().from('job_openings').select('id, title, department, location, companies(name)').order('created_at', { ascending: false }).limit(4);
   const roles = data ?? [];
+  const live = await getLiveStatus();
   const coName = (c: unknown) => ((Array.isArray(c) ? c[0] : c) as { name: string } | null)?.name ?? '';
   return (
     <div className="lp">
       <section className="w hero">
-        <Link href="/careers" className="ann hd"><b>New</b>Careers now open across all three companies &rarr;</Link>
+        <HeroLivePill initial={{ live: live.live, videoId: live.videoId, title: live.title }} />
         <div className="eyebrow hd" style={{ animationDelay: '.05s' }}>ADITH &middot; Advancing Digital Innovation Through Humanity</div>
         <h1 className="hd" style={{ animationDelay: '.1s' }}>One workspace for <span style={{ color: 'var(--ac)' }}>every company</span> in the group</h1>
         <p className="hd" style={{ animationDelay: '.2s' }}>Departments, projects, chat, documents and meetings for each company, with the group connected and nothing shared by accident.</p>
