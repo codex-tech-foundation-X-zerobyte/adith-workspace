@@ -1,0 +1,46 @@
+import Link from 'next/link';
+import { youtubeLive, ytEmbedUrl, YT_CHANNEL_URL } from '@/lib/youtubeLive';
+
+// Landing Live section: when @ADITHtech is live on YouTube the stream shows
+// here automatically; otherwise an honest offline card for the next stream.
+export default async function LiveSection() {
+  const yt = await youtubeLive();
+  return (
+    <section className="w sec" id="live" style={{ paddingTop: 0 }}>
+      <div className="mono mut">Live</div>
+      <h2 style={{ fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 }}>
+        {yt.live ? <>We are <span style={{ color: 'var(--ac)' }}>live now</span>.</> : <>Launches and presentations, <span style={{ color: 'var(--ac)' }}>as they happen</span>.</>}
+      </h2>
+      <div style={{ marginTop: 28, border: '1px solid var(--bd)', borderRadius: 20, background: 'var(--card)', overflow: 'hidden' }}>
+        {yt.live && yt.videoId ? (
+          <>
+            <div style={{ position: 'relative', aspectRatio: '16 / 9', background: '#000' }}>
+              <iframe src={ytEmbedUrl(yt.videoId)} title={yt.title ?? 'ADITH live on YouTube'}
+                allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+              <span className="onair" style={{ position: 'absolute', top: 16, left: 16, pointerEvents: 'none' }}><i />LIVE</span>
+            </div>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', padding: '18px 22px' }}>
+              <strong style={{ fontSize: 18, fontWeight: 500, flex: '1 1 240px' }}>{yt.title ?? 'ADITH live'}</strong>
+              <Link className="btn pri" href="/live">Watch and ask questions</Link>
+            </div>
+          </>
+        ) : (
+          <div style={{ padding: 'clamp(24px,4vw,44px)', display: 'grid', gap: 14 }}>
+            <span className="chip mut" style={{ justifySelf: 'start' }}>Not live right now</span>
+            <strong style={{ fontSize: 'clamp(22px,3vw,32px)', fontWeight: 500, lineHeight: 1.2 }}>ADITH opens Sunday 10 January 2027, live online.</strong>
+            <p className="mut" style={{ fontSize: 16, lineHeight: 1.6, margin: 0, maxWidth: 640 }}>
+              The opening livestream will appear here automatically when it starts on our YouTube channel.
+              Join from anywhere, no physical venue.
+            </p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
+              <Link className="btn pri" href="/live">Live page</Link>
+              <a className="btn" href={YT_CHANNEL_URL} target="_blank" rel="noreferrer">YouTube @ADITHtech</a>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

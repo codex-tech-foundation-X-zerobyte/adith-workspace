@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import HeroWindow from '@/components/landing/HeroWindow';
+import LiveSection from '@/components/landing/LiveSection';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import { companies, nameMeaning } from '@/lib/site';
 
-export const revalidate = 300;
+export const revalidate = 60;
 const H2 = { fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 } as const;
 
 export default async function Home() {
@@ -17,9 +18,9 @@ export default async function Home() {
         <div className="eyebrow hd" style={{ animationDelay: '.05s' }}>ADITH &middot; Advancing Digital Innovation Through Humanity</div>
         <h1 className="hd" style={{ animationDelay: '.1s' }}>One workspace for <span style={{ color: 'var(--ac)' }}>every company</span> in the group</h1>
         <p className="hd" style={{ animationDelay: '.2s' }}>Departments, projects, chat, documents and meetings for each company, with the group connected and nothing shared by accident.</p>
-        <div className="hd" style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginTop: 32, animationDelay: '.3s' }}>
-          <Link className="btn pri" href="/workspace" style={{ whiteSpace: 'nowrap' }}>Enter workspace</Link>
-          <Link className="btn" href="/companies" style={{ whiteSpace: 'nowrap' }}>Meet the companies</Link>
+        <div className="hd" style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 32, animationDelay: '.3s' }}>
+          <Link className="btn pri" href="/companies">Meet the companies</Link>
+          <Link className="btn" href="/careers">View careers</Link>
         </div>
         <HeroWindow />
       </section>
@@ -70,6 +71,8 @@ export default async function Home() {
         <h2 style={H2}>Companies stay separate until you say otherwise.</h2>
         <p className="mut" style={{ fontSize: 18, lineHeight: 1.6, maxWidth: 640 }}>Every record belongs to a company. Sharing is explicit and revocable, and every decision lands in an audit log.</p>
       </section>
+
+      <LiveSection />
 
       <section className="w sec" id="careers" style={{ paddingTop: 0 }}>
         <div className="secrow"><div><div className="mono mut">Careers</div><h2 style={H2}>Build it with us.</h2></div><Link className="btn" href="/careers">Send an open application</Link></div>

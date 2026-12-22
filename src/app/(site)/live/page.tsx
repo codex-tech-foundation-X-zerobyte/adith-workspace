@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import AutoRefresh from '@/components/AutoRefresh';
 import LiveBoard, { type Stream, type Question } from '@/components/LiveBoard';
+import { youtubeLive, ytEmbedUrl } from '@/lib/youtubeLive';
 
 export const metadata: Metadata = { title: 'Live' };
 export const revalidate = 60;
@@ -17,6 +18,12 @@ export default async function Live() {
   const rank = (s: Stream) => (s.status === 'live' ? 0 : s.status === 'scheduled' ? 1 : 2);
   const time = (s: Stream) => (s.scheduled_at ? new Date(s.scheduled_at).getTime() : 0);
   const streams = all.filter((s) => s.status !== 'ended' || s.playback_url).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? time(a) - time(b) : time(b) - time(a)));
+  // YouTube is the broadcast: when @ADITHtech is live there, it leads this page
+  // automatically. Private YouTube streams never appear; unlisted/public do.
+  const yt = await youtubeLive();
+  if (yt.live && yt.videoId && !streams.some((s) => s.status === 'live')) {
+    streams.unshift({ id: `yt-${yt.videoId}`, title: yt.title ?? 'ADITH live on YouTube', description: 'Live now on YouTube @ADITHtech.', status: 'live', scheduled_at: null, playback_url: ytEmbedUrl(yt.videoId), scene: null });
+  }
   return (
     <div className="w" style={{ paddingTop: 56, paddingBottom: 96 }}>
       <AutoRefresh seconds={15} />

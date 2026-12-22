@@ -84,6 +84,14 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
           </div>
         </div>) : <div className="gl cd stg"><p className="mut" style={{ margin: 0 }}>No streams yet. Create one below.</p></div>}
 
+      <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>YouTube connection</h3>
+        <p className="mut" style={{ fontSize: 14, lineHeight: 1.6, margin: '10px 0 0', maxWidth: 680 }}>
+          The public site is connected to YouTube <b>@ADITHtech</b>. Start the stream in YouTube Studio and,
+          within about a minute, it appears automatically in the landing page Live section and at the top of the public Live page.
+          <b> Private</b> YouTube streams never appear on the site; use <b>Unlisted</b> for tests you want to see embedded,
+          and <b>Public</b> for the opening. No stream key is stored on the site.
+        </p></div>
+
       <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>New stream</h3>
         <form action={createStream} style={{ display: 'grid', gap: 10, marginTop: 12, maxWidth: 720 }}>
           <label htmlFor="title" className="mono mut">Title</label><input id="title" name="title" required minLength={3} maxLength={160} placeholder="Product launch" />
