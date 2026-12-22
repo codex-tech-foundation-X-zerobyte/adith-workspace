@@ -1,9 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-export type ClientLive = { live: boolean; videoId: string | null; title: string | null };
+export type ClientLive = {
+  live: boolean; videoId: string | null; title: string | null;
+  source?: 'platform' | 'public' | 'unlisted' | null;
+  scene?: 'camera' | 'camera2' | 'screen' | 'camera-screen';
+};
 
-// Realtime without refresh: poll the tiny live-status endpoint every 15s,
+// Realtime without refresh: poll the tiny live-status endpoint every 5s,
 // pause while the tab is hidden, check immediately when it becomes visible.
 export function useLiveStatus(initial: ClientLive): ClientLive {
   const [s, setS] = useState<ClientLive>(initial);
@@ -13,11 +17,11 @@ export function useLiveStatus(initial: ClientLive): ClientLive {
       if (document.visibilityState !== 'visible') return;
       fetch('/api/live-status', { cache: 'no-store' })
         .then((r) => r.json())
-        .then((d) => { if (!stop) setS({ live: !!d.live, videoId: d.videoId ?? null, title: d.title ?? null }); })
+        .then((d) => { if (!stop) setS({ live: !!d.live, videoId: d.videoId ?? null, title: d.title ?? null, source: d.source ?? null, scene: d.scene ?? 'camera' }); })
         .catch(() => {});
     };
     check();
-    const t = setInterval(check, 15000);
+    const t = setInterval(check, 5000);
     document.addEventListener('visibilitychange', check);
     return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', check); };
   }, []);

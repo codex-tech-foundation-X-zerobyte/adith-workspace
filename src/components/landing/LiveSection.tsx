@@ -7,5 +7,5 @@ import { getLiveStatus } from '@/lib/liveStatus';
 // LIVE badge appear/disappear on already-open pages without refresh.
 export default async function LiveSection() {
   const yt = await getLiveStatus();
-  return <LiveSectionClient initial={{ live: yt.live, videoId: yt.videoId, title: yt.title }} channelUrl={YT_CHANNEL_URL} />;
+  return <LiveSectionClient initial={{ live: yt.live, videoId: yt.videoId, title: yt.title, source: yt.source, scene: yt.scene }} channelUrl={YT_CHANNEL_URL} />;
 }

@@ -4,7 +4,9 @@ import LocalTime from '@/components/LocalTime';
 import DateTimeField from '@/components/DateTimeField';
 import { PageHead } from '@/components/ws/Bits';
 import AutoRefresh from '@/components/AutoRefresh';
-import StudioCameraPreview from '@/components/StudioCameraPreview';
+import BroadcastStudio from '@/components/BroadcastStudio';
+import CommentManager from '@/components/CommentManager';
+import { getBroadcast } from '@/lib/platformLive';
 import { ytEmbedUrl, ytWatchUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
 import { getLiveStatus } from '@/lib/liveStatus';
 import { addSource, approveQuestion, clearYoutubeLink, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus, setYoutubeLink } from './actions';
@@ -13,12 +15,13 @@ const SCENES = ['Intro', 'Presenter', 'Product demo', 'Q&A'];
 const KINDS = ['Camera', 'Screen', 'Encoder', 'Remote guest', 'Media file'];
 type Src = { name: string; kind: string };
 
-// The Live studio console. ON AIR means the real YouTube broadcast is live
-// (Public auto-detected, or Unlisted via the pasted watch link). The manual
-// stream flag below is only a local rehearsal session — it never broadcasts,
-// and the local camera preview never puts anyone on air.
+// The Live studio console. ON AIR means a real broadcast is live: ADITH's
+// own platform livestream (Start live in the Broadcast card), or the optional
+// YouTube mirror. The manual stream flag below is only a local rehearsal
+// session — it never broadcasts, and the local camera preview alone never
+// puts anyone on air.
 export default async function LiveStudio({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; created?: string; ytlink?: string }> }) {
-  const sp = await searchParams, supabase = await createClient(), yt = await getLiveStatus();
+  const sp = await searchParams, supabase = await createClient(), yt = await getLiveStatus(), bc = await getBroadcast();
   const [{ data: streams }, { data: ingest }, { data: pending }] = await Promise.all([
     supabase.from('live_streams').select('id, title, status, scheduled_at, started_at, playback_url, is_public, scene, sources, active_source').order('created_at', { ascending: false }).limit(50),
     supabase.from('live_stream_ingest').select('stream_id, ingest_url, stream_key'),
@@ -31,12 +34,19 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <PageHead title="Live studio" sub="Access: HQ broadcast team only. Visitors watch on the public Live page."
-        right={onAir ? <span className="on-air"><i />ON AIR — YouTube live</span> : <span className="mono mut">OFF AIR — not broadcasting{rehearsal ? ' · rehearsal running' : ''}</span>} />
+        right={onAir ? <span className="on-air"><i />ON AIR — {yt.source === 'platform' ? 'ADITH live' : 'YouTube mirror live'}</span> : <span className="mono mut">OFF AIR — not broadcasting{rehearsal ? ' · rehearsal running' : ''}</span>} />
       {flash}
-      <AutoRefresh seconds={15} />
+      <div className="gl cd stg" style={{ borderColor: bc.live ? 'var(--no)' : undefined }}>
+        <h3 style={{ fontSize: 20, marginBottom: 14 }}>Broadcast — ADITH livestream</h3>
+        <BroadcastStudio initialLive={bc.live} initialTitle={bc.title} initialScene={bc.scene} />
+      </div>
+      <div className="gl cd stg">
+        <h3 style={{ fontSize: 19, marginBottom: 12 }}>Viewer comments — manager</h3>
+        <CommentManager />
+      </div>
       <div className="gl cd stg" style={{ borderColor: yt.live ? 'var(--no)' : undefined }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>YouTube connection — @ADITHtech</h3>
+          <h3 style={{ fontSize: 19, flex: '1 1 240px' }}>Optional mirror — YouTube @ADITHtech</h3>
           {yt.live ? <span className="on-air"><i />LIVE NOW</span> : <span className="mono mut">Offline — not streaming</span>}
         </div>
         {yt.live && yt.videoId ? (
@@ -78,10 +88,6 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
           <a className="pb" href={YT_CHANNEL_URL} target="_blank" rel="noreferrer">Channel @ADITHtech</a>
         </div>
       </div>
-      <div className="gl cd stg">
-        <h3 style={{ fontSize: 19, marginBottom: 14 }}>Your camera preview</h3>
-        <StudioCameraPreview />
-      </div>
       {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
         {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.title}{s.status === 'live' ? ' (rehearsal)' : ''}</a>)}</div>}
 
@@ -104,7 +110,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
                 {rehearsal && <form action={setStatus.bind(null, cur.id, 'ended')}><button className="pb stop" type="submit" style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff' }}>End rehearsal</button></form>}
                 {cur.status !== 'live' && <form action={deleteStream.bind(null, cur.id)}><button className="pb" type="submit" aria-label={`Delete ${cur.title}`}>Delete</button></form>}
               </div>
-              <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '12px 0 0' }}>A rehearsal is a local session flag for the team — it does <b>not</b> put you on air, and neither does the camera preview above. You are truly on air only when the YouTube stream is live: press <b>Go Live in YouTube Studio</b> (Public shows automatically; Unlisted also needs its watch link pasted in the YouTube card at the top). The ON AIR badge at the top follows that real YouTube state.</p>
+              <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '12px 0 0' }}>A rehearsal is a local session flag for the team — it does <b>not</b> put you on air, and neither does the camera preview above. You are truly on air when you press <b>Start live in the Broadcast card at the top</b> — viewers then watch on the ADITH landing page and Live page. YouTube is only an optional mirror. The ON AIR badge at the top follows that real broadcast state.</p>
             </div>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Camera and sources</div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
@@ -135,7 +141,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             </div>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Rules for every broadcast</div>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.7 }}>
-                <li>Only the HQ broadcast team can start a rehearsal, end it or change a stream. Broadcasting itself starts in YouTube Studio.</li>
+                <li>Only the HQ broadcast team can start a rehearsal, end it or change a stream. Broadcasting itself starts with Start live in the Broadcast card above.</li>
                 <li>Every start, end and change is written to the audit log.</li>
                 <li>Viewer questions appear only after someone approves them.</li>
                 <li>A finished stream cannot be restarted.</li></ul></div>
@@ -156,7 +162,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
             <li>Create a live input with your streaming provider (Cloudflare Stream, Mux, YouTube or Vimeo). It gives you an ingest address, a stream key and a player address.</li>
             <li>Point your cameras at an encoder such as OBS or a hardware switcher. Choose scenes there.</li>
             <li>In the encoder, paste the ingest address and stream key. Test, and check the picture before you go live.</li>
-            <li>Create the stream here with the player address, then start the broadcast with your provider. The rehearsal button here never broadcasts by itself.</li></ol></details>
+            <li>For the ADITH livestream use the Broadcast card at the top. This form is only for an external provider player address. The rehearsal button here never broadcasts by itself.</li></ol></details>
       </div>
 
       <div className="gl cd stg"><h3 style={{ fontSize: 19 }}>Viewer questions waiting for approval</h3>

@@ -1,0 +1,97 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { Room, RoomEvent, Track, type RemoteTrack, type RemoteTrackPublication, type RemoteParticipant } from 'livekit-client';
+import { useLiveStatus, type ClientLive } from '@/components/useLiveStatus';
+
+// Public platform player: viewers watch the ADITH broadcast here on the
+// site (landing Live section and /live). Subscribe-only token from
+// /api/live; layout follows the host's scene in realtime.
+export default function PlatformLivePlayer({ initial }: { initial: ClientLive }) {
+  const status = useLiveStatus(initial);
+  const scene = status.scene ?? 'camera';
+  const [joined, setJoined] = useState(false);
+  const [viewers, setViewers] = useState(0);
+  const [muted, setMuted] = useState(true);
+  const [error, setError] = useState('');
+  const [spot, setSpot] = useState<{ name: string; body: string } | null>(null);
+  const roomRef = useRef<Room | null>(null);
+  const camRef = useRef<HTMLVideoElement>(null);
+  const cam2Ref = useRef<HTMLVideoElement>(null);
+  const screenRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const tracksRef = useRef<Map<string, RemoteTrack>>(new Map());
+
+  const attach = () => {
+    const want: Record<string, HTMLVideoElement | null> = { camera: camRef.current, camera2: cam2Ref.current, screen: screenRef.current };
+    tracksRef.current.forEach((track, name) => {
+      if (track.kind === Track.Kind.Audio) { if (audioRef.current) track.attach(audioRef.current); return; }
+      const el = want[name];
+      if (el) track.attach(el);
+    });
+  };
+
+  useEffect(() => {
+    if (!status.live || status.source !== 'platform') return;
+    let stop = false;
+    const room = new Room({ adaptiveStream: true, dynacast: true });
+    roomRef.current = room;
+    const onSub = (track: RemoteTrack, pub: RemoteTrackPublication, _p: RemoteParticipant) => {
+      const name = track.kind === Track.Kind.Audio ? 'audio' : (pub.trackName || (pub.source === Track.Source.ScreenShare ? 'screen' : 'camera'));
+      tracksRef.current.set(name, track);
+      attach();
+    };
+    room.on(RoomEvent.TrackSubscribed, onSub);
+    room.on(RoomEvent.TrackUnsubscribed, (track) => { track.detach(); });
+    const count = () => setViewers(Math.max(0, room.numParticipants - 1));
+    room.on(RoomEvent.ParticipantConnected, count);
+    room.on(RoomEvent.ParticipantDisconnected, count);
+    room.on(RoomEvent.Disconnected, () => { if (!stop) setJoined(false); });
+    (async () => {
+      try {
+        const r = await fetch('/api/live', { cache: 'no-store' });
+        const d = await r.json();
+        if (!d.ok) throw new Error(d.error || 'Could not join the live stream.');
+        await room.connect(d.url, d.token);
+        if (stop) { await room.disconnect(); return; }
+        setJoined(true); count(); attach();
+      } catch (e) { if (!stop) setError(e instanceof Error ? e.message : 'Could not join the live stream.'); }
+    })();
+    return () => { stop = true; tracksRef.current.clear(); void room.disconnect(); roomRef.current = null; setJoined(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status.live, status.source]);
+
+  useEffect(() => { attach(); }, [scene, joined]);
+  // Manager-pushed comment overlay, realtime.
+  useEffect(() => {
+    const load = () => fetch('/api/live/comments', { cache: 'no-store' }).then((r) => r.json())
+      .then((d) => setSpot(d.spotlight ? { name: d.spotlight.name, body: d.spotlight.body } : null)).catch(() => {});
+    load(); const t = setInterval(load, 4000); return () => clearInterval(t);
+  }, []);
+  useEffect(() => { if (audioRef.current) audioRef.current.muted = muted; }, [muted, joined]);
+
+  const showScreen = scene === 'screen' || scene === 'camera-screen';
+  const mainCam = scene === 'camera2' ? 'camera2' : 'camera';
+  const pip = scene === 'camera-screen';
+  return (
+    <div style={{ position: 'relative', aspectRatio: '16 / 9', background: '#000', overflow: 'hidden' }}>
+      <video ref={screenRef} autoPlay playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: showScreen ? 'block' : 'none' }} />
+      <video ref={camRef} autoPlay playsInline muted style={pip
+        ? { position: 'absolute', right: 14, bottom: 14, width: '26%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, border: '2px solid rgba(255,255,255,.7)' }
+        : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: !showScreen && mainCam === 'camera' ? 'block' : 'none' }} />
+      <video ref={cam2Ref} autoPlay playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: scene === 'camera2' ? 'block' : 'none' }} />
+      <audio ref={audioRef} autoPlay muted />
+      {!joined && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, padding: 16, textAlign: 'center' }}>{error || 'Connecting to the ADITH live stream…'}</span>}
+      <span className="onair" style={{ position: 'absolute', top: 16, left: 16, pointerEvents: 'none' }}><i />LIVE</span>
+      {spot && (
+        <div style={{ position: 'absolute', left: 16, bottom: 16, maxWidth: 'min(560px, calc(100% - 32px))', background: 'rgba(8,10,16,.82)', color: '#fff', borderRadius: 14, padding: '12px 16px', borderLeft: '4px solid var(--ac, #7c5cff)' }}>
+          <div className="mono" style={{ fontSize: 10, opacity: .75 }}>{spot.name}</div>
+          <div style={{ fontSize: 'clamp(15px,2.4vw,20px)', lineHeight: 1.35, marginTop: 2 }}>{spot.body}</div>
+        </div>
+      )}
+      <div style={{ position: 'absolute', right: 14, top: 14, display: 'flex', gap: 8, alignItems: 'center' }}>
+        {joined && <span className="mono" style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 12 }}>{viewers} watching</span>}
+        <button type="button" className="pb" onClick={() => setMuted((m) => !m)} style={{ height: 34, fontSize: 13 }}>{muted ? 'Unmute' : 'Mute'}</button>
+      </div>
+    </div>
+  );
+}

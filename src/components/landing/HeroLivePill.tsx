@@ -10,7 +10,7 @@ export default function HeroLivePill({ initial }: { initial: ClientLive }) {
   return (
     <Link href="/live" className="ann hd live-pill">
       <span className="live-dot" aria-hidden="true" /><b>Live now</b>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{live.title ?? 'ADITH is live on YouTube'}</span> &rarr;
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{live.title ?? 'ADITH is live'}</span> &rarr;
     </Link>
   );
 }

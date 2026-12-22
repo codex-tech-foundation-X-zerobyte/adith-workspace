@@ -1,0 +1,235 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Room, RoomEvent, LocalVideoTrack, LocalAudioTrack, Track } from 'livekit-client';
+import { describeMediaError, getLocalMedia, listDevices, stopStream, type Devices } from '@/lib/rtc';
+
+type Scene = 'camera' | 'camera2' | 'screen' | 'camera-screen';
+const SCENE_LABELS: Record<Scene, string> = {
+  camera: 'Camera', camera2: 'Second camera', screen: 'Screen', 'camera-screen': 'Camera + Screen',
+};
+
+// HQ Live studio broadcast console: the platform itself livestreams.
+// Host preview + programme output (exactly what the public sees on the
+// landing page), camera/mic pickers, optional second camera (e.g.
+// right-angle), screen share, scene switching, Start/End live.
+export default function BroadcastStudio({ initialLive, initialTitle, initialScene }: { initialLive: boolean; initialTitle: string; initialScene: Scene }) {
+  const [title, setTitle] = useState(initialTitle || 'ADITH live');
+  const [scene, setScene] = useState<Scene>(initialScene);
+  const [live, setLive] = useState(initialLive);
+  const [publishing, setPublishing] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [viewers, setViewers] = useState(0);
+  const [micMuted, setMicMuted] = useState(false);
+  const [devs, setDevs] = useState<Devices>({ mic: [], cam: [], spk: [] });
+  const [cam, setCam] = useState(''); const [cam2, setCam2] = useState(''); const [mic, setMic] = useState('');
+  const [hasCam, setHasCam] = useState(false); const [hasCam2, setHasCam2] = useState(false); const [hasScreen, setHasScreen] = useState(false);
+  const roomRef = useRef<Room | null>(null);
+  const camStream = useRef<MediaStream | null>(null);
+  const cam2Stream = useRef<MediaStream | null>(null);
+  const screenStream = useRef<MediaStream | null>(null);
+  const published = useRef<Map<string, LocalVideoTrack | LocalAudioTrack>>(new Map());
+  const progScreen = useRef<HTMLVideoElement>(null);
+  const progCam = useRef<HTMLVideoElement>(null);
+  const progCam2 = useRef<HTMLVideoElement>(null);
+  const prevCam = useRef<HTMLVideoElement>(null);
+  const prevCam2 = useRef<HTMLVideoElement>(null);
+  const prevScreen = useRef<HTMLVideoElement>(null);
+
+  const bind = useCallback(() => {
+    const set = (el: HTMLVideoElement | null, s: MediaStream | null) => {
+      if (el && el.srcObject !== s) { el.srcObject = s; if (s) void el.play().catch(() => {}); }
+    };
+    set(progCam.current, camStream.current); set(prevCam.current, camStream.current);
+    set(progCam2.current, cam2Stream.current); set(prevCam2.current, cam2Stream.current);
+    set(progScreen.current, screenStream.current); set(prevScreen.current, screenStream.current);
+  }, []);
+  useEffect(() => { bind(); }, [bind, hasCam, hasCam2, hasScreen, scene]);
+
+  const control = async (body: Record<string, unknown>) => {
+    const r = await fetch('/api/live', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) throw new Error(d.error || 'That did not work.');
+    return d;
+  };
+
+  const publishStream = async (name: string, stream: MediaStream | null, source: Track.Source) => {
+    const room = roomRef.current; if (!room || !stream) return;
+    const old = published.current.get(name);
+    if (old) { await room.localParticipant.unpublishTrack(old).catch(() => {}); published.current.delete(name); }
+    const track = stream.getVideoTracks()[0]; if (!track) return;
+    const lt = new LocalVideoTrack(track, undefined, false);
+    await room.localParticipant.publishTrack(lt, { name, source, simulcast: true, videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 } });
+    published.current.set(name, lt);
+  };
+
+  const startCamera = async (which: 'cam' | 'cam2', deviceId: string) => {
+    setError('');
+    try {
+      const s = await getLocalMedia(true, { cam: deviceId || undefined, mic: which === 'cam' ? (mic || undefined) : undefined });
+      if (which === 'cam') { stopStream(camStream.current); camStream.current = s; setHasCam(true); }
+      else { const v = new MediaStream(s.getVideoTracks()); s.getAudioTracks().forEach((t) => t.stop()); stopStream(cam2Stream.current); cam2Stream.current = v; setHasCam2(true); }
+      void listDevices().then(setDevs); bind();
+      if (publishing) await publishStream(which === 'cam' ? 'camera' : 'camera2', which === 'cam' ? camStream.current : cam2Stream.current, Track.Source.Camera);
+    } catch (e) { setError(describeMediaError(e, true)); }
+  };
+
+  const shareScreen = async () => {
+    setError('');
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+      stopStream(screenStream.current); screenStream.current = s; setHasScreen(true); bind();
+      s.getVideoTracks()[0]?.addEventListener('ended', () => { setHasScreen(false); screenStream.current = null; });
+      if (publishing) await publishStream('screen', s, Track.Source.ScreenShare);
+    } catch { setError('Screen share was cancelled or blocked. Use Chrome or Edge on a computer to share your screen.'); }
+  };
+
+  const switchScene = async (next: Scene) => {
+    setScene(next);
+    if (live) { try { await control({ action: 'scene', scene: next, title }); } catch (e) { setError(e instanceof Error ? e.message : 'Scene switch failed.'); } }
+  };
+
+  const startLive = async () => {
+    setBusy('start'); setError('');
+    try {
+      if (!camStream.current) await startCamera('cam', cam);
+      if (!camStream.current) throw new Error('Camera is not on yet. Allow camera access, then press Start live again.');
+      const d = await control({ action: 'host-token' });
+      const room = new Room({ adaptiveStream: true, dynacast: true });
+      roomRef.current = room;
+      const count = () => setViewers(Math.max(0, room.numParticipants - 1));
+      room.on(RoomEvent.ParticipantConnected, count);
+      room.on(RoomEvent.ParticipantDisconnected, count);
+      await room.connect(d.url, d.token);
+      await publishStream('camera', camStream.current, Track.Source.Camera);
+      const audio = camStream.current.getAudioTracks()[0];
+      if (audio) {
+        const at = new LocalAudioTrack(audio, undefined, false);
+        await room.localParticipant.publishTrack(at, { name: 'microphone', source: Track.Source.Microphone });
+        published.current.set('microphone', at);
+      }
+      if (cam2Stream.current) await publishStream('camera2', cam2Stream.current, Track.Source.Camera);
+      if (screenStream.current) await publishStream('screen', screenStream.current, Track.Source.ScreenShare);
+      await control({ action: 'start', title, scene });
+      setPublishing(true); setLive(true); count();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not start the livestream.');
+      await roomRef.current?.disconnect().catch(() => {}); roomRef.current = null;
+    } finally { setBusy(''); }
+  };
+
+  const endLive = async () => {
+    setBusy('end'); setError('');
+    try {
+      await control({ action: 'end' });
+      setLive(false); setPublishing(false); setViewers(0);
+      published.current.clear();
+      await roomRef.current?.disconnect().catch(() => {}); roomRef.current = null;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not end the livestream.'); }
+    finally { setBusy(''); }
+  };
+
+  const toggleMic = async () => {
+    const t = published.current.get('microphone') as LocalAudioTrack | undefined;
+    const next = !micMuted; setMicMuted(next);
+    camStream.current?.getAudioTracks().forEach((a) => { a.enabled = !next; });
+    if (t) { if (next) await t.mute().catch(() => {}); else await t.unmute().catch(() => {}); }
+  };
+
+  useEffect(() => () => { void roomRef.current?.disconnect().catch(() => {}); stopStream(camStream.current); stopStream(cam2Stream.current); stopStream(screenStream.current); }, []);
+
+  const showScreen = scene === 'screen' || scene === 'camera-screen';
+  const pip = scene === 'camera-screen';
+  const vid = (extra: React.CSSProperties): React.CSSProperties => ({ position: 'absolute', ...extra });
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        {live ? <span className="on-air"><i />ON AIR — ADITH platform{publishing ? ` · ${viewers} watching` : ' · reconnect to publish'}</span>
+          : <span className="mono mut">OFF AIR — viewers see the offline card</span>}
+        <span style={{ flex: 1 }} />
+        {!live
+          ? <button className="pb pri" type="button" onClick={() => void startLive()} disabled={!!busy} style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff', minHeight: 44, padding: '0 22px', fontSize: 15 }}>{busy === 'start' ? 'Starting…' : '● Start live'}</button>
+          : <>
+              {!publishing && <button className="pb pri" type="button" onClick={() => void startLive()} disabled={!!busy} style={{ minHeight: 44 }}>Reconnect &amp; publish</button>}
+              <button className="pb" type="button" onClick={() => void endLive()} disabled={!!busy} style={{ background: 'var(--no)', borderColor: 'var(--no)', color: '#fff', minHeight: 44, padding: '0 22px' }}>{busy === 'end' ? 'Ending…' : 'End live'}</button>
+            </>}
+      </div>
+      <label className="mono mut" htmlFor="livetitle">Stream title (shown to viewers)</label>
+      <input id="livetitle" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)}
+        onBlur={() => { if (live) void control({ action: 'scene', scene, title }).catch(() => {}); }} style={{ maxWidth: 560 }} />
+      {error && <p role="alert" style={{ color: 'var(--no)', fontSize: 14, lineHeight: 1.6, margin: 0 }}>{error}</p>}
+
+      <div className="mono mut">Programme output — exactly what viewers see on the landing page</div>
+      <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 14, background: '#000', overflow: 'hidden', border: live ? '2px solid var(--no)' : '1px solid var(--gb)' }}>
+        <video ref={progScreen} autoPlay playsInline muted style={vid({ inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: showScreen ? 'block' : 'none' })} />
+        <video ref={progCam} autoPlay playsInline muted style={pip
+          ? vid({ right: 14, bottom: 14, width: '26%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, border: '2px solid rgba(255,255,255,.7)' })
+          : vid({ inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: !showScreen && scene !== 'camera2' ? 'block' : 'none' })} />
+        <video ref={progCam2} autoPlay playsInline muted style={vid({ inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: scene === 'camera2' ? 'block' : 'none' })} />
+        {!hasCam && !hasScreen && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, padding: 16, textAlign: 'center' }}>Turn your camera on below, choose a scene, then press Start live. Viewers watch here on ADITH — no YouTube needed.</span>}
+        {live && <span className="onair" style={{ position: 'absolute', top: 14, left: 14 }}><i />LIVE</span>}
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Scene">
+        {(Object.keys(SCENE_LABELS) as Scene[]).map((s) => (
+          <button key={s} type="button" className="pb" aria-pressed={scene === s} onClick={() => void switchScene(s)}
+            style={{ minHeight: 42, ...(scene === s ? { borderColor: 'var(--ac)', color: 'var(--ac)' } : {}) }}>
+            {scene === s ? '● ' : ''}{SCENE_LABELS[s]}
+          </button>
+        ))}
+        <button type="button" className="pb" onClick={() => void toggleMic()} style={{ minHeight: 42 }}>{micMuted ? 'Unmute mic' : 'Mute mic'}</button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0, flex: '1 1 320px' }}>
+          Camera sources list <b>every connected camera</b>: external webcam, video camera (HDMI capture),
+          or a phone acting as camera (DroidCam / Iriun / Camo) — plug it in, refresh devices, pick it for
+          main or second camera. Laptop camera is fine for testing. The manager can run this studio
+          (scenes, comments, end) while the host is the face on camera.
+        </p>
+        <button type="button" className="pb" onClick={() => void listDevices().then(setDevs)}>Refresh devices</button>
+      </div>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
+        {([
+          { key: 'cam' as const, label: 'Main camera', has: hasCam, ref: prevCam, value: cam, set: setCam },
+          { key: 'cam2' as const, label: 'Second camera (e.g. right-angle)', has: hasCam2, ref: prevCam2, value: cam2, set: setCam2 },
+        ]).map((c) => (
+          <div key={c.key} style={{ border: '1px solid var(--gb)', borderRadius: 14, padding: 12, display: 'grid', gap: 10 }}>
+            <div style={{ fontSize: 14 }}>{c.label}</div>
+            <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 10, background: '#000', overflow: 'hidden' }}>
+              <video ref={c.ref} autoPlay playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: c.has ? 'block' : 'none' }} />
+              {!c.has && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13 }}>Off</span>}
+            </div>
+            {devs.cam.length > 0 && (
+              <select aria-label={`${c.label} device`} value={c.value} onChange={(e) => { c.set(e.target.value); if (c.has) void startCamera(c.key, e.target.value); }}>
+                <option value="">Default camera</option>
+                {devs.cam.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
+              </select>
+            )}
+            <button type="button" className="pb" onClick={() => void startCamera(c.key, c.value)}>{c.has ? 'Restart camera' : 'Turn on'}</button>
+          </div>
+        ))}
+        <div style={{ border: '1px solid var(--gb)', borderRadius: 14, padding: 12, display: 'grid', gap: 10 }}>
+          <div style={{ fontSize: 14 }}>Screen share (show the product)</div>
+          <div style={{ position: 'relative', aspectRatio: '16 / 9', borderRadius: 10, background: '#000', overflow: 'hidden' }}>
+            <video ref={prevScreen} autoPlay playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: hasScreen ? 'block' : 'none' }} />
+            {!hasScreen && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13 }}>Not sharing</span>}
+          </div>
+          <button type="button" className="pb" onClick={() => void shareScreen()}>{hasScreen ? 'Change shared screen' : 'Share screen'}</button>
+          {devs.mic.length > 1 && (
+            <select aria-label="Microphone device" value={mic} onChange={(e) => { setMic(e.target.value); if (hasCam) void startCamera('cam', cam); }}>
+              <option value="">Default microphone</option>
+              {devs.mic.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+      <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: 0, maxWidth: 760 }}>
+        How it works: press <b>Start live</b> here and the stream appears by itself in the landing page Live
+        section, hero and header (within a few seconds, no refresh) and on the public Live page with viewer
+        questions. Switch scenes any time — viewers see the change. <b>End live</b> returns everything to
+        offline. YouTube is only an optional mirror now.
+      </p>
+    </div>
+  );
+}
