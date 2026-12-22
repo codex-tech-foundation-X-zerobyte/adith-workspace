@@ -208,7 +208,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   useEffect(() => () => { stopStream(previewRef.current); room.current?.disconnect(); if (raf.current) cancelAnimationFrame(raf.current); if (waitTimer.current) clearTimeout(waitTimer.current); if (raf.current) clearTimeout(raf.current); }, []);
   useEffect(() => { const md = navigator.mediaDevices; if (!md?.addEventListener) return; const h = () => void listDevices().then(setDevs); md.addEventListener('devicechange', h); return () => md.removeEventListener('devicechange', h); }, []);
   const pv = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (pv.current) pv.current.srcObject = preview; }, [preview, phase]);
+  useEffect(() => { if (pv.current) { pv.current.srcObject = preview; if (preview) void pv.current.play().catch(() => { /* muted autoplay; join tap also starts it */ }); } }, [preview, phase]);
   const toggleLobbyMic = () => { const n = !wantMic; setWantMic(n); previewRef.current?.getAudioTracks().forEach((t) => { t.enabled = n; }); };
   const toggleLobbyCam = () => { const n = !wantCam; setWantCam(n); previewRef.current?.getVideoTracks().forEach((t) => { t.enabled = n; }); };
 

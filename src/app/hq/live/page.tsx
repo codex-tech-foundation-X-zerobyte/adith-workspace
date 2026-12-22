@@ -5,6 +5,7 @@ import DateTimeField from '@/components/DateTimeField';
 import LiveClock from '@/components/ws/LiveClock';
 import { PageHead } from '@/components/ws/Bits';
 import AutoRefresh from '@/components/AutoRefresh';
+import StudioCameraPreview from '@/components/StudioCameraPreview';
 import { ytEmbedUrl, ytWatchUrl, YT_CHANNEL_URL, YT_CHANNEL_ID } from '@/lib/youtubeLive';
 import { getLiveStatus } from '@/lib/liveStatus';
 import { addSource, approveQuestion, clearYoutubeLink, createStream, deleteStream, removeQuestion, removeSource, setActiveSource, setPublic, setScene, setStatus, setYoutubeLink } from './actions';
@@ -75,6 +76,10 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
           <a className="pb" href={YT_CHANNEL_URL} target="_blank" rel="noreferrer">Channel @ADITHtech</a>
         </div>
       </div>
+      <div className="gl cd stg">
+        <h3 style={{ fontSize: 19, marginBottom: 14 }}>Your camera preview</h3>
+        <StudioCameraPreview />
+      </div>
       {list.length > 1 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 8px' }} role="tablist" aria-label="Streams">
         {list.slice(0, 12).map((s) => <a key={s.id} href={`/hq/live?s=${s.id}`} role="tab" aria-selected={cur?.id === s.id} className="pb" style={{ height: 34, borderColor: cur?.id === s.id ? 'var(--ac)' : undefined, color: cur?.id === s.id ? 'var(--ac)' : undefined }}>{s.status === 'live' ? '● ' : ''}{s.title}</a>)}</div>}
 
@@ -83,8 +88,9 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
           <div style={{ display: 'grid', gap: 16 }}>
             <div className="gl cd"><div className="mono mut" style={{ marginBottom: 12 }}>Programme output</div>
               <div className="pv" style={{ aspectRatio: '16 / 9', borderRadius: 14, border: '1px solid var(--gb)', background: 'var(--gh)', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden' }}>
-                {cur.playback_url && onAir ? <iframe src={cur.playback_url} title={`${cur.title} programme output`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
-                  : <span className="mut" style={{ fontSize: 14, textAlign: 'center', padding: 16 }}>{over ? 'This stream has ended.' : cur.playback_url ? 'No signal yet. The picture appears here once you go live.' : 'Add a player address to see the picture here.'}</span>}
+                {yt.live && yt.videoId ? <iframe src={ytEmbedUrl(yt.videoId)} title="YouTube programme output" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                  : cur.playback_url && onAir ? <iframe src={cur.playback_url} title={`${cur.title} programme output`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+                  : <span className="mut" style={{ fontSize: 14, textAlign: 'center', padding: 16 }}>{over ? 'This stream has ended.' : 'No broadcast signal yet. This box shows the YouTube stream once it is live — it is not your local camera. Check your picture in “Your camera preview” above, and start the broadcast in YouTube Studio.'}</span>}
                 {onAir && <span className="mono" style={{ position: 'absolute', left: 12, bottom: 10, padding: '3px 10px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff' }}>{cur.scene}</span>}
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
@@ -105,6 +111,7 @@ export default async function LiveStudio({ searchParams }: { searchParams: Promi
                     <form action={setActiveSource.bind(null, cur.id, src.name)}><button className="pb" type="submit" disabled={over} style={{ height: 32, fontSize: 12, padding: '0 12px' }} aria-pressed={cur.active_source === src.name}>{cur.active_source === src.name ? '● In use' : 'Use'}</button></form>
                     {!over && <form action={removeSource.bind(null, cur.id, src.name)}><button className="pb" type="submit" style={{ height: 32, fontSize: 12, padding: '0 12px' }} aria-label={`Remove ${src.name}`}>Remove</button></form>}</div></div>)}
               </div>
+              <p className="mut" style={{ fontSize: 13, lineHeight: 1.6, margin: '0 0 12px' }}>This is a list of names for the team’s plan — these are not connected cameras and show no picture. Your real camera preview is in “Your camera preview” above.</p>
               {sources.length === 0 && <p className="mut" style={{ fontSize: 14, margin: 0 }}>No sources listed yet. Add the cameras and inputs your team is using.</p>}
               {!over && <form action={addSource.bind(null, cur.id)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
                 <label htmlFor="sname" className="sr">Source name</label><input id="sname" name="name" required maxLength={40} placeholder="Main stage camera" style={{ flex: '1 1 180px' }} />
