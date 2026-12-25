@@ -16,7 +16,7 @@ function Notice({sp}:{sp:{saved?:string;error?:string}}){return <>{sp.saved&&<p 
 function CompanySelect({companies,name='company_id'}:{companies:Company[];name?:string}){return <select name={name} required aria-label="Company" style={{width:'100%'}}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
 function PeopleSelect({people,required=false}:{people:Person[];required?:boolean}){const seen=new Map<string,Person>();people.forEach(p=>{if(!seen.has(p.id))seen.set(p.id,p)});return <select name="assignee_id" required={required} aria-label="Assignee" style={{width:'100%'}}><option value="">Unassigned</option>{[...seen.values()].map(p=><option key={p.id} value={p.id}>{p.name}{p.company_name?` · ${p.company_name}`:' · HQ'}</option>)}</select>}
 
-export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string}}){
+export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?:string;reportsPage?:string;extraPage?:string}}){
  const pres=new Map(d.presence.map((p:any)=>[p.user_id,p]));
  const seen=new Map<string,Person>();d.people.forEach(p=>{if(!seen.has(p.id)||p.company_id)seen.set(p.id,p)});
  const people=[...seen.values()];
@@ -33,6 +33,17 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
  const myReportToday=d.reports.find((r:any)=>r.user_id===d.user?.id&&r.report_date===today);
  const officialDone=!!myReportToday?.checked_out_at;
  const extraFor=(r:any)=>(d.extraHours as any[]).filter((x:any)=>x.user_id===r.user_id&&x.company_id===r.company_id&&x.report_date===r.report_date);
+ const PAGE=10;
+ const reportsPages=Math.max(1,Math.ceil(d.reports.length/PAGE));
+ const reportsPage=Math.min(reportsPages,Math.max(1,parseInt(sp.reportsPage??'1',10)||1));
+ const extraPages=Math.max(1,Math.ceil((d.extraHours as any[]).length/PAGE));
+ const extraPage=Math.min(extraPages,Math.max(1,parseInt(sp.extraPage??'1',10)||1));
+ const pageHref=(key:string,page:number)=>{const q=new URLSearchParams();if(reportsPage>1)q.set('reportsPage',String(reportsPage));if(extraPage>1)q.set('extraPage',String(extraPage));if(page>1)q.set(key,String(page));else q.delete(key);const x=q.toString();return x?`${path}?${x}`:path;};
+ const pager=(key:string,page:number,pages:number,total:number,label:string)=>pages>1?<nav className="tsk-pages" aria-label={`${label} pages`} style={{marginTop:14}}>
+  {page>1?<Link className="pb" href={pageHref(key,page-1)} style={{textDecoration:'none'}}>← Previous</Link>:<span className="pb" aria-disabled="true" style={{opacity:.4}}>← Previous</span>}
+  <span className="mut" style={{fontSize:13}}>Page {page} of {pages} · {total} {label.toLowerCase()}</span>
+  {page<pages?<Link className="pb" href={pageHref(key,page+1)} style={{textDecoration:'none'}}>Next →</Link>:<span className="pb" aria-disabled="true" style={{opacity:.4}}>Next →</span>}
+ </nav>:null;
  return <><PageHead title="Office floor" sub="Official check-in is once per day and pay comes from that session. Working again after checkout is Extra hours: tracked separately, not paid hourly. The three founders do not check in."/>
  <Notice sp={sp}/><StatRow stats={[{label:'People',value:people.length},{label:'Online now',value:online,color:'#22C55E'},{label:'Break / busy',value:breakCount,color:'#EAB308'},{label:'Reports today',value:reportsToday.length}]}/>
  <div className="g2 stg" style={{alignItems:'start'}}>
@@ -100,27 +111,31 @@ export function OfficeView({d,path,sp}:{d:D;path:string;sp:{saved?:string;error?
   {people.length===0&&<p className="mut">No staff found yet. Add people in Users and access.</p>}
   </div>
  <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:14}}>Daily reports</h3><div style={grid}>
-  {d.reports.slice(0,30).map((r:any)=>{const meta=`${companyName(d.companies,r.company_id)}${r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · ${r.report_date}${r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}${r.checked_in_at?` · official ${time(r.checked_in_at)}${r.checked_out_at?` – ${time(r.checked_out_at)}`:''}`:''}${r.checked_out_at?' · checked out':''}`;
+  {d.reports.slice((reportsPage-1)*PAGE,reportsPage*PAGE).map((r:any)=>{const meta=`${companyName(d.companies,r.company_id)}${r.department_id?` · ${deptName(r.department_id)??'Department'}`:''} · ${r.report_date}${r.planned_from&&r.planned_until?` · planned ${time(r.planned_from)} – ${time(r.planned_until)}`:''}${r.checked_in_at?` · official ${time(r.checked_in_at)}${r.checked_out_at?` – ${time(r.checked_out_at)}`:''}`:''}${r.checked_out_at?' · checked out':''}`;
    const sections=[['Focus',r.focus],['Done',r.accomplished],['Unfinished',r.unfinished],['Blockers',r.blockers],['Tomorrow',r.tomorrow]].filter(([,v]:any)=>v);
    const preview=String(r.accomplished||r.focus||r.tomorrow||'').replace(/\s+/g,' ').trim();
    return <article key={r.id} style={{borderTop:'1px solid var(--gb)',paddingTop:12}}>
     <ReadingModal compact label="Read report" title={`${personName(d.people,r.user_id)} — daily report`} meta={meta} body={sections.map(([k,v]:any)=>`## ${k}\n${v}`).join('\n\n')||'No report text.'}/>
+    <div style={{...row,gap:7,marginTop:7}}>
+     {r.checked_in_at&&<span className="chip" style={{color:'var(--cb)'}}>Check-in · {time(r.checked_in_at)}</span>}
+     {r.checked_out_at?<span className="chip" style={{color:'var(--no)'}}>Check-out · {time(r.checked_out_at)}</span>:r.checked_in_at&&<span className="chip" style={{color:'var(--warn)'}}>Not checked out yet</span>}
+    </div>
     <p className="mut" style={{fontSize:12,margin:'6px 0 0'}}>{meta}</p>
     {preview&&<p className="mut tsk-clamp" style={{fontSize:13.5,lineHeight:1.55,margin:'6px 0 0'}}>{preview}</p>}
    {extraFor(r).length>0&&<p className="mut" style={{fontSize:12.5,margin:'6px 0 0'}}>Extra hours (not paid hourly): {extraFor(r).map((x:any)=>`${time(x.started_at)} – ${x.ended_at?time(x.ended_at):'now'} (${dur(x.started_at,x.ended_at)})`).join(' · ')}</p>}
    </article>})}
-  {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div></div>
+  {d.reports.length===0&&<p className="mut">No daily reports yet.</p>}</div>{pager('reportsPage',reportsPage,reportsPages,d.reports.length,'Daily reports')}</div>
   <div className="gl cd stg"><h3 style={{fontSize:20,marginBottom:6}}>Extra hours</h3>
   <p className="mut" style={{fontSize:13,margin:'0 0 14px'}}>Work after official checkout. Not an official check-in, not paid hourly, and excluded from official paid hours — tracked separately for a possible bonus or award.</p>
   <div style={grid}>
-  {(d.extraHours as any[]).slice(0,30).map((x:any)=><div key={x.id} style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',borderTop:'1px solid var(--gb)',paddingTop:10,fontSize:13.5}}>
+  {(d.extraHours as any[]).slice((extraPage-1)*PAGE,extraPage*PAGE).map((x:any)=><div key={x.id} style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',borderTop:'1px solid var(--gb)',paddingTop:10,fontSize:13.5}}>
     <b>{personName(d.people,x.user_id)}</b>
     <span className="chip" style={{color:'var(--warn)'}}>Extra hours</span>
     <span className="mut">{companyName(d.companies,x.company_id)}{x.department_id?` · ${deptName(x.department_id)??'Department'}`:''} · {x.report_date} · {time(x.started_at)} – {x.ended_at?time(x.ended_at):'running'} · {dur(x.started_at,x.ended_at)}</span>
     {x.focus&&<span className="mut">{x.focus}</span>}
    </div>)}
   {(d.extraHours as any[]).length===0&&<p className="mut" style={{margin:0}}>No extra hours recorded yet.</p>}
-  </div></div>
+  </div>{pager('extraPage',extraPage,extraPages,(d.extraHours as any[]).length,'Extra hours')}</div>
  </>;
 }
 

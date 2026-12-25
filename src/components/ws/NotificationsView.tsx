@@ -7,7 +7,7 @@ import { when } from '@/lib/names';
 export type Notif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
 
 const KIND: Record<string, string> = {
-  presence: 'Check-in', projects: 'Project', tasks: 'Task', documents: 'Document',
+  presence: 'Presence', presence_in: 'Check-in', presence_out: 'Check-out', projects: 'Project', tasks: 'Task', documents: 'Document',
   meetings: 'Meeting', approvals: 'Approval', announcements: 'Decision',
   people: 'People', finance: 'Finance', requests: 'Client request',
   presentations: 'Presentation', chat: 'Chat', test: 'Test', general: 'ADITH',
@@ -24,7 +24,7 @@ export default function NotificationsView({ items, back, settingsHref }: { items
       <div className="gl cd stg">
         {items.length === 0 && (
           <p className="mut" style={{ fontSize: 14, margin: 0, lineHeight: 1.6 }}>
-            Nothing yet. Check-ins, projects, tasks, documents, meetings, approvals, decisions and
+            Nothing yet. Check-ins and check-outs, projects, tasks, documents, meetings, approvals, decisions and
             everything else that happens in your company will appear here, and as push on devices you switch on.
           </p>
         )}
@@ -39,7 +39,7 @@ export default function NotificationsView({ items, back, settingsHref }: { items
               </form>
               {n.body && <p className="mut tsk-clamp" style={{ fontSize: 13, lineHeight: 1.55, margin: '2px 0 0' }}>{n.body}</p>}
               <div className="mut" style={{ fontSize: 12, marginTop: 5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="chip" style={{ fontSize: 11 }}>{KIND[n.kind] ?? 'ADITH'}</span>
+                <span className="chip" style={{ fontSize: 11, color: /checked out|check-out/i.test(n.title) ? 'var(--no)' : /checked in|check-in/i.test(n.title) ? 'var(--cb)' : undefined }}>{n.kind === 'presence' ? (/checked out|check-out/i.test(n.title) ? 'Check-out' : /checked in|check-in/i.test(n.title) ? 'Check-in' : 'Presence') : KIND[n.kind] ?? 'ADITH'}</span>
                 <span>{when(n.created_at)}</span>
                 {!n.read_at && <span>Unread</span>}
               </div>

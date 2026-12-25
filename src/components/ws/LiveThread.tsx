@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { RichText } from '@/components/Markdown';
 import { browserClient } from '@/lib/supabase/browser';
 import Avatar from './Avatar';
@@ -65,6 +66,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
   initial: Msg[]; label: string; live?: boolean; markRead?: boolean; canPost?: boolean;
 }) {
   const supabase = browserClient();
+  const router = useRouter();
   const kind = table === 'messages' ? 'channel' : 'dm';
   const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [reactions, setReactions] = useState<Reaction[]>([]);
@@ -93,8 +95,8 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
     });
     const newest = rows.map((r) => r.created_at).sort().at(-1);
     if (newest && newest > lastAt.current) lastAt.current = newest;
-    if (markRead && rows.some((r) => r.author_id !== meId)) void supabase.rpc('mark_conversation_read', { p_conv: threadId });
-  }, [markRead, meId, supabase, threadId]);
+    if (markRead && rows.some((r) => r.author_id !== meId)) void supabase.rpc('mark_conversation_read', { p_conv: threadId }).then(({ error }: { error: unknown }) => { if (!error) router.refresh(); });
+  }, [markRead, meId, router, supabase, threadId]);
 
   const loadReactions = useCallback(async (ids: string[]) => {
     if (!ids.length) return;
@@ -103,7 +105,7 @@ export default function LiveThread({ table, column, threadId, meId, names, avata
     if (data) setReactions(data as Reaction[]);
   }, [supabase, kind]);
 
-  useEffect(() => { if (markRead) void supabase.rpc('mark_conversation_read', { p_conv: threadId }); }, [markRead, supabase, threadId]);
+  useEffect(() => { if (markRead) void supabase.rpc('mark_conversation_read', { p_conv: threadId }).then(({ error }: { error: unknown }) => { if (!error) router.refresh(); }); }, [markRead, router, supabase, threadId]);
   useEffect(() => { void loadReactions(initial.map((m) => m.id)); }, [initial, loadReactions]);
 
   useEffect(() => {

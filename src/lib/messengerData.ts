@@ -24,6 +24,9 @@ export async function loadMessenger(opts: { companyId?: string; dm?: string; ch?
   const [{ data: { user } }, access] = await Promise.all([supabase.auth.getUser(), getAccess()]);
   const uid = user?.id ?? '';
   const readOnlyIds = access?.readOnlyIds ?? new Set<string>();
+  // Opening a DM/group means it is read: mark before loading unread counts
+  // so this conversation and the sidebar badge do not keep the old number.
+  if (opts.dm && UUID.test(opts.dm)) await supabase.rpc('mark_conversation_read', { p_conv: opts.dm });
   const [{ data: dirRows }, { data: convRows }, { data: chRows }, { data: me }, { data: presRows }] = await Promise.all([
     supabase.rpc('message_directory'), supabase.rpc('my_conversations'),
     (opts.companyId ? supabase.from('channels').select('id, name, company_id, companies(name, accent)').eq('company_id', opts.companyId) : supabase.from('channels').select('id, name, company_id, companies(name, accent)')).order('name'),
@@ -47,7 +50,7 @@ export async function loadMessenger(opts: { companyId?: string; dm?: string; ch?
   const avatarOf = new Map((avRows ?? []).map((p) => [p.id, p.avatar_url]));
   const directory: Person[] = rawDir.map((p) => ({ ...p, avatarUrl: avatarOf.get(p.id) ?? null, presence: presence.get(p.id) ?? 'offline' }));
   const convos: Convo[] = rawConvos.map((c) => ({
-    ...c,
+    ...c, unread: c.id === opts.dm ? 0 : c.unread,
     avatarUrl: c.other_id ? avatarOf.get(c.other_id) ?? null : null,
     presence: c.other_id ? presence.get(c.other_id) ?? 'offline' : 'offline',
   }));
