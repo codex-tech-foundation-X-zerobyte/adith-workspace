@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import CopyText from '@/components/CopyText';
 
-export const metadata: Metadata = { title: 'Press' };
+export const metadata = pageMetadata('Press — ADITH Media Kit & Company Facts', 'Press information for ADITH: what ADITH stands for, the three companies, brand colours and how to reach the team.', '/press');
 const ABOUT = 'ADITH, which stands for Advancing Digital Innovation Through Humanity, is a group of three companies working together.';
 const COLOURS: [string, string][] = [['Teal', '#3DD6C3'], ['Ink', '#0F0F10'], ['Blue', '#6D9BFF'], ['Violet', '#A78BFA']];
 

@@ -1,3 +1,6 @@
+import type { Metadata } from 'next';
+// Private surface (team office / account): never indexable.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 import Link from 'next/link';
 import Logo from '@/components/Logo';
 import { redirect } from 'next/navigation';

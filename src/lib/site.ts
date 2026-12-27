@@ -13,5 +13,5 @@ export const nameMeaning = [
 export const navLinks = [
   ['Services', '/services'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['About', '/about'], ['News', '/blog'], ['Careers', '/careers'], ['Waitlist & Giveaway', '/giveaway'],
 ] as const;
-export const footerGroup = [['About', '/about'], ['Team', '/team'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['News', '/blog'], ['Live', '/live'], ['Careers', '/careers']] as const;
+export const footerGroup = [['Services', '/services'], ['About', '/about'], ['Team', '/team'], ['Companies', '/companies'], ['Work', '/work'], ['Marketplace', '/marketplace'], ['News', '/blog'], ['Live', '/live'], ['Careers', '/careers']] as const;
 export const footerConnect = [['Sign in', '/login'], ['Enter workspace', '/workspace'], ['FAQ', '/faq'], ['Partners', '/partners'], ['Press', '/press'], ['Contact', '/contact'], ['Search', '/search'], ['Privacy and terms', '/legal']] as const;

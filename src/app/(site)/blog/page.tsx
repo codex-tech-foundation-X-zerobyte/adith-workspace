@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import NewsBoard, { type Post } from '@/components/NewsBoard';
 import { companies } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'News' };
+export const metadata = pageMetadata('ADITH News — Launches, Products & Company Updates', 'News from ADITH and its companies: launches, product updates, careers and the road to the 10 January 2027 opening.', '/blog');
 export const revalidate = 300;
 const date = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
 

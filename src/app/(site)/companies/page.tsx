@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { companies } from '@/lib/site';
 import { publicClient as createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Companies' };
+export const metadata = pageMetadata('ADITH Companies — Sephry Tech, Sterling Technologies & Rizzbase', 'Meet the three companies under ADITH: Sephry Tech Corp, Sterling Technologies and Rizzbase, each with its own floor and shared group services.', '/companies');
 const SHARED = ['Human resources', 'Finance', 'Legal', 'IT and security', 'Communications'];
 const VARS = ['--ca', '--cb', '--cc'];
 const bar = (w: number, c: string) => ({ height: 10, borderRadius: 6, width: `${w}%`, background: c });

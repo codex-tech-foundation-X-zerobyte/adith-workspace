@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import ContactForm from '@/components/ContactForm';
 import { companies } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'Contact' };
+export const metadata = pageMetadata('Contact ADITH — Talk to the Right Team', 'Contact ADITH about services, partnerships, careers or press. Choose what your message is about and we will route it to the right company.', '/contact');
 
 // Contact board: heading and promise on the left, the message panel on the right.
 export default function Contact() {

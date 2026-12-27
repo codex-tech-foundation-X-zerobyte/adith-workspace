@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Sell on ADITH' };
+export const metadata = pageMetadata('Sell on ADITH — List Your Template in the Marketplace', 'Create a seller account, upload your template for review, and start selling in the ADITH marketplace.', '/sell');
 const STEPS = [
   { n: '01', t: 'Create a seller account', p: 'Sign in and complete your seller profile.' },
   { n: '02', t: 'Upload your template', p: 'Add files, a preview link and a price.' },

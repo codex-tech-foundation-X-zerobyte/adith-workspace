@@ -1,10 +1,10 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import { price } from '@/lib/market';
 import MarketBoard, { type Item } from '@/components/MarketBoard';
 
-export const metadata: Metadata = { title: 'Marketplace' };
+export const metadata = pageMetadata('ADITH Marketplace — Reviewed Templates & Digital Products', 'Buy reviewed templates and digital products from checked sellers on the ADITH marketplace, with clear Standard and Extended licences.', '/marketplace');
 export const revalidate = 120;
 const WHY = [
   { n: '01', t: 'Reviewed sellers', p: 'Every seller is checked by our team before they can list.' },

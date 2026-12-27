@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import CareersBoard, { type Role } from '@/components/CareersBoard';
 import { companies } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'Careers' };
+export const metadata = pageMetadata('Careers at ADITH — Open Roles Across Three Companies', 'Open roles across Sephry Tech Corp, Sterling Technologies and Rizzbase. Apply online and take a short AI interview.', '/careers');
 export const revalidate = 300;
 const STEPS = [
   { n: '01', t: 'Apply', p: 'Send your details and CV, then take a short interview with our AI interviewer. It takes about 15 minutes.' },

@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { publicClient as createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Our work' };
+export const metadata = pageMetadata('Our Work — ADITH Case Studies', 'Case studies and shipped work from Sephry Tech Corp, Sterling Technologies and Rizzbase under ADITH.', '/work');
 export const revalidate = 300;
 type Co = { name: string; accent: string };
 const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);

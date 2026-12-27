@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Privacy and terms' };
+export const metadata = pageMetadata('Privacy and Terms — ADITH', 'ADITH privacy, terms, cookies and accessibility information for this website.', '/legal');
 const T: Record<string, string[]> = {
   Privacy: ['Information we collect', 'How we use information', 'Job applications and CVs', 'Retention and deletion', 'Your rights', 'Contact'],
   Terms: ['Acceptance of terms', 'Use of this website', 'Accounts and access', 'Intellectual property', 'Limits of liability', 'Changes to these terms'],

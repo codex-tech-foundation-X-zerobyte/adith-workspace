@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { companies } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'About' };
+export const metadata = pageMetadata('About ADITH — Advancing Digital Innovation Through Humanity', 'ADITH is a group of three companies — Sephry Tech Corp, Sterling Technologies and Rizzbase — working together, connected where it helps and separate where it matters.', '/about');
 const LETTERS = [
   { k: 'A', t: 'Advancing', p: 'Moving every company, team and client forward together.' },
   { k: 'D', t: 'Digital', p: 'Building on modern, secure technology from the start.' },

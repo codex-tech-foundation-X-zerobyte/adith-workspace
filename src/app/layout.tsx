@@ -4,10 +4,20 @@ import Feedback from '@/components/Feedback';
 import AuthHashRescue from '@/components/AuthHashRescue';
 import PwaRegister from '@/components/PwaRegister';
 import LiveMeetingProvider from '@/components/LiveMeeting';
+import { SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: { default: 'ADITH', template: '%s | ADITH' },
-  description: 'Advancing Digital Innovation Through Humanity.',
+  title: { default: 'ADITH — Advancing Digital Innovation Through Humanity', template: '%s | ADITH' },
+  description: 'ADITH connects Sephry Tech Corp, Sterling Technologies and Rizzbase: services, companies, work, marketplace, careers and ADITH Live.',
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: `${SITE_URL}/` },
+  openGraph: {
+    type: 'website', siteName: 'ADITH', url: `${SITE_URL}/`,
+    title: 'ADITH — Advancing Digital Innovation Through Humanity',
+    description: 'Services, companies, work, marketplace, careers and ADITH Live from Sephry Tech Corp, Sterling Technologies and Rizzbase.',
+    images: [{ url: `${SITE_URL}/icons/512`, width: 512, height: 512, type: 'image/png', alt: 'ADITH' }],
+  },
+  twitter: { card: 'summary', title: 'ADITH', description: 'Advancing Digital Innovation Through Humanity.', images: [`${SITE_URL}/icons/512`] },
   applicationName: 'ADITH Workspace',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'ADITH', statusBarStyle: 'black-translucent' },

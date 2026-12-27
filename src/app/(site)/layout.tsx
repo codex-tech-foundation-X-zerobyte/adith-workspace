@@ -3,12 +3,34 @@ import Logo from '@/components/Logo';
 import SiteNav from '@/components/SiteNav';
 import CookieBanner from '@/components/CookieBanner';
 import { footerGroup, footerConnect } from '@/lib/site';
+import { PUBLIC_PAGES, SITE_URL } from '@/lib/seo';
 
 const Mark = () => <Logo size={22} />;
+
+
+// Organization / WebSite / SiteNavigationElement structured data: the
+// consistent names + URLs Google uses when it builds sitelinks.
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: 'ADITH',
+      alternateName: 'Advancing Digital Innovation Through Humanity', url: `${SITE_URL}/`,
+      subOrganization: [
+        { '@type': 'Organization', name: 'Sephry Tech Corp' },
+        { '@type': 'Organization', name: 'Sterling Technologies' },
+        { '@type': 'Organization', name: 'Rizzbase' },
+      ],
+    },
+    { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: 'ADITH', url: `${SITE_URL}/`, publisher: { '@id': `${SITE_URL}/#organization` } },
+    { '@type': 'SiteNavigationElement', name: PUBLIC_PAGES.map((p) => p.name), url: PUBLIC_PAGES.map((p) => `${SITE_URL}${p.path === '/' ? '/' : p.path}`) },
+  ],
+};
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <SiteNav />
       {children}
       <footer className="fbar">

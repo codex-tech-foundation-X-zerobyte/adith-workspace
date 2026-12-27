@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import { publicClient as createClient } from '@/lib/supabase/server';
 import LiveBoard, { type Stream, type Question } from '@/components/LiveBoard';
 import { ytEmbedUrl } from '@/lib/youtubeLive';
 import { getLiveStatus } from '@/lib/liveStatus';
 import LivePageClient from '@/components/LivePageClient';
 
-export const metadata: Metadata = { title: 'Live' };
+export const metadata = pageMetadata('ADITH Live — Launches & Presentations Online', 'Watch ADITH launches and presentations live online, starting with the ADITH opening on Sunday 10 January 2027. Join from anywhere, no physical venue.', '/live');
 export const revalidate = 60;
 
 // Live board: what is on now, what is coming and replays, with viewer questions the team has approved.

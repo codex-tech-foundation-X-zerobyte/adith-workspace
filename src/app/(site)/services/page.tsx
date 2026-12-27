@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { publicClient as createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Services' };
+export const metadata = pageMetadata('ADITH Services — Software, Platforms & Digital Products', 'Services from the ADITH companies: discover, design, build, launch and support for software, platforms and digital products.', '/services');
 export const revalidate = 300;
 const STEPS = [
   { n: '01', t: 'Discover', p: 'We listen and define the real problem.' }, { n: '02', t: 'Design', p: 'Clear concepts, tested early with your team.' },

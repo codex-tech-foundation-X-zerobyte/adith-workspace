@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Thank you' };
+export const metadata: Metadata = { title: 'Thank you', robots: { index: false, follow: false } };
 const STEPS = [{ n: '01', t: 'We review', p: 'The right team reads your message.' }, { n: '02', t: 'We reply', p: 'We reply by email.' }, { n: '03', t: 'We follow up', p: 'If needed, we will arrange a call.' }];
 
 export default function ThankYou() {

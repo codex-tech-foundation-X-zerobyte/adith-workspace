@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import FaqBoard, { type Cat } from '@/components/FaqBoard';
 
-export const metadata: Metadata = { title: 'FAQ' };
+export const metadata = pageMetadata('ADITH FAQ — Companies, Careers & Contact', 'Answers about ADITH: what the name means, how the three companies relate, careers, and how to contact the right team.', '/faq');
 // Draft answers written from how the site works today. Review the wording before launch.
 const CATS: Cat[] = [
   { name: 'General', items: [

@@ -1,3 +1,6 @@
+import type { Metadata } from 'next';
+// Private surface (team office / account): never indexable.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import WorkspaceShell from '@/components/ws/WorkspaceShell';

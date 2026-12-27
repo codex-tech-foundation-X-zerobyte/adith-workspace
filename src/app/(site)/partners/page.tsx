@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import PartnerForm from '@/components/PartnerForm';
 
-export const metadata: Metadata = { title: 'Partners' };
+export const metadata = pageMetadata('Partners — ADITH Technology & Community Partners', 'Technology, client and community partners working with ADITH and Sephry Tech Corp, including Amplitude and MongoDB for Startups.', '/partners');
 const TYPES = [{ n: '01', t: 'Technology partners', p: 'Platforms and tools that make our work faster and safer.' }, { n: '02', t: 'Client partners', p: 'Long-term relationships built on shared outcomes.' }, { n: '03', t: 'Community partners', p: 'Schools, programmes and groups that put people first.' }];
 
 // Partners & Sponsors — only approved sponsors listed; add entries as approvals land.

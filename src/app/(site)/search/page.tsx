@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { companies, navLinks, footerConnect } from '@/lib/site';
 import { CATEGORIES } from '@/lib/market';
 
-export const metadata: Metadata = { title: 'Search' };
+export const metadata: Metadata = { title: 'Search', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 type R = { k: string; t: string; d: string; h: string };
 const TABS = ['All', 'Page', 'News', 'Role', 'Template'];

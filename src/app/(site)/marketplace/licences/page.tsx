@@ -1,7 +1,8 @@
+import { pageMetadata } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Marketplace licences', description: 'What you can do with a template you buy: compare the Standard and Extended licences.' };
+export const metadata = pageMetadata('Marketplace Licences — Standard vs Extended | ADITH', 'What you can do with a template you buy on the ADITH marketplace: compare the Standard and Extended licences.', '/marketplace/licences');
 const ROWS: [string, string, string][] = [
   ['Use it in one finished project (a website or an app)', 'Yes', 'Yes'],
   ['Use it in up to five finished projects', 'No', 'Yes'],

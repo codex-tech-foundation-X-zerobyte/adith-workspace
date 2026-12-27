@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { pageMetadata } from '@/lib/seo';
 import HeroWindow from '@/components/landing/HeroWindow';
 import LiveSection from '@/components/landing/LiveSection';
 import HeroLivePill from '@/components/landing/HeroLivePill';
@@ -7,6 +8,7 @@ import { companies, nameMeaning } from '@/lib/site';
 import { getLiveStatus } from '@/lib/liveStatus';
 
 export const revalidate = 60;
+export const metadata = pageMetadata('ADITH — Advancing Digital Innovation Through Humanity', 'ADITH connects Sephry Tech Corp, Sterling Technologies and Rizzbase: services, companies, work, marketplace, careers and ADITH Live. Opening online Sunday 10 January 2027.', '/');
 const H2 = { fontSize: 'clamp(30px,4vw,48px)', marginTop: 14 } as const;
 
 export default async function Home() {
