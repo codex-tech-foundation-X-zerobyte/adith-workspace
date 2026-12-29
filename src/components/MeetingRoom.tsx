@@ -6,6 +6,7 @@ import { canPickSpeaker, describeMediaError, getLocalMedia, listDevices, stopStr
 import Link from 'next/link';
 import { getMeetingToken, hostDecide, hostEndRoom, hostMuteAll, hostRemove, hostSetControls } from '@/app/meet/[code]/actions';
 import { meetingLive } from '@/lib/meetingLiveClient';
+import PingMirabel, { pingLabel, type PingInfo } from '@/components/PingMirabel';
 import type { LiveMeeting } from '@/lib/liveMeeting';
 
 // A voice and video meeting that holds many people. Everyone sends one stream to a LiveKit media server, which passes it on,
@@ -97,7 +98,7 @@ const QuickDoc = memo(function QuickDoc({ code }: { code: string }) {
 
 // Chat list + input. The input keeps its own state so room updates never
 // re-render the message being typed.
-const ChatPanel = memo(function ChatPanel({ chat, onSend }: { chat: Chat[]; onSend: (text: string) => Promise<boolean> }) {
+const ChatPanel = memo(function ChatPanel({ chat, onSend, saving }: { chat: Chat[]; onSend: (text: string) => Promise<boolean>; saving?: boolean }) {
   const [msg, setMsg] = useState('');
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +107,7 @@ const ChatPanel = memo(function ChatPanel({ chat, onSend }: { chat: Chat[]; onSe
   return (
     <>
       <div role="log" aria-live="polite" style={{ overflowY: 'auto', padding: 14, flex: 1, display: 'grid', gap: 10, alignContent: 'start' }}>
-        {chat.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>Messages here are seen by everyone in the meeting and are not saved.</p>}
+        {chat.length === 0 && <p className="mut" style={{ fontSize: 13, margin: 0 }}>{saving ? 'Chat saving is ON — messages are saved with your name and time for the meeting summary.' : 'Messages here are seen by everyone in the meeting and are not saved.'}</p>}
         {chat.map((c) => <div key={c.id} style={{ justifySelf: c.mine ? 'end' : 'start', maxWidth: '90%' }}><div className="mut" style={{ fontSize: 11, marginBottom: 3 }}>{c.from}</div><div style={{ padding: '8px 12px', borderRadius: 12, fontSize: 14, background: c.mine ? 'var(--ac)' : 'var(--gh)', color: c.mine ? 'var(--acink)' : 'inherit', overflowWrap: 'anywhere' }}><RichText text={c.text} /></div></div>)}
       </div>
       <form onSubmit={submit} style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--mtg-bd)' }}><label htmlFor="mc" className="sr">Message</label><input id="mc" className="in" style={{ flex: 1, height: 40 }} value={msg} maxLength={500} onChange={(e) => setMsg(e.target.value)} placeholder="Message everyone" autoComplete="off" /><button className="pb pri" style={{ height: 40 }} type="submit" disabled={!msg.trim()}>Send</button></form>
@@ -144,6 +145,9 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
   const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const joinGen = useRef(0);
   const [chat, setChat] = useState<Chat[]>([]);
+  const [chatSaving, setChatSaving] = useState(false);
+  const chatSavingRef = useRef(false);
+  const pingSeen = useRef('');
   const [unread, setUnread] = useState(0);
   const [copied, setCopied] = useState(false);
   const [host, setHost] = useState(meeting.is_host);
@@ -340,8 +344,22 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
     try {
       await lp.publishData(enc.encode(JSON.stringify({ t: 'chat', text })), { reliable: true });
       setChat((c) => [...c.slice(-199), { id: ++chatId.current, from: 'You', text, mine: true }]);
+      if (chatSavingRef.current) void meetingLive({ op: 'chat-line', code, text });
       return true;
     } catch { setError('Your message was not sent.'); return false; }
+  }, [code]);
+  // Mirabel's confirmation, silently in the chat: she never joins or speaks,
+  // but the room sees "Mirabel received your ping / is summarizing / done".
+  const onPingStatus = useCallback((ping: PingInfo | null, saving: boolean) => {
+    chatSavingRef.current = saving; setChatSaving(saving);
+    if (!ping) return;
+    const key = `${ping.id}:${ping.status}`;
+    if (pingSeen.current === key) return;
+    const first = pingSeen.current === '';
+    pingSeen.current = key;
+    if (first && ping.status === 'pending') return; // old ping from before joining: banner shows it, no chat line
+    const text = pingLabel(ping);
+    if (text) setChat((c) => [...c.slice(-199), { id: ++chatId.current, from: 'Mirabel', text, mine: false }]);
   }, []);
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError('Could not copy. Select the link and copy it.'); } };
   const muteAll = async () => { const r = await hostMuteAll(code); setError(r.ok ? '' : r.error ?? ''); if (r.ok) setNote(`Muted ${r.muted ?? 0} ${r.muted === 1 ? 'person' : 'people'}.`); };
@@ -393,6 +411,7 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
                 {wsLinks.map(([label, href]) => <Link key={href} className="pill2" href={href}>{label}</Link>)}
               </nav>
               {me && <QuickDoc code={code} />}
+              {me && phase === 'in' && <PingMirabel code={code} host={host} compact onStatus={onPingStatus} />}
               <div className="mtg-bar-actions">
                 <Link className="pb pri" href={`/meet/${code}`} style={{ height: 38 }}>Back to meeting</Link>
                 {phase === 'in' && <button className="pb" type="button" style={{ height: 38 }} aria-pressed={!micOn} onClick={toggleMic}>{micOn ? 'Mute' : 'Unmute'}</button>}
@@ -541,10 +560,14 @@ export default function MeetingRoom({ code, meeting, me, guestsAllowed, link, mi
                   {p.attributes?.hand === '1' && <span className="mtg-chip">Hand up</span>}<span className="mtg-chip">{p.isMicrophoneEnabled ? 'Mic on' : 'Muted'}</span>
                   {host && !p.isLocal && <button className="pb" style={{ height: 28, padding: '0 10px', fontSize: 12 }} type="button" onClick={() => remove(p)}>Remove</button>}</div>)}
               </div>
-            ) : <ChatPanel chat={chat} onSend={sendChat} />}
+            ) : <ChatPanel chat={chat} onSend={sendChat} saving={chatSaving} />}
           </aside>)}
       </div>
       {remotes.map((p) => <Sound key={p.identity} p={p} />)}
+      {me && (
+        <div style={{ padding: '10px 14px 0' }}>
+          <PingMirabel code={code} host={host} onStatus={onPingStatus} />
+        </div>)}
       <footer style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', padding: '12px 14px', borderTop: '1px solid var(--mtg-bd)' }}>
         <button className="pb" type="button" aria-pressed={!mic} onClick={toggleMic} style={btn(!mic)}>{mic ? 'Mute' : 'Unmute'}</button>
         <button className="pb" type="button" aria-pressed={!cam} onClick={toggleCam} style={btn(!cam)}>{cam ? 'Turn camera off' : 'Turn camera on'}</button>

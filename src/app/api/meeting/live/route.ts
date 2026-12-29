@@ -3,6 +3,7 @@ import {
   addActionInline, hostWaiting, liveMeetingContext, meetingLiveState,
   quickMeetingAction, quickMeetingDecision, quickMeetingNote,
   saveNotesInline, toggleActionInline,
+  pingMirabel, pingState, setChatSaving, saveChatLine, pingMirabelById, pingStateById,
 } from '@/lib/meetingLiveServer';
 
 // Background meeting calls (waiting-room poll, quick-document, minutes live
@@ -35,6 +36,12 @@ export async function POST(req: Request) {
         typeof body.due === 'string' ? body.due : null));
     case 'detail-toggle-action':
       return NextResponse.json(await toggleActionInline(id, str(body.actionId, 40), body.done === true));
+    case 'ping': return NextResponse.json(await pingMirabel(code, str(body.mode, 10)));
+    case 'ping-state': return NextResponse.json(await pingState(code));
+    case 'chat-saving': return NextResponse.json(await setChatSaving(code, body.on === true));
+    case 'chat-line': return NextResponse.json(await saveChatLine(code, str(body.text, 500)));
+    case 'detail-ping': return NextResponse.json(await pingMirabelById(id, str(body.mode, 10)));
+    case 'detail-ping-state': return NextResponse.json(await pingStateById(id));
     default: return NextResponse.json({ ok: false, error: 'Unknown operation.' }, { status: 400 });
   }
 }

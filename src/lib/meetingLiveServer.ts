@@ -21,7 +21,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 type MeetingRow = {
   id: string; company_id: string | null; scope: string; title: string;
-  notes: string | null; starts_at: string; duration_min: number;
+  notes: string | null; starts_at: string; duration_min: number; created_by: string; chat_saving?: boolean;
   ended_at: string | null; companies: { slug: string } | { slug: string }[] | null;
 };
 
@@ -34,7 +34,7 @@ async function liveMeeting(code: string) {
   if (error || !info) return null;
   const id = (info as { id: string }).id;
   const { data: m } = await supabase.from('meetings')
-    .select('id, company_id, scope, title, notes, starts_at, duration_min, ended_at, companies(slug)')
+    .select('id, company_id, scope, title, notes, starts_at, duration_min, ended_at, created_by, chat_saving, companies(slug)')
     .eq('id', id).maybeSingle();
   if (!m) return null; // signed in but not staff: can join, cannot document
   const { data: prof } = await supabase.from('profiles').select('full_name, email').eq('id', user.id).maybeSingle();
@@ -155,4 +155,98 @@ export async function toggleActionInline(id: string, actionId: string, done: boo
   const { error } = await (await createClient()).from('meeting_actions')
     .update({ done }).eq('id', actionId).eq('meeting_id', id);
   return error ? { ok: false, error: 'That was not saved. Try again.' } : { ok: true };
+}
+
+
+// ---- Ping Mirabel + saved chat (29 Dec 2026) ----
+// The ping is a queue row Mirabel works from through MCP. Her acknowledgement
+// (received -> summarizing -> done) is polled here and shown live in the room
+// as a banner + a silent chat message. She never joins the call.
+export type PingState = { id: string; mode: string; status: string; requested_name: string; created_at: string } | null;
+
+async function latestPing(ctx: NonNullable<Awaited<ReturnType<typeof liveMeeting>>>) {
+  const { data } = await ctx.supabase.from('meeting_pings')
+    .select('id, mode, status, requested_name, created_at')
+    .eq('meeting_id', ctx.meeting.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return (data ?? null) as PingState;
+}
+
+export async function pingMirabel(code: string, mode: string) {
+  const ctx = await liveMeeting(code);
+  if (!ctx) return { ok: false, error: 'You cannot ping Mirabel from this meeting.' };
+  const m = mode === 'end' ? 'end' : 'now';
+  const { data, error } = await ctx.supabase.from('meeting_pings')
+    .insert({ meeting_id: ctx.meeting.id, requested_by: ctx.user.id, requested_name: ctx.name, mode: m })
+    .select('id, mode, status, requested_name, created_at').single();
+  if (error || !data) return { ok: false, error: 'The ping was not sent. Try again.' };
+  await appendToMinutes(ctx, `[${lagosTime()} ${ctx.name}] Pinged Mirabel for a summary (${m === 'end' ? 'at the end' : 'now'}).`);
+  return { ok: true, ping: data as PingState, chatSaving: !!ctx.meeting.chat_saving };
+}
+
+export async function pingState(code: string) {
+  const ctx = await liveMeeting(code);
+  if (!ctx) return { ok: false as const };
+  return { ok: true as const, ping: await latestPing(ctx), chatSaving: !!ctx.meeting.chat_saving };
+}
+
+// Host-only chat saving. Default off; the room shows a banner while it is on.
+export async function setChatSaving(code: string, on: boolean) {
+  const ctx = await liveMeeting(code);
+  if (!ctx) return { ok: false, error: 'You cannot change chat saving for this meeting.' };
+  let host = ctx.meeting.created_by === ctx.user.id;
+  if (!host) {
+    const { data } = await ctx.supabase.rpc('can_approve', { cid: ctx.meeting.company_id });
+    host = data === true;
+  }
+  if (!host) return { ok: false, error: 'Only the host can turn chat saving on or off.' };
+  const { error } = await ctx.supabase.from('meetings')
+    .update({ chat_saving: on }).eq('id', ctx.meeting.id);
+  if (error) return { ok: false, error: 'That was not saved. Try again.' };
+  await appendToMinutes(ctx, `[${lagosTime()} ${ctx.name}] Chat saving turned ${on ? 'ON — meeting chat is being saved for the summary' : 'OFF'}.`);
+  return { ok: true, chatSaving: on };
+}
+
+// One saved chat line. Only lands while the host has saving on (row security
+// checks the same), so a stale client can never save into a private chat.
+export async function saveChatLine(code: string, text: string) {
+  const t = text.trim().slice(0, 500);
+  if (!t) return { ok: false as const };
+  const ctx = await liveMeeting(code);
+  if (!ctx || !ctx.meeting.chat_saving) return { ok: false as const };
+  const { error } = await ctx.supabase.from('meeting_chat')
+    .insert({ meeting_id: ctx.meeting.id, sender_id: ctx.user.id, sender_name: ctx.name, body: t });
+  return { ok: !error };
+}
+
+// Meeting-page ping (by meeting id, not room code): same queue, same rules.
+export async function pingMirabelById(id: string, mode: string) {
+  if (!UUID.test(id)) return { ok: false, error: 'That meeting was not found.' };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Sign in to ping Mirabel.' };
+  const { data: m } = await supabase.from('meetings')
+    .select('id, notes, chat_saving').eq('id', id).maybeSingle();
+  if (!m) return { ok: false, error: 'That meeting was not found.' };
+  const { data: prof } = await supabase.from('profiles').select('full_name, email').eq('id', user.id).maybeSingle();
+  const name = prof?.full_name?.trim() || (prof?.email ?? 'Member').split('@')[0];
+  const md = mode === 'end' ? 'end' : 'now';
+  const { data, error } = await supabase.from('meeting_pings')
+    .insert({ meeting_id: id, requested_by: user.id, requested_name: name, mode: md })
+    .select('id, mode, status, requested_name, created_at').single();
+  if (error || !data) return { ok: false, error: 'The ping was not sent. Try again.' };
+  const notes = (m.notes ? `${m.notes}\n\n` : '') +
+    `[${lagosTime()} ${name}] Pinged Mirabel for a summary (${md === 'end' ? 'at the end' : 'now'}).`;
+  await supabase.from('meetings').update({ notes: notes.slice(0, 20000) }).eq('id', id);
+  return { ok: true, ping: data as PingState, chatSaving: !!m.chat_saving };
+}
+
+export async function pingStateById(id: string) {
+  if (!UUID.test(id)) return { ok: false as const };
+  const supabase = await createClient();
+  const { data: m } = await supabase.from('meetings').select('id, chat_saving').eq('id', id).maybeSingle();
+  if (!m) return { ok: false as const };
+  const { data } = await supabase.from('meeting_pings')
+    .select('id, mode, status, requested_name, created_at')
+    .eq('meeting_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return { ok: true as const, ping: (data ?? null) as PingState, chatSaving: !!m.chat_saving };
 }

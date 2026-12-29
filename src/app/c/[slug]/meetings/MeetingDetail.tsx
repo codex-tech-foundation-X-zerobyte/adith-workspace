@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { initials } from '@/components/ws/Bits';
 import { meetingLive } from '@/lib/meetingLiveClient';
+import PingMirabel from '@/components/PingMirabel';
 
 export type MeetingAction = { id: string; title: string; assignee_id: string | null; due_date: string | null; done: boolean };
 
@@ -99,6 +100,8 @@ export default function MeetingDetail({ slug, meetingId, initialNotes, initialAc
   const open = actions.filter((a) => !a.done).length;
   return (
     <>
+      <div className="mtg-sec"><h3>Summary by Mirabel</h3></div>
+      <div className="mtg-panel"><PingMirabel meetingId={meetingId} /></div>
       <div className="mtg-sec"><h3>Action items{open > 0 ? ` · ${open} open` : ''}</h3></div>
       <div style={{ display: 'grid', gap: 10 }}>
         {actions.length === 0 && <div className="mtg-empty" style={{ padding: '22px 20px' }}><b>No action items yet</b>Add the first one below so decisions turn into work.</div>}

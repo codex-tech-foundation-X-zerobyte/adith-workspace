@@ -8,6 +8,8 @@ export type LiveResult = {
   notes?: string;
   actions?: { id: string; title: string; assignee_id: string | null; due_date: string | null; done: boolean }[];
   action?: { id: string; title: string; assignee_id: string | null; due_date: string | null; done: boolean };
+  ping?: { id: string; mode: string; status: string; requested_name: string; created_at: string } | null;
+  chatSaving?: boolean;
 };
 
 export async function meetingLive(payload: Record<string, unknown>): Promise<LiveResult> {
