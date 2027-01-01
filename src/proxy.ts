@@ -18,7 +18,13 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const p = request.nextUrl.pathname;
   const isPrivate = p.startsWith('/workspace') || p.startsWith('/portal') || p.startsWith('/account') || p.startsWith('/sell/dashboard') || p.startsWith('/hq') || p.startsWith('/c/');
-  if (!user && isPrivate) return NextResponse.redirect(new URL('/login', request.url));
+  if (!user && isPrivate) {
+    const redirect = NextResponse.redirect(new URL('/login', request.url));
+    // Carry any refreshed/cleared auth cookies onto the redirect, or the
+    // browser keeps presenting the dead session on every return.
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
   return response;
 }
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
